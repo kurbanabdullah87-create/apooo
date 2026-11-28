@@ -406,7 +406,7 @@ function Appointments() {
         </Button>
         <span className="flex items-center justify-end px-2 text-xs text-muted-foreground">{rows.length} randevu gösteriliyor</span>
       </div>
-      {me.data?.isUsta && <Button type="button" variant="outline" className="w-full" onClick={() => void optimizeDayRoute()} disabled={recs.isLoading || view === "archive"}><Navigation/>Seçili günün rotasını sırala · en yakın konum önce</Button>}
+      {me.data?.isUsta && me.data.canUseFeature("randevu_rota") && <Button type="button" variant="outline" className="w-full" onClick={() => void optimizeDayRoute()} disabled={recs.isLoading || view === "archive"}><Navigation/>Seçili günün rotasını sırala · en yakın konum önce</Button>}
 
       {view === "month" && <section className="space-y-3 rounded-2xl border bg-card p-3 sm:p-4">
         <div className="flex items-center justify-between"><Button variant="secondary" size="icon" aria-label="Önceki ay" onClick={() => { const d = new Date(`${calendarMonth}-01T12:00:00`); d.setMonth(d.getMonth() - 1); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); }}><ChevronLeft/></Button><h2 className="font-semibold capitalize">{calendarStart.toLocaleDateString("tr-TR", { month: "long", year: "numeric" })}</h2><Button variant="secondary" size="icon" aria-label="Sonraki ay" onClick={() => { const d = new Date(`${calendarMonth}-01T12:00:00`); d.setMonth(d.getMonth() + 1); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); }}><ChevronRight/></Button></div>

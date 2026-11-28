@@ -24,25 +24,44 @@ export async function cachedRead<T>(
   const uid = await userId();
   const cache = "cache:" + uid + ":" + key;
   const revisionKey = `cache-write:${uid}:${key}`;
+  const localKey = `saha.read.v1:${uid}:${key}`;
+  let localSaved: T | undefined;
+  try { const raw = localStorage.getItem(localKey); if (raw) localSaved = JSON.parse(raw) as T; } catch { /* Ignore unavailable or invalid local cache. */ }
+  if (localSaved !== undefined) {
+    if (typeof navigator === "undefined" || navigator.onLine) {
+      void (async () => {
+        const revision = await get<string>(revisionKey);
+        const data = await read();
+        if ((await get<string>(revisionKey)) !== revision) return;
+        await set(cache, data);
+        try { localStorage.setItem(localKey, JSON.stringify(data)); } catch { /* IndexedDB remains the durable cache. */ }
+        onRefresh?.(data, localSaved as T);
+      })().catch(() => { /* Keep the last known data visible when a background refresh fails. */ });
+    }
+    return localSaved;
+  }
   const saved = await get<T>(cache);
   const online = typeof navigator === "undefined" || navigator.onLine;
-  if (saved !== undefined) {
+  const warm = localSaved ?? saved;
+  if (warm !== undefined) {
     if (online) {
       const revision = await get<string>(revisionKey);
       void read().then(async (data) => {
         if ((await get<string>(revisionKey)) !== revision) return;
         await set(cache, data);
-        onRefresh?.(data, saved);
+        try { localStorage.setItem(localKey, JSON.stringify(data)); } catch { /* IndexedDB remains the durable cache. */ }
+        onRefresh?.(data, warm);
       }).catch(() => {
         // Keep the last known data visible when a background refresh fails.
       });
     }
-    return saved;
+    return warm;
   }
   try {
     if (!online) throw new Error("offline");
     const data = await read();
     await set(cache, data);
+    try { localStorage.setItem(localKey, JSON.stringify(data)); } catch { /* IndexedDB remains the durable cache. */ }
     return data;
   } catch (e) {
     if (online) throw e;

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Check, Loader2, LockKeyhole, Mail, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,9 @@ function AuthPage() {
   const [lastName, setLastName] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const showPasswordRef = useRef(false);
+  showPasswordRef.current = showPassword;
+  const [loginCooldown, setLoginCooldown] = useState(0);
   const [remember, setRemember] = useState(getRememberMe);
   const [busy, setBusy] = useState(false);
   const [confirmationSent, setConfirmationSent] = useState(false);
@@ -56,6 +59,36 @@ function AuthPage() {
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const captchaRequired = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim());
+
+  useEffect(() => {
+    if (mode !== "login" || resetMode) return;
+    const key = `login-attempts:${email.trim().toLowerCase()}`;
+    const read = () => {
+      try {
+        const state = JSON.parse(localStorage.getItem(key) || "null") as { failures?: number; until?: number } | null;
+        if (state?.failures && (state.until ?? 0) > 0 && (state.until ?? 0) <= Date.now()) localStorage.removeItem(key);
+        setLoginCooldown(state?.failures && (state.until ?? 0) > Date.now() ? Math.ceil(((state.until ?? 0) - Date.now()) / 1000) : 0);
+      } catch { setLoginCooldown(0); }
+    };
+    read();
+    const timer = window.setInterval(read, 1000);
+    return () => window.clearInterval(timer);
+  }, [email, mode, resetMode]);
+
+  useEffect(() => {
+    if (mode !== "login" || resetMode) return;
+    const input = document.getElementById("password");
+    if (!(input instanceof HTMLInputElement)) return;
+    const observer = new MutationObserver(() => {
+      if (input.type === "text" && !showPasswordRef.current) {
+        input.type = "password";
+        input.value = "";
+        setPassword("");
+      }
+    });
+    observer.observe(input, { attributes: true, attributeFilter: ["type"] });
+    return () => observer.disconnect();
+  }, [mode, resetMode, showPassword]);
 
   useEffect(() => {
     // OAuth can return through browser back/forward cache or an external auth
@@ -98,6 +131,13 @@ function AuthPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const address = email.trim().toLowerCase();
+    const attemptKey = `login-attempts:${address}`;
+    if (mode === "login") {
+      try {
+        const state = JSON.parse(localStorage.getItem(attemptKey) || "null") as { failures?: number; until?: number } | null;
+        if (state?.failures && (state.until ?? 0) > Date.now()) return;
+      } catch { /* Ignore malformed local state and proceed with server auth. */ }
+    }
     if (resetMode) {
       if (!/^\S+@\S+\.\S+$/.test(address)) { toast.error("E-posta adresini kontrol et."); return; }
       if (captchaRequired && !captchaToken) { toast.error("Devam etmek için güvenlik doğrulamasını tamamlayın."); return; }
@@ -158,6 +198,7 @@ function AuthPage() {
         const loginEmail = legacy ? usernameToEmail(normalizeUsername(address)) : address;
         const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password, options: { captchaToken: captchaToken || undefined } });
         if (error) throw error;
+        localStorage.removeItem(attemptKey);
         setPassword("");
         setShowPassword(false);
         await navigate({ to: "/panel", replace: true });
@@ -168,6 +209,13 @@ function AuthPage() {
         const rateLimited = error !== null && typeof error === "object" && "status" in error && Number(error.status) === 429;
         setPassword("");
         setShowPassword(false);
+        if (!rateLimited && /invalid login credentials|invalid_grant|email not confirmed/.test(message)) {
+          try {
+            const previous = JSON.parse(localStorage.getItem(attemptKey) || "null") as { failures?: number } | null;
+            const failures = (previous?.failures ?? 0) + 1;
+            localStorage.setItem(attemptKey, JSON.stringify({ failures, until: failures >= 5 ? Date.now() + 60_000 : 0 }));
+          } catch { /* Server-side rate limiting remains authoritative. */ }
+        }
         if (rateLimited) {
           toast.error("Çok fazla giriş denemesi yapıldı. Birkaç dakika bekleyip yeniden deneyin.");
         } else if (/invalid login credentials|invalid_grant|email not confirmed/.test(message)) {
@@ -274,7 +322,7 @@ function AuthPage() {
                   {!resetMode && mode === "login" && !legacy && <button type="button" onClick={() => setResetMode(true)} className="-mt-1 text-left text-xs font-medium text-primary hover:underline">Şifremi unuttum</button>}
                   {captchaRequired && <TurnstileCaptcha key={`${mode}:${resetMode}:${captchaResetKey}`} resetKey={captchaResetKey} onToken={setCaptchaToken}/>}
                   {!resetMode && <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 text-sm transition-colors ${remember ? "border-primary/30 bg-primary/[0.07]" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.045]"}`}><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)}/><span className="min-w-0 flex-1 font-medium">Beni hatırla</span></label>}
-                  <Button type="submit" className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-emerald-400 text-base font-semibold text-slate-950 shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || (captchaRequired && !captchaToken)}>{busy ? <Loader2 className="animate-spin"/> : <>{resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? "Giriş yap" : "Hesap oluştur"}<ArrowRight/></>}</Button>
+                  <Button type="submit" className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-emerald-400 text-base font-semibold text-slate-950 shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || loginCooldown > 0 || (captchaRequired && !captchaToken)}>{busy ? <Loader2 className="animate-spin"/> : <>{resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? loginCooldown > 0 ? `Tekrar dene (${loginCooldown} sn)` : "Giriş yap" : "Hesap oluştur"}<ArrowRight/></>}</Button>
                 </form>
                 {!resetMode && <div className="mt-4"><InstallButton/></div>}
 

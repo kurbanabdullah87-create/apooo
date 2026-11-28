@@ -20,10 +20,12 @@ export function useMe() {
       const entitlement = accessError ? null : access?.[0] ?? null;
       const hasFullAccess = entitlement?.is_premium === true;
       const defaultFreeFeatures: Record<string, boolean> = {
-        panel: true, isler: true, cari: true, yevmiye: true, giderler: true, ayarlar: true,
+        panel: true, isler: true, cari: true, yevmiye: true, giderler: true, ayarlar: true, muzik: true,
         gider_yakit: true, gider_yemek: false, gider_hirdavat: true, gider_vergi: true,
         gider_fis: false, gider_is_baglantisi: false, gider_butce: false,
         cari_kredi_kontrolu: false,
+        panel_finans_grafik: false, isler_kar_marji: false, randevu_rota: false,
+        puantaj_csv: false, hesaplayici_gecmis: false, muzik_istatistik: false,
       };
       const featureAccess = featureAccessError || !featureAccessData || typeof featureAccessData !== "object" || Array.isArray(featureAccessData)
         ? defaultFreeFeatures

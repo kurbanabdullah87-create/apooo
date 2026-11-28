@@ -1,11 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useMemo, useRef } from "react";
-import { AlertTriangle, MapPin, MessageCircle, Wallet, HardHat, WalletCards, TrendingUp, TrendingDown, UserPlus, Camera, QrCode, RefreshCw, ArrowUpRight, Clock3, FileText, Info, CalendarDays, Eye, EyeOff, Users, Wrench, Coins, Landmark, HandCoins, Receipt, CalendarClock, Calculator, ShoppingCart, Cloud, Settings, Award, ClipboardList } from "lucide-react";
-import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { AlertTriangle, MapPin, MessageCircle, Wallet, HardHat, WalletCards, TrendingUp, TrendingDown, UserPlus, Camera, QrCode, RefreshCw, ArrowUpRight, Clock3, FileText, Info, CalendarDays, Eye, EyeOff, Users, Wrench, Coins, Landmark, HandCoins, Receipt, CalendarClock, Calculator, ShoppingCart, Cloud, Settings, Award, ClipboardList, Music2 } from "lucide-react";
+import { Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
-import { canUseExpenseCategory, customerRestriction, EXPENSE_LABELS, formatTL, monthKey, monthSummary, overdueAmount, todayISO, type ExpenseCategory } from "@/lib/finance";
+import { canUseExpenseCategory, customerRestriction, EXPENSE_LABELS, formatTL, monthKey, overdueAmount, todayISO, type ExpenseCategory } from "@/lib/finance";
 import { pageHead, useSaveRecord } from "@/lib/work";
 import { MaintenanceAlerts } from "@/components/app/MaintenanceAlerts";
 import { getPosition, coordsOf, distanceMeters } from "@/lib/geo";
@@ -21,7 +21,6 @@ import { calculatePeriodFinance, periodDateBounds, type FinancePeriod } from "@/
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
 import { useUpcomingInstallments } from "@/lib/reminders";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 export const Route = createFileRoute("/_authenticated/panel")({
   head: () => pageHead("Panel", "Aylık gelir, gider ve kâr özeti."),
@@ -46,6 +45,7 @@ const HOME_APPS = [
   { path: "/alim", label: "Alım & stok", icon: ShoppingCart },
   { path: "/puantaj", label: "Puantaj", icon: CalendarDays },
   { path: "/hava", label: "Hava", icon: Cloud },
+  { path: "/muzik", label: "Müzik", icon: Music2 },
   { path: "/ayarlar", label: "Ayarlar", icon: Settings },
   { path: "/premium", label: "Premium", icon: Award },
 ] as const;
@@ -58,7 +58,6 @@ function shiftMonth(m: string, d: number) {
 
 
 function Panel() {
-  const [activeApp, setActiveApp] = useState<(typeof HOME_APPS)[number] | null>(null);
   const [month] = useState(monthKey(todayISO()));
   const [financePeriod, setFinancePeriod] = useState<FinancePeriod>("month");
   const [customFrom, setCustomFrom] = useState(() => `${todayISO().slice(0, 7)}-01`);
@@ -211,8 +210,9 @@ function Panel() {
     ].filter((x) => x.value > 0);
     const bars = [-5, -4, -3, -2, -1, 0].map((d) => {
       const m = shiftMonth(month, d);
-      const ms = monthSummary(t, e, m);
-      return { name: new Date(m + "-01T00:00:00").toLocaleDateString("tr-TR", { month: "short" }), Gelir: ms.income, Gider: ms.expense };
+      const lastDay = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
+      const finance = calculatePeriodFinance({ transactions: t, expenses: e, payroll: payrollEntries.data ?? [], advances: payrollAdvances.data ?? [], payrollPayments: payrollPayments.data ?? [], from: `${m}-01`, to: `${m}-${String(lastDay).padStart(2, "0")}` });
+      return { name: new Date(m + "-01T00:00:00").toLocaleDateString("tr-TR", { month: "short" }), Alacak: finance.grossAccrued, Tahsilat: finance.collected, Gider: finance.expenses, Yevmiye: finance.payrollEarned, Avans: finance.advancesPaid, "Yevmiye ödemesi": finance.payrollPaid, "Net nakit": finance.netCashFlow };
     });
     const overdue = (customers.data ?? [])
       .map((c) => {
@@ -249,7 +249,7 @@ function Panel() {
       ...e.map((row) => ({ id: row.id, kind: "expense", date: row.occurred_on, title: row.description || "Gider", amount: Number(row.amount) })),
     ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     return { byCat, bars, overdue, todayJobs, todayJobCount, weekly, weekCount: weekJobs.length, activity };
-  }, [txs.data, exps.data, customers.data, month, jobs.data, meData]);
+  }, [txs.data, exps.data, payrollEntries.data, payrollPayments.data, payrollAdvances.data, customers.data, month, jobs.data, meData]);
 
   const briefing = useMemo(() => {
     const through = new Date(`${today}T00:00:00`);
@@ -301,11 +301,11 @@ function Panel() {
   }
 
   return (
-    <div className={`dashboard-enter mx-auto max-w-7xl space-y-4 pb-6 sm:space-y-6 sm:pb-8 ${focusMode ? "dashboard-focus" : ""}`}>
+    <div className={`dashboard-enter dashboard-studio mx-auto max-w-7xl space-y-4 pb-6 sm:space-y-6 sm:pb-8 ${focusMode ? "dashboard-focus" : ""}`}>
       {!focusMode && <section aria-labelledby="home-apps-title" className="rounded-2xl border bg-card p-3.5 sm:p-5">
         <div className="mb-3"><h2 id="home-apps-title" className="text-sm font-semibold">Uygulamalar</h2><p className="mt-0.5 text-xs text-muted-foreground">Bölümlere panelden ayrılmadan göz at</p></div>
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-8 sm:gap-3">
-          {HOME_APPS.map((app) => <button key={app.path} type="button" onClick={() => setActiveApp(app)} className="group flex min-w-0 flex-col items-center gap-2 rounded-xl px-1.5 py-2.5 text-center transition hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${app.label} bölümünü aç`}>
+          {HOME_APPS.map((app) => <button key={app.path} type="button" onClick={() => void navigate({ to: app.path })} className="group flex min-w-0 flex-col items-center gap-2 rounded-xl px-1.5 py-2.5 text-center transition hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${app.label} bölümünü aç`}>
             <span className="flex size-11 items-center justify-center rounded-2xl border bg-background text-primary shadow-sm transition group-hover:border-primary/30 group-hover:bg-primary/10"><app.icon className="size-5"/></span>
             <span className="max-w-full truncate text-[11px] font-medium sm:text-xs">{app.label}</span>
           </button>)}
@@ -316,7 +316,7 @@ function Panel() {
         <Link to="/borc" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Yaklaşan / geciken taksit</p><p className="num mt-1 text-lg font-semibold">{installments.isLoading ? "—" : briefing.dueInstallments}</p><p className="mt-0.5 text-xs text-muted-foreground">Önümüzdeki 3 gün ve vadesi geçmiş · taksitlere git</p></Link>
         <Link to="/isler" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Bekleyen işler</p><p className="num mt-1 text-lg font-semibold">{jobs.isLoading ? "—" : briefing.openJobs}</p><p className="mt-0.5 text-xs text-muted-foreground">Tamamlanmamış saha kaydı · işlere git</p></Link>
       </section>}
-      <section aria-labelledby="panel-finance-summary" className="overflow-hidden rounded-[1.65rem] border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.08] p-3.5 shadow-[0_18px_55px_-42px_color-mix(in_oklch,var(--primary)_55%,transparent)] sm:rounded-3xl sm:p-6">
+      <section aria-labelledby="panel-finance-summary" className="dashboard-finance-hero relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.08] p-3.5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Finans özeti {kpiLive && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 tracking-normal text-emerald-700 dark:text-emerald-300"><span className="size-1.5 animate-pulse rounded-full bg-emerald-500"/>Canlı</span>}</p><h1 id="panel-finance-summary" className="mt-1 text-xl font-bold sm:text-2xl">Döneminin finans görünümü</h1><p className="mt-1 text-xs text-muted-foreground">{financeBounds.from === financeBounds.to ? financeBounds.from : `${financeBounds.from} – ${financeBounds.to}`} · kayıtlı operasyon verileri</p></div>
           <div className="flex items-center gap-2">
@@ -340,7 +340,7 @@ function Panel() {
             <SummaryCard label="Hak edilen yevmiye" value={periodFinance.payrollEarned} helper={`Dönem yevmiye kayıtları. Avans: ${formatTL(periodFinance.advancesPaid)} · Ödenen: ${formatTL(periodFinance.payrollPaid)}. Yabancı para kayıtları bu TRY toplamına katılmaz.`} tone="text-amber-700 dark:text-amber-300"/>
           </div>
           <div className="mt-3 grid gap-3 lg:grid-cols-[1.1fr_0.9fr]">
-            <div className="rounded-2xl bg-slate-950 p-4 text-white sm:p-5"><div className="flex items-start justify-between gap-2"><div><p className="flex items-center gap-2 text-xs font-medium text-slate-300"><WalletCards className="size-4 text-emerald-300"/>Net nakit akışı</p><p className={`num mt-2 break-words text-3xl font-bold sm:text-4xl ${periodFinance.netCashFlow < 0 ? "text-rose-300" : "text-emerald-300"}`}>{periodFinance.netCashFlow < 0 ? "−" : ""}{formatTL(Math.abs(periodFinance.netCashFlow))}</p><p className="mt-1 text-[11px] text-slate-400">Tahsilat − gider − ödenen yevmiye − avans</p></div><details className="relative"><summary aria-label="Net nakit akışı hesaplama bilgisi" className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full bg-white/10 text-slate-200"><Info className="size-4"/></summary><p className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-white/15 bg-slate-900 p-3 text-xs leading-relaxed text-slate-200 shadow-xl">Bu, uygulamada kaydedilmiş dönem tahsilatlarından gider, yevmiye ödemesi ve avansların çıkarılmasıyla bulunan nakit akışı göstergesidir. Banka bakiyesi veya tam muhasebe kârı değildir; banka kasası hareketleri ayrıca tutulur.</p></details></div>
+            <div className="dashboard-cash-card rounded-2xl bg-slate-950 p-4 text-white sm:p-5"><div className="flex items-start justify-between gap-2"><div><p className="flex items-center gap-2 text-xs font-medium text-slate-300"><WalletCards className="size-4 text-emerald-300"/>Net nakit akışı</p><p className={`num mt-2 break-words text-3xl font-bold sm:text-4xl ${periodFinance.netCashFlow < 0 ? "text-rose-300" : "text-emerald-300"}`}>{periodFinance.netCashFlow < 0 ? "−" : ""}{formatTL(Math.abs(periodFinance.netCashFlow))}</p><p className="mt-1 text-[11px] text-slate-400">Tahsilat − gider − ödenen yevmiye − avans</p></div><details className="relative"><summary aria-label="Net nakit akışı hesaplama bilgisi" className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full bg-white/10 text-slate-200"><Info className="size-4"/></summary><p className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-white/15 bg-slate-900 p-3 text-xs leading-relaxed text-slate-200 shadow-xl">Bu, uygulamada kaydedilmiş dönem tahsilatlarından gider, yevmiye ödemesi ve avansların çıkarılmasıyla bulunan nakit akışı göstergesidir. Banka bakiyesi veya tam muhasebe kârı değildir; banka kasası hareketleri ayrıca tutulur.</p></details></div>
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/10 pt-3">{([ ["USD", "$", Number(rates.data?.rates.TRY) > 0 ? periodFinance.netCashFlow / Number(rates.data?.rates.TRY) : NaN], ["EUR", "€", Number(rates.data?.rates.TRY) > 0 ? periodFinance.netCashFlow * Number(rates.data?.rates.EUR) / Number(rates.data?.rates.TRY) : NaN], ["GBP", "£", Number(rates.data?.rates.TRY) > 0 ? periodFinance.netCashFlow * Number(rates.data?.rates.GBP) / Number(rates.data?.rates.TRY) : NaN] ] as const).map(([code, symbol, amount]) => <div key={code} className="min-w-0 rounded-xl bg-white/[0.06] p-2.5"><p className="text-[10px] font-semibold text-slate-400">{code} · yaklaşık piyasa değeri</p><p className="num mt-1 truncate text-sm font-bold text-white">{Number.isFinite(amount) ? `${symbol}${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}` : "Kur yok"}</p><p className="num mt-1 truncate text-[9px] text-slate-400">1 {code} = {Number(rates.data?.rates.TRY) > 0 && Number(rates.data?.rates[code]) > 0 ? formatTL(Number(rates.data?.rates.TRY) / Number(rates.data?.rates[code])) : "—"}</p></div>)}</div>
               <p className="mt-2 text-[10px] leading-4 text-slate-400">TRY ana tutar: {formatTL(periodFinance.netCashFlow)} · Kur: {rates.data?.provider ?? "—"} ({rates.data?.dataType === "mid_market" ? "mid-market" : "günlük referans"}) · sağlayıcı zamanı: {rates.data?.lastUpdatedAt ? relativeTime(rates.data.lastUpdatedAt) : "—"} · son kontrol: {rates.data?.fetchedAt ? relativeTime(rates.data.fetchedAt) : "—"} · yenileme: {intervalText(rates.data?.updateIntervalSeconds ?? 86_400)}{rates.data?.isStale || rates.data?.warning || !online || rates.isError ? " · son bilinen / güncel değil" : ""}. Banka alış/satış fiyatı değildir.</p>
               {rates.isError && !rates.data && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-rose-200"><span>Kur alınamadı; döviz karşılıkları gösterilemiyor.</span><Button type="button" variant="secondary" size="sm" disabled={rates.isFetching} onClick={() => void rates.refetch()}><RefreshCw className={`size-3.5 ${rates.isFetching ? "animate-spin" : ""}`}/>Tekrar dene</Button></div>}
@@ -390,9 +390,10 @@ function Panel() {
       )}
 
       {!focusMode && <section className="dashboard-reveal grid gap-4 lg:grid-cols-2">
-      <div className="rounded-2xl border bg-card p-4">
-        <h2 className="mb-3 text-sm font-semibold">Son 6 ay</h2>
-        {data.bars.every((row) => row.Gelir === 0 && row.Gider === 0) ? (
+      <div className="dashboard-chart-card rounded-2xl border bg-card p-4 sm:p-5">
+        <h2 className="mb-1 text-sm font-semibold">Son 6 ay · finansal akış</h2>
+        <p className="mb-3 text-xs text-muted-foreground">Alacak, tahsilat, gider, yevmiye, avans ve net nakit (TRY)</p>
+        {data.bars.every((row) => row.Alacak === 0 && row.Tahsilat === 0 && row.Gider === 0 && row.Yevmiye === 0 && row.Avans === 0 && row["Yevmiye ödemesi"] === 0) ? (
           <div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed bg-background/40 px-4 text-center">
             <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground"><TrendingUp className="size-5" /></span>
             <p className="mt-3 text-sm font-semibold">Henüz grafik verisi yok</p>
@@ -410,15 +411,21 @@ function Panel() {
                   contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12 }}
                   formatter={(v: number) => formatTL(v)}
                 />
-                <Bar dataKey="Gelir" fill="var(--chart-1)" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Gider" fill="var(--chart-4)" radius={[6, 6, 0, 0]} />
+                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Bar dataKey="Alacak" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Tahsilat" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Gider" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Yevmiye" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Avans" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Yevmiye ödemesi" fill="var(--muted-foreground)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Net nakit" fill="var(--primary)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         )}
       </div>
 
-      <div className="rounded-2xl border bg-card p-4">
+      <div className="dashboard-chart-card rounded-2xl border bg-card p-4 sm:p-5">
         <h2 className="mb-3 text-sm font-semibold">Gider dağılımı</h2>
         {data.byCat.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Bu ay gider yok</p>
@@ -451,15 +458,6 @@ function Panel() {
       </section>}
 
       </>}
-      <Sheet open={Boolean(activeApp)} onOpenChange={(open) => { if (!open) setActiveApp(null); }}>
-        <SheetContent side="bottom" className="mx-auto flex h-[78dvh] max-h-[78dvh] w-full max-w-5xl flex-col gap-0 overflow-hidden rounded-t-3xl px-0 pb-0 pt-3">
-          <SheetHeader className="shrink-0 px-5 pb-3 pr-12 text-left">
-            <SheetTitle>{activeApp?.label}</SheetTitle>
-            <SheetDescription>Uygulama açık kalır; bu bölüm panelin içinde görüntülenir.</SheetDescription>
-          </SheetHeader>
-          {activeApp && <iframe key={activeApp.path} title={`${activeApp.label} uygulaması`} src={`${activeApp.path}?embedded=1`} className="min-h-0 w-full flex-1 border-t bg-background" referrerPolicy="same-origin" />}
-        </SheetContent>
-      </Sheet>
       {scannerOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><div className="w-full max-w-lg rounded-2xl border bg-card p-4"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">QR kodu tara</h2><Button variant="ghost" size="sm" onClick={() => setScannerOpen(false)}>Kapat</Button></div><CodeScanner onRead={() => { setScannerOpen(false); toast.success("QR kodu okundu."); }} onClose={() => setScannerOpen(false)}/></div></div>}
     </div>
   );
@@ -485,7 +483,7 @@ function intervalText(seconds: number) {
 }
 function activityTone(kind: string) { return kind === "job" ? "bg-sky-500/10 text-sky-600" : kind === "expense" ? "bg-rose-500/10 text-rose-600" : kind === "payment" ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/10 text-amber-600"; }
 function SummaryCard({ label, value, helper, tone }: { label: string; value: number; helper: string; tone: string }) {
-  return <div className="min-w-0 rounded-2xl border bg-background/70 p-3 sm:p-4">
+  return <div className="dashboard-stat-card min-w-0 rounded-2xl border bg-background/70 p-3 sm:p-4">
     <p className="text-xs font-semibold text-muted-foreground">{label}</p>
     <p className={`num mt-2 break-words text-xl font-bold sm:text-2xl ${tone}`}>{formatTL(value)}</p>
     <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{helper}</p>

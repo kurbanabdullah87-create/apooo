@@ -19,7 +19,7 @@ function AuthenticatedApp() {
   return <BusinessProfileProvider><UsageTracker /><AppShell /></BusinessProfileProvider>;
 }
 
-const usageModules = new Set(["panel", "isler", "cari", "yevmiye", "ekipman", "doviz", "banka", "randevu", "rapor", "ayarlar", "premium", "giderler", "alim", "borc", "puantaj", "hava", "hesaplayici"]);
+const usageModules = new Set(["panel", "isler", "cari", "yevmiye", "ekipman", "doviz", "muzik", "banka", "randevu", "rapor", "ayarlar", "premium", "giderler", "alim", "borc", "puantaj", "hava", "hesaplayici"]);
 function UsageTracker() {
   const me = useMe();
   const pathname = useLocation({ select: (location) => location.pathname });

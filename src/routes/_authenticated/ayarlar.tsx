@@ -380,9 +380,10 @@ function AdminControlCenter() {
 
 function AuthorizedAccounts() {
   const qc = useQueryClient();
+  const me = useMe();
   const [email, setEmail] = useState("");
   const list = useQuery({ queryKey: ["authorized-emails"], queryFn: async () => {
-    const { data, error } = await supabase.rpc("list_authorized_emails");
+    const { data, error } = await supabase.rpc("admin_list_authorized_emails");
     if (error) throw error;
     return data ?? [];
   }});
@@ -390,7 +391,18 @@ function AuthorizedAccounts() {
     const { error } = await supabase.rpc("set_authorized_email", { _email: target, _enabled: enabled });
     if (error) throw error;
   }, onSuccess: async () => { setEmail(""); toast.success("Yetkili hesap listesi güncellendi."); await qc.invalidateQueries({ queryKey: ["authorized-emails"] }); }, onError: (error: Error) => toast.error(error.message) });
-  return <section id="admin-users" className="scroll-mt-24 space-y-3 rounded-2xl border border-primary/20 bg-primary/[.035] p-4"><div><h2 className="font-semibold">Yönetici · yetkili hesaplar</h2><p className="mt-1 text-xs text-muted-foreground">Tam erişim yalnızca burada listelenen, e-postası doğrulanmış kayıtlı hesaplara verilir. Şifre girmeyin veya paylaşmayın.</p></div>{list.error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">Yönetici listesi yüklenemedi. Oturum e-postasının doğrulandığını ve yönetici yetkisinin tanımlandığını kontrol edin.</p>}<form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (email.trim()) change.mutate({ email: email.trim(), enabled: true }); }}><Input type="email" autoComplete="off" required maxLength={254} placeholder="kullanici@example.com" value={email} onChange={(event) => setEmail(event.target.value)} /><Button disabled={change.isPending}>Yetkili ekle</Button></form><div className="space-y-2">{list.data?.map((item) => <div key={item.email} className="flex items-center justify-between gap-3 rounded-xl border bg-background p-3 text-sm"><span className="truncate">{item.email}</span><Button variant="outline" size="sm" disabled={change.isPending || item.email === "abdullahkurban670@gmail.com"} onClick={() => change.mutate({ email: item.email, enabled: false })}>Erişimi kaldır</Button></div>)}</div></section>;
+  const setAdmin = useMutation({ mutationFn: async ({ email: target, enabled }: { email: string; enabled: boolean }) => {
+    const { error } = await supabase.rpc("admin_set_email_admin", { _email: target, _is_admin: enabled });
+    if (error) throw error;
+  }, onSuccess: async (_, variables) => { toast.success(variables.enabled ? "Yönetici yetkisi verildi." : "Yönetici yetkisi kaldırıldı."); await qc.invalidateQueries({ queryKey: ["authorized-emails"] }); }, onError: (error: Error) => toast.error(error.message) });
+  return (
+    <section id="admin-users" className="scroll-mt-24 space-y-3 rounded-2xl border border-primary/20 bg-primary/[.035] p-4">
+      <div><h2 className="font-semibold">Yönetici · yetkili hesaplar</h2><p className="mt-1 text-xs text-muted-foreground">Yetkili ekleme çalışma alanına erişim verir. Yönetici yetkisini aşağıdaki ayrı düğmeden verin; hedef e-posta kayıtlı ve doğrulanmış olmalı.</p></div>
+      {list.error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">Yönetici listesi yüklenemedi. Oturum e-postasını ve 0036 yetki migration’ını kontrol edin.</p>}
+      <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (email.trim()) change.mutate({ email: email.trim(), enabled: true }); }}><Input type="email" autoComplete="off" required maxLength={254} placeholder="kullanici@example.com" value={email} onChange={(event) => setEmail(event.target.value)} /><Button disabled={change.isPending}>Yetkili ekle</Button></form>
+      <div className="space-y-2">{list.data?.map((item) => <div key={item.email} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3 text-sm"><div className="min-w-0"><p className="truncate">{item.email}</p><p className="mt-1 text-xs text-muted-foreground">{item.is_admin ? "Yönetici" : item.enabled ? "Yetkili hesap" : "Erişim kapalı"}</p></div><div className="flex shrink-0 gap-2"><Button variant={item.is_admin ? "secondary" : "outline"} size="sm" disabled={setAdmin.isPending || (!item.enabled && !item.is_admin) || item.email.toLowerCase() === me.data?.email.toLowerCase()} onClick={() => { const enabled = !item.is_admin; if (window.confirm(enabled ? item.email + " adresine yönetici yetkisi verilsin mi?" : item.email + " adresinin yönetici yetkisi kaldırılsın mı?")) setAdmin.mutate({ email: item.email, enabled }); }}>{item.is_admin ? "Yöneticiyi kaldır" : "Yönetici yap"}</Button><Button variant="outline" size="sm" disabled={change.isPending || item.email.toLowerCase() === me.data?.email.toLowerCase()} onClick={() => change.mutate({ email: item.email, enabled: false })}>Erişimi kaldır</Button></div></div>)}</div>
+    </section>
+  );
 }
 
 type AdminPlanUser = {
@@ -443,6 +455,7 @@ function AdminPremiumManager() {
 }
 
 const freeFeatureLabels: Record<string, { label: string; description: string; group: string }> = {
+  muzik: { label: "Müzik bağlantıları", description: "Spotify, YouTube Music, Apple Music ve SoundCloud oynatıcıları", group: "Temel kullanım" },
   panel: { label: "Ana panel", description: "Özetler ve günlük görünüm", group: "Temel kullanım" },
   isler: { label: "İşler", description: "İş oluşturma ve iş akışı", group: "Temel kullanım" },
   cari: { label: "Cari hesaplar", description: "Müşteri kartları ve tahsilat kayıtları", group: "Temel kullanım" },
@@ -468,6 +481,12 @@ const freeFeatureLabels: Record<string, { label: string; description: string; gr
   gider_is_baglantisi: { label: "Gider · işe bağlama", description: "Gideri işe bağlayıp iş kârlılığına katma", group: "Giderler · ayrıntılı yetkiler" },
   gider_butce: { label: "Gider · aylık / yıllık limitler", description: "Kategori bütçeleri, yıllık plan ve %80 / limit aşıldı uyarıları", group: "Giderler · ayrıntılı yetkiler" },
   cari_kredi_kontrolu: { label: "Cari · kredi ve vade kontrolü", description: "Müşteri kredi limiti, ödeme vadesi, gecikme takibi ve cari bloke", group: "Cari · ayrıntılı yetkiler" },
+  panel_finans_grafik: { label: "Panel · ayrıntılı finans grafikleri", description: "6 aylık alacak, tahsilat, gider, yevmiye, avans ve kategori dağılımı grafikleri", group: "Panel · ayrıntılı yetkiler" },
+  isler_kar_marji: { label: "İşler · maliyet ve kâr marjı", description: "İşe bağlı gider/yevmiye maliyeti ve düşük marj uyarısı", group: "İşler · ayrıntılı yetkiler" },
+  randevu_rota: { label: "Randevu · rota sıralama", description: "Günlük randevuları müşteri koordinatlarına göre yakınlıkla sıralama", group: "Randevu · ayrıntılı yetkiler" },
+  puantaj_csv: { label: "Puantaj · CSV dışa aktarma", description: "Seçili puantaj kayıtlarını cihazda CSV dosyasına aktarma", group: "Puantaj · ayrıntılı yetkiler" },
+  hesaplayici_gecmis: { label: "Hesaplayıcı · geçmiş ve şablon", description: "Hesapları cihazda saklama, geçmişi yönetme ve iş şablonuna kaydetme", group: "Hesaplayıcı · ayrıntılı yetkiler" },
+  muzik_istatistik: { label: "Müzik · dinleme istatistikleri", description: "Bu cihazda ölçülen dinleme süresi, günlük grafik ve parça sıralaması", group: "Müzik · ayrıntılı yetkiler" },
 };
 type FreeFeatureSetting = { feature_key: string; enabled: boolean; updated_at: string; updated_by_email: string | null };
 function AdminFreeFeatureManager() {
@@ -847,7 +866,7 @@ function AccessibilitySettings() {
 
 const mobileNavigationChoices = [
   ["/panel", "Panel"], ["/isler", "İşler"], ["/cari", "Cari"], ["/yevmiye", "Yevmiye"], ["/ekipman", "Ekipman"], ["/doviz", "Döviz"],
-  ["/randevu", "Randevular"], ["/rapor", "Rapor"], ["/banka", "Banka"], ["/giderler", "Giderler"], ["/hava", "Hava"], ["/borc", "Borç"], ["/ayarlar", "Ayarlar"],
+  ["/randevu", "Randevular"], ["/rapor", "Rapor"], ["/banka", "Banka"], ["/giderler", "Giderler"], ["/hava", "Hava"], ["/borc", "Borç"], ["/ayarlar", "Ayarlar"], ["/alim", "Alım & stok"], ["/puantaj", "Puantaj"], ["/hesaplayici", "Maliyet"], ["/muzik", "Müzik"], ["/premium", "Premium"],
 ] as const;
 const defaultMobileNavigation = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
 function NavigationSettings() {

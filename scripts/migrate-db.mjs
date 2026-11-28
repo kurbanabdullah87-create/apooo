@@ -470,7 +470,7 @@ try {
         AND to_regprocedure('public.require_enabled_expense_budget_write()') IS NOT NULL
         AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.expenses'::regclass AND tgname='require_enabled_expense_subfeature' AND NOT tgisinternal)
         AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.work_records'::regclass AND tgname='require_enabled_expense_budget_write' AND NOT tgisinternal)
-        AND (SELECT count(*)=7 FROM public.free_feature_access WHERE feature_key IN (
+        AND (SELECT count(*)=6 FROM public.free_feature_access WHERE feature_key IN (
           'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce'
         )) AS "expenseSubfeaturesReady"
     `;
@@ -491,6 +491,18 @@ try {
       console.log("[db:migrate] Customer credit control subfeature is already secured.");
     }
 
+    const [{ adminSubfeatureMatrixReady }] = await tx`
+      SELECT to_regprocedure('public.admin_set_free_feature(text,boolean)') IS NOT NULL
+        AND (SELECT count(*)=6 FROM public.free_feature_access WHERE feature_key IN (
+          'panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik'
+        )) AND EXISTS (SELECT 1 FROM public.free_feature_access WHERE feature_key='muzik') AS "adminSubfeatureMatrixReady"
+    `;
+    if (!adminSubfeatureMatrixReady) {
+      await applyMigration(tx, "0037_admin_subfeature_matrix.sql", "0037_admin_subfeature_matrix");
+    } else {
+      console.log("[db:migrate] Detailed module feature matrix is already ready.");
+    }
+
     const [{ selfSignupOwnersReady }] = await tx`
       SELECT pg_get_functiondef(to_regprocedure('public.handle_new_user()')) ILIKE '%@saha.local%'
         AND NOT EXISTS (
@@ -507,6 +519,29 @@ try {
       await applyMigration(tx, "0035_self_signup_workspace_owners.sql", "0035_self_signup_workspace_owners");
     } else {
       console.log("[db:migrate] Self-signups are workspace owners; employee accounts remain apprentices.");
+    }
+
+    const [{ adminRoleManagementReady }] = await tx`
+      SELECT to_regprocedure('public.admin_list_authorized_emails()') IS NOT NULL
+        AND to_regprocedure('public.admin_set_email_admin(text,boolean)') IS NOT NULL
+        AND pg_get_functiondef(to_regprocedure('public.admin_set_email_admin(text,boolean)')) ILIKE '%target_is_admin%'
+        AND pg_get_functiondef(to_regprocedure('public.set_authorized_email(text,boolean)')) ILIKE '%a.is_admin%'
+        AS "adminRoleManagementReady"
+    `;
+    if (!adminRoleManagementReady) {
+      await applyMigration(tx, "0036_admin_role_assignment.sql", "0036_admin_role_assignment");
+    } else {
+      console.log("[db:migrate] Admin role management is already secured.");
+    }
+
+    const [{ pendingEmailAuthorizationReady }] = await tx`
+      SELECT pg_get_functiondef(to_regprocedure('public.set_authorized_email(text,boolean)')) NOT ILIKE '%Önce bu e-posta ile kayıtlı, doğrulanmış bir hesap olmalı.%'
+        AS "pendingEmailAuthorizationReady"
+    `;
+    if (!pendingEmailAuthorizationReady) {
+      await applyMigration(tx, "0038_pending_email_authorization.sql", "0038_pending_email_authorization");
+    } else {
+      console.log("[db:migrate] Email authorization can be granted before account registration.");
     }
   });
 

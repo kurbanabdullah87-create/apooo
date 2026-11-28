@@ -21,6 +21,31 @@ function inputAmount(value: number) {
   return Number.isFinite(value) ? String(Math.round(value * 1e8) / 1e8) : "0";
 }
 
+const FRANKFURTER_CACHE_TTL = 15 * 60_000;
+type FrankfurterRate = { rate: number; date: string; savedAt: number };
+function readFrankfurterRate(code: "USD" | "EUR"): FrankfurterRate | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(`frankfurter:${code}:TRY`) || "null") as FrankfurterRate | null;
+    return value && Number.isFinite(value.rate) && value.rate > 0 ? value : null;
+  } catch { return null; }
+}
+async function fetchFrankfurterRates(signal: AbortSignal) {
+  const entries = await Promise.all(([
+    ["USD", "https://api.frankfurter.app/latest?from=USD&to=TRY"],
+    ["EUR", "https://api.frankfurter.app/latest?from=EUR&to=TRY"],
+  ] as const).map(async ([code, url]) => {
+    const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error(`Frankfurter HTTP ${response.status}`);
+    const payload = await response.json() as { date?: string; rates?: { TRY?: number } };
+    const rate = Number(payload.rates?.TRY);
+    if (!Number.isFinite(rate) || rate <= 0 || !payload.date) throw new Error("Frankfurter rate is invalid");
+    const value = { rate, date: payload.date, savedAt: Date.now() };
+    try { localStorage.setItem(`frankfurter:${code}:TRY`, JSON.stringify(value)); } catch { /* Memory result remains usable. */ }
+    return [code, value] as const;
+  }));
+  return Object.fromEntries(entries) as Record<"USD" | "EUR", FrankfurterRate>;
+}
+
 export function CurrencyConverter() {
   const gradientId = useId().replace(/:/g, "");
   const [base, setBase] = useState<CurrencyCode>("USD");
@@ -28,7 +53,6 @@ export function CurrencyConverter() {
   const [rate, setRate] = useState<number | null>(null);
   const [rateDate, setRateDate] = useState("");
   const [rateLive, setRateLive] = useState(false);
-  const [rateFetchedAt, setRateFetchedAt] = useState("");
   const [rateSource, setRateSource] = useState("");
   const [rateDataType, setRateDataType] = useState("");
   const [refreshIntervalSeconds, setRefreshIntervalSeconds] = useState(86_400);
@@ -57,11 +81,28 @@ export function CurrencyConverter() {
     const controller = new AbortController();
     let active = true;
     const load = async () => {
-      setLoading(true);
+      const directFrankfurter = quote === "TRY" && (base === "USD" || base === "EUR");
+      const cachedPair = directFrankfurter ? readFrankfurterRate(base) : null;
+      const cacheFresh = Boolean(cachedPair && Date.now() - cachedPair.savedAt <= FRANKFURTER_CACHE_TTL);
+      if (cachedPair) {
+        setRate(cachedPair.rate);
+        setRateDate(cachedPair.date);
+        setRateSource("Frankfurter");
+        setRateDataType("mid-market referans");
+        setRateLive(Date.now() - cachedPair.savedAt <= FRANKFURTER_CACHE_TTL);
+      }
+      setLoading(!cachedPair);
       setError("");
       try {
         const rateStartedAt = performance.now();
-        const rateRequest = fetchPairRate(base, quote, controller.signal).then((value) => ({ value, latency: Math.max(0, Math.round(performance.now() - rateStartedAt)) }));
+        const rateRequest = (directFrankfurter && cacheFresh && cachedPair
+          ? Promise.resolve({ rate: cachedPair.rate, date: cachedPair.date, fetchedAt: new Date(cachedPair.savedAt).toISOString(), source: "Frankfurter", dataType: "mid-market referans", live: true, stale: false, refreshIntervalSeconds: 900 })
+          : directFrankfurter
+          ? fetchFrankfurterRates(controller.signal).then((values) => {
+            const value = values[base];
+            return { rate: value.rate, date: value.date, fetchedAt: new Date(value.savedAt).toISOString(), source: "Frankfurter", dataType: "mid-market referans", live: true, stale: false, refreshIntervalSeconds: 900 };
+          })
+          : fetchPairRate(base, quote, controller.signal)).then((value) => ({ value, latency: Math.max(0, Math.round(performance.now() - rateStartedAt)) }));
         const [currentResult, historyResult] = await Promise.allSettled([
           rateRequest,
           fetchPairHistory(base, quote, selectedRange.days, controller.signal),
@@ -71,7 +112,6 @@ export function CurrencyConverter() {
           const pair = currentResult.value.value;
           setRate(pair.rate);
           setRateDate(pair.date);
-          setRateFetchedAt(pair.fetchedAt);
           setRateSource(pair.source);
           setRateDataType(pair.dataType);
           setRefreshIntervalSeconds(pair.refreshIntervalSeconds);
@@ -83,8 +123,17 @@ export function CurrencyConverter() {
           setError(pair.warning ?? (!fresh ? "Kur sağlayıcısının son veri zamanı beklenen yenileme aralığını aştı." : ""));
           if (pair.availableCurrencies) setCurrencyOptions(supportedCurrencyOptions(pair.availableCurrencies));
         } else {
+          const fallback = directFrankfurter ? readFrankfurterRate(base) : null;
           setRateLive(false);
-          setError(currentResult.reason instanceof Error ? currentResult.reason.message : "Canlı kur alınamadı.");
+          if (fallback) {
+            setRate(fallback.rate);
+            setRateDate(fallback.date);
+            setRateSource("Frankfurter · önbellek");
+            setRateDataType("mid-market referans");
+            setError("");
+          } else {
+            setError(currentResult.reason instanceof Error ? currentResult.reason.message : "Canlı kur alınamadı.");
+          }
         }
         setPoints(historyResult.status === "fulfilled" ? historyResult.value : []);
       } catch (cause) {
@@ -164,9 +213,6 @@ export function CurrencyConverter() {
             {positiveTrend ? "+" : ""}{new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(changePercent)}%
           </span>
         </div>
-        <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
-          {rateDate ? <>Kaynak: {rateSource || "—"} · {rateDataType === "mid-market referans" ? "piyasa referansı" : rateDataType === "günlük referans harmanı" ? "günlük referans" : "sabit 1:1"}<br/>Kur tarihi: {rateDate.length === 10 ? new Date(`${rateDate}T12:00:00`).toLocaleDateString("tr-TR") : new Date(rateDate).toLocaleString("tr-TR")} · Alındı: {rateFetchedAt ? new Date(rateFetchedAt).toLocaleString("tr-TR") : "—"}</> : "Kur verisi bekleniyor"}
-        </p>
       </div>
 
       <div className="relative mt-3 space-y-2">
@@ -224,7 +270,6 @@ export function CurrencyConverter() {
       </div>
 
       {error && <div role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100"><CircleHelp className="mt-0.5 size-4 shrink-0"/><span>{error} Ekrandaki son değer sağlayıcının belirttiği zaman damgasına aittir.</span></div>}
-      <p className="mt-3 text-[10px] leading-4 text-muted-foreground">Bu tutar bilgilendirme amaçlıdır; bankanızın alış/satış kuru farklı olabilir. Günlük referans verisi gün içinde değişmeyebilir.</p>
     </section>
   );
 }
