@@ -173,6 +173,9 @@ function AuthPage() {
 
     if (captchaRequired && !captchaToken) { toast.error("Devam etmek için güvenlik doğrulamasını tamamlayın."); return; }
 
+    const submittedPassword = password;
+    setPassword("");
+    setShowPassword(false);
     setBusy(true);
     setRememberMe(remember);
     try {
@@ -180,7 +183,7 @@ function AuthPage() {
         const fullName = `${firstName.trim()} ${lastName.trim()}`;
         const { data, error } = await supabase.auth.signUp({
           email: address,
-          password,
+          password: submittedPassword,
           options: {
             data: { full_name: fullName, display_name: fullName },
             emailRedirectTo: `${window.location.origin}/auth/callback`,
@@ -196,7 +199,7 @@ function AuthPage() {
         }
       } else {
         const loginEmail = legacy ? usernameToEmail(normalizeUsername(address)) : address;
-        const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password, options: { captchaToken: captchaToken || undefined } });
+        const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: submittedPassword, options: { captchaToken: captchaToken || undefined } });
         if (error) throw error;
         localStorage.removeItem(attemptKey);
         setPassword("");
