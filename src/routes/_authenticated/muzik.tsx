@@ -17,6 +17,8 @@ type YouTubePlayer = { playVideo(): void; pauseVideo(): void; destroy(): void; g
 type SpotifyController = { play(): void; pause(): void; destroy(): void; addListener(event: string, callback: (event: any) => void): void };
 type SoundCloudWidget = { play(): void; pause(): void; bind(event: string, callback: (event?: any) => void): void; getCurrentSound(callback: (sound: { title?: string; user?: { username?: string } } | null) => void): void };
 type SpotifyApi = { createController(element: HTMLElement, options: object, callback: (controller: SpotifyController) => void): void };
+type SpotifyWebPlayer = { connect(): Promise<boolean>; disconnect(): void; addListener(event: string, callback: (data: any) => void): boolean; togglePlay(): Promise<void>; pause(): Promise<void>; resume(): Promise<void>; activateElement(): Promise<void> };
+type MusicResult = { id: string; title: string; artist: string; image?: string; uri?: string };
 declare global {
   interface Window {
     YT?: { Player: new (element: HTMLElement, options: object) => YouTubePlayer };
@@ -24,6 +26,8 @@ declare global {
     onSpotifyIframeApiReady?: (api: { createController(element: HTMLElement, options: object, callback: (controller: SpotifyController) => void): void }) => void;
     sahaSpotifyIframeApi?: SpotifyApi;
     SC?: { Widget(iframe: HTMLIFrameElement): SoundCloudWidget; Widget: { (iframe: HTMLIFrameElement): SoundCloudWidget; Events: Record<string, string> } };
+    Spotify?: { Player: new (options: { name: string; volume: number; getOAuthToken(callback: (token: string) => void): void }) => SpotifyWebPlayer };
+    onSpotifyWebPlaybackSDKReady?: () => void;
   }
 }
 
@@ -140,6 +144,27 @@ function embedUrl(value: string, service: string) {
     if (service === "SoundCloud" && url.hostname.endsWith("soundcloud.com")) return `https://w.soundcloud.com/player/?url=${encodeURIComponent(url.toString())}&auto_play=false`;
   } catch { /* Invalid URLs are opened as service links instead. */ }
   return "";
+}
+
+const spotifyClientId = import.meta.env.VITE_SPOTIFY_CLIENT_ID as string | undefined;
+const youtubeApiKey = import.meta.env.VITE_YOUTUBE_API_KEY as string | undefined;
+const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const spotifyTokensKey = (userKey: string) => `saha.spotify.tokens.v1.${userKey}`;
+
+async function readSpotifyToken(userKey: string): Promise<string | null> {
+  const key = spotifyTokensKey(userKey);
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "null") as { accessToken?: string; refreshToken?: string; expiresAt?: number } | null;
+    if (!saved) return null;
+    if (saved.accessToken && (saved.expiresAt ?? 0) > Date.now() + 60_000) return saved.accessToken;
+    if (!saved.refreshToken || !spotifyClientId) return null;
+    const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: saved.refreshToken, client_id: spotifyClientId });
+    const response = await fetch("https://accounts.spotify.com/api/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+    if (!response.ok) return null;
+    const next = await response.json() as { access_token: string; expires_in: number; refresh_token?: string };
+    localStorage.setItem(key, JSON.stringify({ accessToken: next.access_token, refreshToken: next.refresh_token ?? saved.refreshToken, expiresAt: Date.now() + next.expires_in * 1000 }));
+    return next.access_token;
+  } catch { return null; }
 }
 
 function MusicPage() {

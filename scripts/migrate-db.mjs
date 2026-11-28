@@ -503,6 +503,20 @@ try {
       console.log("[db:migrate] Detailed module feature matrix is already ready.");
     }
 
+    const [{ creditCardSubfeaturesReady }] = await tx`
+      SELECT to_regprocedure('public.require_credit_card_subfeature_access()') IS NOT NULL
+        AND (SELECT count(*)=3 FROM public.free_feature_access WHERE feature_key IN (
+          'taksit_kart_ekleme','taksit_plan_ekleme','taksit_odeme_kaydi'
+        ))
+        AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.credit_card_records'::regclass AND tgname='require_credit_card_subfeature_access' AND NOT tgisinternal)
+        AS "creditCardSubfeaturesReady"
+    `;
+    if (!creditCardSubfeaturesReady) {
+      await applyMigration(tx, "0040_credit_card_subfeature_access.sql", "0040_credit_card_subfeature_access");
+    } else {
+      console.log("[db:migrate] Credit-card subfeature controls are already secured.");
+    }
+
     const [{ selfSignupOwnersReady }] = await tx`
       SELECT pg_get_functiondef(to_regprocedure('public.handle_new_user()')) ILIKE '%@saha.local%'
         AND NOT EXISTS (
