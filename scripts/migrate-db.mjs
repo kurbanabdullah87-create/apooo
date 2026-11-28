@@ -464,6 +464,23 @@ try {
     } else {
       console.log("[db:migrate] Operational audit trail and access controls are ready.");
     }
+    const [{ selfSignupOwnersReady }] = await tx`
+      SELECT pg_get_functiondef(to_regprocedure('public.handle_new_user()')) ILIKE '%@saha.local%'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM public.user_roles ur
+          JOIN public.profiles p ON p.id=ur.user_id
+          JOIN auth.users u ON u.id=p.id
+          WHERE ur.role='cirak'
+            AND p.team_id=p.id
+            AND lower(coalesce(u.email,'')) NOT LIKE '%@saha.local'
+        ) AS "selfSignupOwnersReady"
+    `;
+    if (!selfSignupOwnersReady) {
+      await applyMigration(tx, "0035_self_signup_workspace_owners.sql", "0035_self_signup_workspace_owners");
+    } else {
+      console.log("[db:migrate] Self-signups are workspace owners; employee accounts remain apprentices.");
+    }
   });
 
   const requiredTables = ["debt_records", "debt_installments", "debt_payments", "debt_payment_promises", "credit_card_records", "business_profiles", "business_profile_audit", "audit_events", "authorized_emails", "plan_entitlements", "admin_plan_grants", "admin_plan_grant_events", "free_feature_access", "plan_pricing", "plan_campaigns", "payment_orders", "payment_settings", "bank_transfer_requests", "app_usage_events"];
