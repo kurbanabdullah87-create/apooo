@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BarChart3, ExternalLink, Music2, Pause, Play, Square } from "lucide-react";
+import { BarChart3, Music2, Pause, Play, Square } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useMe } from "@/hooks/use-me";
 import { pageHead } from "@/lib/work";
@@ -120,10 +120,7 @@ function ControlledPlayer({ service, url, onTrack, onPlaying, onReady, playerRef
   if (player) return <iframe title={`${service} müzik oynatıcı`} src={player} className="h-80 w-full rounded-xl border" allow="autoplay; encrypted-media; clipboard-write; fullscreen" loading="lazy"/>;
   return <div className="flex h-36 items-center justify-center rounded-xl border border-dashed bg-muted/30 text-sm text-muted-foreground">Desteklenen bağlantıyı yapıştır veya {service}’i aç</div>;
 }
-const services = [
-  { name: "Spotify", color: "text-emerald-600" },
-  { name: "YouTube Music", color: "text-red-600" },
-];
+const services = [{ name: "Spotify" }, { name: "YouTube Music" }];
 
 function embedUrl(value: string, service: string) {
   try {
@@ -170,7 +167,10 @@ function MusicPage() {
   const userKey = me.data?.id ?? "guest";
   const canUseStats = Boolean(me.data?.canUseFeature("muzik_istatistik"));
   const storageKey = `saha.music.sessions.v1.${userKey}`;
-  const [service, setService] = useState(() => typeof window === "undefined" ? services[0]! : services.find((item) => item.name === localStorage.getItem(`saha.music.provider.${userKey}`)) ?? services[0]!);
+  const [service, setService] = useState(() => {
+    try { return typeof window === "undefined" ? services[0]! : services.find((item) => item.name === localStorage.getItem(`saha.music.provider.${userKey}`)) ?? services[0]!; }
+    catch { return services[0]!; }
+  });
   const [url, setUrl] = useState("");
   const [query, setQuery] = useState(() => { try { return localStorage.getItem(`saha.music.query.${userKey}`) ?? ""; } catch { return ""; } });
   const [results, setResults] = useState<MusicResult[]>([]);
@@ -188,17 +188,28 @@ function MusicPage() {
   const playerRef = useRef<((action?: "pause" | "toggle") => void) | null>(null);
   const spotifyPlayerRef = useRef<SpotifyWebPlayer | null>(null);
   const [spotifyDeviceId, setSpotifyDeviceId] = useState("");
+  const preferenceUserRef = useRef("");
   const handlePlaying = useCallback((playing: boolean) => { setIsPlaying(playing); setActive(playing); }, []);
   const hasSpotifyToken = Boolean(spotifyToken);
 
-  useEffect(() => { try { localStorage.setItem(`saha.music.provider.${userKey}`, service.name); } catch { /* Keep provider selection in memory. */ } }, [service, userKey]);
-
   useEffect(() => {
-    try { localStorage.setItem(`saha.music.query.${userKey}`, query); } catch { /* Keep the current query in memory. */ }
-  }, [query, userKey]);
+    try {
+      if (preferenceUserRef.current !== userKey) {
+        preferenceUserRef.current = userKey;
+        const savedProvider = localStorage.getItem(`saha.music.provider.${userKey}`);
+        const savedQuery = localStorage.getItem(`saha.music.query.${userKey}`);
+        if (savedProvider) setService(services.find((item) => item.name === savedProvider) ?? services[0]!);
+        setQuery(savedQuery ?? "");
+        return;
+      }
+      localStorage.setItem(`saha.music.provider.${userKey}`, service.name);
+      localStorage.setItem(`saha.music.query.${userKey}`, query);
+    } catch { /* Keep provider and search preferences in memory. */ }
+  }, [service, query, userKey]);
 
   useEffect(() => {
     let cancelled = false;
+    if (userKey === "guest") return () => { cancelled = true; };
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
     if (!code) { void readSpotifyToken(userKey).then((token) => { if (!cancelled) setSpotifyToken(token); }); return () => { cancelled = true; }; }
@@ -207,7 +218,7 @@ function MusicPage() {
     const verifier = localStorage.getItem(`saha.spotify.verifier.${userKey}`);
     const redirectUri = `${window.location.origin}/muzik`;
     const finish = async () => {
-      window.history.replaceState({}, "", `${window.location.pathname}${params.get("return") ?? ""}`);
+      window.history.replaceState({}, "", window.location.pathname);
       if (!savedState || savedState !== returnedState || !verifier || !spotifyClientId) { setMessage("Spotify bağlantısı doğrulanamadı. Yeniden bağlan."); return; }
       try {
         const body = new URLSearchParams({ client_id: spotifyClientId, grant_type: "authorization_code", code, redirect_uri: redirectUri, code_verifier: verifier });
@@ -232,7 +243,7 @@ function MusicPage() {
       spotifyPlayerRef.current = player;
       player.addListener("ready", ({ device_id }: { device_id: string }) => { setSpotifyDeviceId(device_id); setPlayerReady(true); setMessage("Spotify bağlandı. Şarkı seçerek dinlemeye başlayabilirsin."); });
       player.addListener("not_ready", () => { setSpotifyDeviceId(""); setPlayerReady(false); });
-      player.addListener("player_state_changed", (state: any) => { if (!state) return; const current = state.track_window?.current_track; if (current?.name) setTrack([current.artists?.map((artist: { name: string }) => artist.name).join(", "), current.name].filter(Boolean).join(" — ")); handlePlaying(!state.paused); });
+      player.addListener("player_state_changed", (state: any) => { if (!state) return; const current = state.track_window?.current_track; if (current?.name) { setTrack([current.artists?.map((artist: { name: string }) => artist.name).join(", "), current.name].filter(Boolean).join(" — ")); setCover(current.album?.images?.[0]?.url ?? ""); } handlePlaying(!state.paused); });
       player.addListener("authentication_error", () => setMessage("Spotify oturumunun süresi doldu; yeniden bağlan."));
       player.addListener("account_error", () => setMessage("Spotify Web Player için Premium hesap gerekiyor."));
       player.addListener("initialization_error", ({ message: detail }: { message: string }) => setMessage(detail || "Spotify oynatıcı başlatılamadı."));
@@ -246,7 +257,7 @@ function MusicPage() {
       if (!script) { script = document.createElement("script"); script.id = "spotify-web-playback-sdk"; script.src = "https://sdk.scdn.co/spotify-player.js"; document.head.appendChild(script); }
     }
     return () => { cancelled = true; spotifyPlayerRef.current?.disconnect(); spotifyPlayerRef.current = null; };
-  }, [Boolean(spotifyToken), userKey, handlePlaying]);
+  }, [hasSpotifyToken, userKey, handlePlaying]);
 
   const connectSpotify = async () => {
     if (!spotifyClientId) { setMessage("Spotify bağlantısı için Vercel’de VITE_SPOTIFY_CLIENT_ID tanımlanmalı."); return; }
@@ -284,7 +295,7 @@ function MusicPage() {
   };
 
   const playResult = async (item: MusicResult) => {
-    setTrack([item.artist, item.title].filter(Boolean).join(" — ")); setMessage("");
+    setTrack([item.artist, item.title].filter(Boolean).join(" — ")); setCover(item.image ?? ""); setMessage("");
     if (service.name === "YouTube Music") { setPlayerReady(false); setUrl(`https://music.youtube.com/watch?v=${item.id}`); return; }
     const token = await readSpotifyToken(userKey);
     if (!token || !spotifyDeviceId) { setMessage("Spotify oynatıcı hazırlanıyor; birkaç saniye sonra yeniden dene."); return; }
@@ -338,17 +349,22 @@ function MusicPage() {
   const duration = `${String(Math.floor(elapsed / 3600)).padStart(2, "0")}:${String(Math.floor(elapsed / 60) % 60).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
 
   return <div className="mx-auto max-w-5xl space-y-4 pb-6">
-    <header className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Music2 className="size-5"/></span><div><h1 className="text-xl font-bold">Müzik alanı</h1><p className="text-xs text-muted-foreground">Müzik bağlantılarını aç ve kişisel dinleme özetini incele.</p></div></header>
+    <header className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Music2 className="size-5"/></span><div><h1 className="text-xl font-bold">Müzik alanı</h1><p className="text-xs text-muted-foreground">Spotify veya YouTube Music’te ara, seç ve buradan dinle.</p></div></header>
     <div role="tablist" aria-label="Müzik bölümleri" className="grid grid-cols-2 rounded-xl border bg-card p-1"><button type="button" role="tab" aria-selected={tab === "player"} className={`rounded-lg px-3 py-2 text-sm font-medium ${tab === "player" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`} onClick={() => setTab("player")}>Müzik çalar</button><button type="button" role="tab" aria-selected={tab === "stats"} className={`rounded-lg px-3 py-2 text-sm font-medium ${tab === "stats" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`} onClick={() => setTab("stats")}><BarChart3 className="mr-1 inline size-4"/>Dinleme istatistikleri</button></div>
     <section className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,.8fr)]">
       <div hidden={tab !== "player"} className="space-y-3 rounded-2xl border bg-card p-4">
-        <div className="flex flex-wrap gap-2">{services.map((item) => <Button key={item.name} variant={service.name === item.name ? "default" : "outline"} size="sm" onClick={() => { setService(item); setUrl(""); }}>{item.name}</Button>)}</div>
-        <label className="block text-xs font-medium" htmlFor="music-link">Parça veya liste bağlantısı</label>
-        <div className="flex gap-2"><Input id="music-link" value={url} onChange={(event) => setUrl(event.target.value)} placeholder={service.placeholder}/><Button asChild variant="outline" size="icon" aria-label={`${service.name} uygulamasını aç`}><a href={service.url} target="_blank" rel="noreferrer"><ExternalLink className="size-4"/></a></Button></div>
-        {player ? <ControlledPlayer service={service.name} url={player} onTrack={setTrack} onPlaying={handlePlaying} onReady={setPlayerReady} playerRef={playerRef}/> : <a href={service.url} target="_blank" rel="noreferrer" className="flex h-36 items-center justify-center rounded-xl border border-dashed bg-muted/30 text-sm text-muted-foreground">Desteklenen bağlantıyı yapıştır veya {service.name}’i aç</a>}
-        {player && service.name !== "Apple Music" && <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!playerReady} onClick={() => playerRef.current?.()}>{isPlaying ? <><Pause className="size-4"/>Duraklat</> : <><Play className="size-4"/>Çal</>}</Button><Button variant="outline" disabled={!isPlaying} onClick={() => playerRef.current?.("pause")}><Square className="size-4"/>Durdur</Button></div>}
-        {canUseStats ? <div className="flex flex-wrap items-end gap-2"><label className="min-w-48 flex-1 text-xs font-medium">Dinlenen parça<Input className="mt-1" value={track} onChange={(event) => setTrack(event.target.value)} placeholder="Sanatçı — parça adı otomatik görünür"/></label><Button disabled={!active && !elapsed} onClick={() => { playerRef.current?.("pause"); saveSession(); }}><Square className="size-4"/>Dinlemeyi kaydet · {duration}</Button></div> : <p className="text-xs text-muted-foreground">Oynatma kullanılabilir; dinleme istatistiklerini kaydetmek için ilgili plan gerekir.</p>}
-        {service.name === "Apple Music" && <p className="text-xs text-muted-foreground">Apple Music oynatma kontrolleri sağlayıcının yerleşik oynatıcısında kullanılır.</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-2">{services.map((item) => <Button key={item.name} variant={service.name === item.name ? "default" : "outline"} size="sm" onClick={() => { stopPlayback(); setService(item); setUrl(""); setResults([]); setTrack(""); setPlayerReady(item.name === "Spotify" && Boolean(spotifyDeviceId)); setMessage(""); }}>{item.name}</Button>)}</div>
+          {service.name === "Spotify" && (spotifyToken ? <div className="flex items-center gap-2 text-xs text-emerald-500"><span>Spotify bağlı</span><Button variant="ghost" size="sm" onClick={() => { spotifyPlayerRef.current?.disconnect(); localStorage.removeItem(spotifyTokensKey(userKey)); setSpotifyToken(null); setSpotifyDeviceId(""); setPlayerReady(false); setMessage("Spotify bağlantısı kaldırıldı."); }}>Bağlantıyı kes</Button></div> : <Button size="sm" onClick={() => void connectSpotify()}>{spotifyClientId ? "Spotify’ye bağlan" : "Spotify ayarı eksik"}</Button>)}
+        </div>
+        <form className="flex gap-2" onSubmit={(event) => void searchSongs(event)}><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`${service.name} içinde şarkı veya sanatçı ara`} aria-label="Şarkı veya sanatçı ara"/><Button type="submit" disabled={searching || !query.trim()}>{searching ? "Aranıyor…" : "Ara"}</Button></form>
+        {service.name === "YouTube Music" && !youtubeApiKey && <p className="text-xs text-amber-500">Aramayı etkinleştirmek için Vercel ortamına YouTube Data API anahtarı eklenmeli.</p>}
+        {service.name === "Spotify" && !spotifyToken && <p className="text-xs text-muted-foreground">Bir kez bağlan; sonraki ziyaretlerde oturum bu cihazda otomatik yenilenir. Spotify Web Player Premium hesabı gerektirir.</p>}
+        {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}
+        {results.length > 0 && <div className="max-h-80 space-y-1 overflow-y-auto rounded-xl border p-2">{results.map((item) => <button key={item.id} type="button" onClick={() => void playResult(item)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted"><img src={item.image || "/placeholder.svg"} alt="" className="size-12 rounded object-cover"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{item.title}</span><span className="block truncate text-xs text-muted-foreground">{item.artist}</span></span><Play className="size-4 shrink-0"/></button>)}</div>}
+        {service.name === "YouTube Music" && player && <ControlledPlayer service={service.name} url={player} onTrack={setTrack} onPlaying={handlePlaying} onReady={setPlayerReady} playerRef={playerRef}/>}
+        {service.name === "Spotify" && <div className="flex min-h-36 items-center gap-4 rounded-xl border bg-background p-4">{cover && <img src={cover} alt="Albüm kapağı" className="size-20 rounded-lg object-cover"/>}<div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{spotifyToken ? "Spotify oynatıcı" : "Önce Spotify hesabını bağla"}</p><p className="mt-1 truncate font-semibold">{track || "Bir şarkı ara ve seç"}</p><p className="mt-1 text-xs text-muted-foreground">{spotifyDeviceId ? "Bu cihaz hazır" : spotifyToken ? "Oynatıcı bağlanıyor…" : ""}</p></div></div>}
+        {(service.name === "Spotify" || player) && <div className="flex gap-2"><Button variant="outline" disabled={!playerReady} onClick={togglePlayback}>{isPlaying ? <><Pause className="size-4"/>Duraklat</> : <><Play className="size-4"/>Çal</>}</Button><Button variant="outline" disabled={!isPlaying} onClick={stopPlayback}><Square className="size-4"/>Durdur</Button></div>}
+        {canUseStats ? <div className="flex flex-wrap items-center gap-3 border-t pt-3"><p className="min-w-0 flex-1 truncate text-sm"><span className="text-xs text-muted-foreground">Dinlenen parça · </span>{track || "Henüz seçilmedi"}</p><Button disabled={!active && !elapsed} onClick={() => { stopPlayback(); saveSession(); }}><Square className="size-4"/>Dinlemeyi kaydet · {duration}</Button></div> : <p className="text-xs text-muted-foreground">Dinleme istatistiklerini kaydetmek için ilgili plan gerekir.</p>}
       </div>
       <div hidden={tab !== "stats" || !canUseStats} className="space-y-4 rounded-2xl border bg-card p-4">
         <div><p className="text-xs text-muted-foreground">Son 7 gün · kaydedilen oturumlar</p><p className="num mt-1 text-2xl font-bold">{(stats.total / 3600).toFixed(1)} sa</p><p className="text-xs text-muted-foreground">Günlük ortalama {(stats.average / 60).toFixed(0)} dk</p></div>
