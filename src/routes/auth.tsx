@@ -148,6 +148,8 @@ function AuthPage() {
         const loginEmail = legacy ? usernameToEmail(normalizeUsername(address)) : address;
         const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
         if (error) throw error;
+        setPassword("");
+        setShowPassword(false);
         await navigate({ to: "/panel", replace: true });
       }
     } catch (error) {

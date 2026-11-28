@@ -448,9 +448,25 @@ try {
     } else {
       console.log("[db:migrate] Admin free-feature controls are already secured.");
     }
+
+    const [{ auditEventsReady }] = await tx`
+      SELECT to_regclass('public.audit_events') IS NOT NULL
+        AND to_regprocedure('public.capture_audit_event()') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='audit_events' AND policyname='team owner reads audit events' AND cmd='SELECT')
+        AND (SELECT count(*)=9 FROM pg_trigger WHERE NOT tgisinternal AND tgname IN (
+          'audit_event_customers', 'audit_event_transactions', 'audit_event_expenses',
+          'audit_event_work_records', 'audit_event_debt_records', 'audit_event_debt_installments',
+          'audit_event_debt_payments', 'audit_event_credit_card_records', 'audit_event_bank_accounts'
+        )) AS "auditEventsReady"
+    `;
+    if (!auditEventsReady) {
+      await applyMigration(tx, "0033_immutable_audit_events.sql", "0033_immutable_audit_events");
+    } else {
+      console.log("[db:migrate] Operational audit trail and access controls are ready.");
+    }
   });
 
-  const requiredTables = ["debt_records", "debt_installments", "debt_payments", "debt_payment_promises", "credit_card_records", "business_profiles", "business_profile_audit", "authorized_emails", "plan_entitlements", "admin_plan_grants", "admin_plan_grant_events", "free_feature_access", "plan_pricing", "plan_campaigns", "payment_orders", "payment_settings", "bank_transfer_requests", "app_usage_events"];
+  const requiredTables = ["debt_records", "debt_installments", "debt_payments", "debt_payment_promises", "credit_card_records", "business_profiles", "business_profile_audit", "audit_events", "authorized_emails", "plan_entitlements", "admin_plan_grants", "admin_plan_grant_events", "free_feature_access", "plan_pricing", "plan_campaigns", "payment_orders", "payment_settings", "bank_transfer_requests", "app_usage_events"];
   const missing = [];
   for (const name of requiredTables) {
     if (!(await tableExists(client, name))) missing.push(name);

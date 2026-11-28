@@ -90,6 +90,7 @@ function Settings() {
         <>
           <DataHealth customers={customers.data ?? []} expenses={expenses.data ?? []} />
           <UsageStats userId={me.data.id} />
+          <AuditHistory />
           <section className="space-y-3">
             <AccessibilitySettings />
             <ThemeSettings value={theme} onChange={setTheme} />
@@ -653,6 +654,27 @@ function DataHealth({ customers, expenses }: {
   const missingCategory = expenses.filter((expense) => !expense.category).length;
   const checks = [["Telefonu olmayan müşteri", missingPhone], ["Konumu kayıtlı olmayan müşteri", missingLocation], ["500 ₺ üzeri fişsiz gider", missingReceipt], ["Kategorisiz gider", missingCategory]] as const;
   return <section className="space-y-3 rounded-2xl border bg-card p-4"><div className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary"/><div><h2 className="font-semibold">Veri sağlığı</h2><p className="text-xs text-muted-foreground">Mevcut kayıtlardaki eksik alanların özeti</p></div></div><div className="grid grid-cols-2 gap-2">{checks.map(([label, value]) => <div key={label} className="flex min-h-16 items-center justify-between gap-2 rounded-xl border bg-background/40 p-3"><span className="text-xs leading-snug text-muted-foreground">{label}</span><span className={`num text-lg font-bold ${value ? "text-warning" : "text-success"}`}>{value}</span></div>)}</div><p className="text-[11px] leading-relaxed text-muted-foreground">Bu özet yalnızca kayıt alanlarını sayar; belgelerin doğruluğunu veya yasal uygunluğunu denetlemez.</p></section>;
+}
+function AuditHistory() {
+  const history = useQuery({
+    queryKey: ["audit-events"],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("audit_events").select("id,table_name,record_id,operation,occurred_at").order("occurred_at", { ascending: false }).limit(30);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const modules: Record<string, string> = { customers: "Müşteri", transactions: "Cari hareket", expenses: "Gider", work_records: "Saha kaydı", debt_records: "Borç / alacak", debt_installments: "Taksit", debt_payments: "Ödeme", credit_card_records: "Kart / plan", bank_accounts: "Banka hesabı" };
+  const actions: Record<string, string> = { INSERT: "oluşturuldu", UPDATE: "güncellendi", DELETE: "silindi" };
+  const events = history.data ?? [];
+  return <section className="space-y-3 rounded-2xl border bg-card p-4" aria-labelledby="audit-history-title">
+    <div><h2 id="audit-history-title" className="font-semibold">İşlem geçmişi</h2><p className="mt-1 text-xs text-muted-foreground">Son 30 müşteri, saha ve finans değişikliği. Kayıtların özel alan değerleri burada tutulmaz.</p></div>
+    {history.isLoading ? <div className="space-y-2" aria-label="İşlem geçmişi yükleniyor"><div className="h-10 animate-pulse rounded-xl bg-muted"/><div className="h-10 animate-pulse rounded-xl bg-muted"/></div>
+      : history.isError ? <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">İşlem geçmişi şu an alınamıyor. Veritabanı migration’ı tamamlandıktan sonra burada görünür.</p>
+        : events.length === 0 ? <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Henüz işlem kaydı yok.</p>
+          : <ol className="max-h-80 space-y-2 overflow-y-auto">{events.map((event) => <li key={event.id} className="flex items-start justify-between gap-3 rounded-xl border bg-background/50 px-3 py-2 text-sm"><span className="min-w-0"><span className="font-medium">{modules[event.table_name] ?? "Kayıt"} {actions[event.operation] ?? "değişti"}</span><span className="ml-2 font-mono text-[10px] text-muted-foreground">{event.record_id.slice(0, 8)}</span></span><time className="shrink-0 text-right text-[11px] text-muted-foreground">{new Date(event.occurred_at).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })}</time></li>)}</ol>}
+  </section>;
 }
 function UsageStats({ userId }: { userId: string }) {
   const [usage, setUsage] = useState<Record<string, number>>({});

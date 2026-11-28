@@ -16,18 +16,36 @@ async function userId() {
   if (!data.session) throw new Error("Oturum gerekli");
   return data.session.user.id;
 }
-export async function cachedRead<T>(key: string, read: () => Promise<T>): Promise<T> {
+export async function cachedRead<T>(
+  key: string,
+  read: () => Promise<T>,
+  onRefresh?: (data: T, snapshot: T) => void,
+): Promise<T> {
   const uid = await userId();
   const cache = "cache:" + uid + ":" + key;
+  const revisionKey = `cache-write:${uid}:${key}`;
+  const saved = await get<T>(cache);
+  const online = typeof navigator === "undefined" || navigator.onLine;
+  if (saved !== undefined) {
+    if (online) {
+      const revision = await get<string>(revisionKey);
+      void read().then(async (data) => {
+        if ((await get<string>(revisionKey)) !== revision) return;
+        await set(cache, data);
+        onRefresh?.(data, saved);
+      }).catch(() => {
+        // Keep the last known data visible when a background refresh fails.
+      });
+    }
+    return saved;
+  }
   try {
-    if (!navigator.onLine) throw new Error("offline");
+    if (!online) throw new Error("offline");
     const data = await read();
     await set(cache, data);
     return data;
   } catch (e) {
-    if (navigator.onLine) throw e;
-    const saved = await get<T>(cache);
-    if (saved !== undefined) return saved;
+    if (online) throw e;
     return [] as unknown as T;
   }
 }
@@ -46,6 +64,20 @@ async function execute(p: Pending) {
   if (p.action !== "delete" && !r.data?.length)
     throw new Error("Kayıt güncellenemedi; erişiminizi kontrol edin.");
 }
+async function updateCachedRows(user: string, item: Pending) {
+  const profileId = String(item.row["profile_id"] ?? "");
+  const suffix = profileId ? (item.table === "work_records" ? ":" : ":profile:") + profileId : "";
+  const key = item.table === "work_records" ? `work:${String(item.row["kind"])}${suffix}` : item.table + suffix;
+  const cache = `cache:${user}:${key}`;
+  await set(`cache-write:${user}:${key}`, crypto.randomUUID());
+  const rows = await get<Record<string, unknown>[]>(cache);
+  if (!rows) return;
+  const existing = rows.find((row) => row["id"] === item.row["id"]);
+  const next = item.action === "delete"
+    ? rows.filter((row) => row["id"] !== item.row["id"])
+    : [{ ...existing, ...item.row, created_at: existing?.["created_at"] ?? new Date().toISOString() }, ...rows.filter((row) => row["id"] !== item.row["id"])]
+  await set(cache, next);
+}
 export async function persistWrite(
   table: string,
   action: Pending["action"],
@@ -62,6 +94,7 @@ export async function persistWrite(
   if (navigator.onLine) {
     try {
       await execute(item);
+      await updateCachedRows(user, item);
       return;
     } catch (e) {
       if (navigator.onLine) throw e;
@@ -70,24 +103,7 @@ export async function persistWrite(
   const result = queueChain.then(async () => {
     const all = (await get<Pending[]>("saha-queue")) ?? [];
     await set("saha-queue", [...all, item]);
-    // Update cached rows so queued records remain visible offline.
-    const profileSuffix = row["profile_id"] ? ":profile:" + String(row["profile_id"]) : "";
-    const key = table === "work_records" ? "work:" + String(row["kind"]) + profileSuffix : table + profileSuffix;
-    const cache = "cache:" + user + ":" + key;
-    const rows = (await get<Record<string, unknown>[]>(cache)) ?? [];
-    const existing = rows.find((r) => r["id"] === item.row["id"]);
-    const next =
-      action === "delete"
-        ? rows.filter((r) => r["id"] !== item.row["id"])
-        : [
-            {
-              ...existing,
-              ...item.row,
-              created_at: existing?.["created_at"] ?? new Date().toISOString(),
-            },
-            ...rows.filter((r) => r["id"] !== item.row["id"]),
-          ];
-    await set(cache, next);
+    await updateCachedRows(user, item);
     window.dispatchEvent(new Event("saha-queue"));
     toast("Çevrimdışı kaydedildi; bağlantı gelince gönderilecek.");
   });

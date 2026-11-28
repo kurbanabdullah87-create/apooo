@@ -11,22 +11,32 @@ export interface WorkRecord { id: string; owner_id: string; team_id: string; pro
 const shoppingSubtypes = ['appointment', 'inventory_item', 'stock_movement', 'attendance'] as const;
 const subtypeOf = (kind: WorkKind) => kind === 'appointment' ? 'appointment' : kind === 'inventory' ? 'inventory_item' : kind === 'stock_movement' ? 'stock_movement' : kind === 'attendance' ? 'attendance' : null;
 const dbKind = (k: WorkKind) => subtypeOf(k) ? 'shopping' : k;
+const visibleWorkRows = (kind: WorkKind, rows: WorkRecord[]) => {
+  const subtype = subtypeOf(kind);
+  if (subtype) return rows.filter((row) => row.payload._t === subtype);
+  if (kind === 'shopping') return rows.filter((row) => !shoppingSubtypes.includes(row.payload._t as typeof shoppingSubtypes[number]));
+  return rows;
+};
+const isUnchangedSnapshot = (current: WorkRecord[] | undefined, snapshot: WorkRecord[]) =>
+  current !== undefined && current.length === snapshot.length && current.every((row, index) => row === snapshot[index]);
 export function useRecords(kind: WorkKind) {
+  const qc = useQueryClient();
   const profile = useBusinessProfile();
   const profileScoped = kind !== 'settings' && profile.isUsta;
   const scopeKey = profileScoped ? profile.activeProfileId : 'team';
-  return useQuery({networkMode:'always',enabled:!profile.loading && (!profileScoped || Boolean(profile.activeProfileId)),queryKey:profileScoped?['work',kind,'profile',scopeKey]:['work',kind],queryFn:async () => {
+  const queryKey = profileScoped ? ['work', kind, 'profile', scopeKey] as const : ['work', kind] as const;
+  return useQuery({networkMode:'always',enabled:!profile.loading && (!profileScoped || Boolean(profile.activeProfileId)),queryKey,queryFn:async () => {
     if (profileScoped && !profile.activeProfileId) return [];
     const rows = await cachedRead('work:'+dbKind(kind)+(profileScoped?':'+profile.activeProfileId:''), async () => {
       let query = supabase.from('work_records').select('*').eq('kind',dbKind(kind));
       if (profileScoped && profile.activeProfileId) query = query.eq('profile_id', profile.activeProfileId);
       const {data,error}=await query.order('created_at',{ascending:false});
       if(error) throw error; return data as unknown as WorkRecord[];
+    }, (freshRows, snapshot) => {
+      const visibleSnapshot = visibleWorkRows(kind, snapshot);
+      if (isUnchangedSnapshot(qc.getQueryData<WorkRecord[]>(queryKey), visibleSnapshot)) qc.setQueryData(queryKey, visibleWorkRows(kind, freshRows));
     });
-    const subtype = subtypeOf(kind);
-    if(subtype) return rows.filter((r)=>r.payload._t===subtype);
-    if(kind==='shopping') return rows.filter((r)=>!shoppingSubtypes.includes(r.payload._t as typeof shoppingSubtypes[number]));
-    return rows;
+    return visibleWorkRows(kind, rows);
   }});
 }
 export function useSaveRecord(kind: WorkKind) {

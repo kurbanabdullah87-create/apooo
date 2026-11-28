@@ -32,19 +32,29 @@ function check<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);
   return r.data as T;
 }
+function isUnchangedSnapshot<T>(current: T[] | undefined, snapshot: T[]) {
+  return current !== undefined && current.length === snapshot.length && current.every((row, index) => row === snapshot[index]);
+}
 
-export const useCustomers = () =>
-  useQuery({
-    queryKey: ["customers"],
+export const useCustomers = () => {
+  const qc = useQueryClient();
+  const queryKey = ["customers"] as const;
+  return useQuery({
+    queryKey,
     networkMode: "always",
-    queryFn: () => cachedRead("customers", async () => check(await supabase.from("customers").select("*").order("name")) as Customer[]),
+    queryFn: () => cachedRead("customers", async () => check(await supabase.from("customers").select("*").order("name")) as Customer[], (rows, snapshot) => {
+      if (isUnchangedSnapshot(qc.getQueryData<Customer[]>(queryKey), snapshot)) qc.setQueryData(queryKey, rows);
+    }),
   });
+};
 
 export const useTransactions = () => {
   const profile = useBusinessProfile();
+  const qc = useQueryClient();
   const scoped = profile.isUsta;
+  const queryKey = scoped ? ["transactions", "profile", profile.activeProfileId] as const : ["transactions"] as const;
   return useQuery({
-    queryKey: scoped ? ["transactions", "profile", profile.activeProfileId] : ["transactions"],
+    queryKey,
     enabled: !profile.loading && (!scoped || Boolean(profile.activeProfileId)),
     networkMode: "always",
     queryFn: () => cachedRead("transactions" + (scoped ? ":profile:" + profile.activeProfileId : ""), async () => {
@@ -53,15 +63,19 @@ export const useTransactions = () => {
       if (scoped && profile.activeProfileId) query = query.eq("profile_id", profile.activeProfileId);
       const rows = check(await query.order("occurred_on", { ascending: false }).order("created_at", { ascending: false }));
       return rows.map((r) => ({ ...r, amount: Number(r.amount), material_cost: Number(r.material_cost) })) as Tx[];
+    }, (rows, snapshot) => {
+      if (isUnchangedSnapshot(qc.getQueryData<Tx[]>(queryKey), snapshot)) qc.setQueryData(queryKey, rows);
     }),
   });
 };
 
 export const useExpenses = () => {
   const profile = useBusinessProfile();
+  const qc = useQueryClient();
   const scoped = profile.isUsta;
+  const queryKey = scoped ? ["expenses", "profile", profile.activeProfileId] as const : ["expenses"] as const;
   return useQuery({
-    queryKey: scoped ? ["expenses", "profile", profile.activeProfileId] : ["expenses"],
+    queryKey,
     enabled: !profile.loading && (!scoped || Boolean(profile.activeProfileId)),
     networkMode: "always",
     queryFn: () => cachedRead("expenses" + (scoped ? ":profile:" + profile.activeProfileId : ""), async () => {
@@ -70,6 +84,8 @@ export const useExpenses = () => {
       if (scoped && profile.activeProfileId) query = query.eq("profile_id", profile.activeProfileId);
       const rows = check(await query.order("occurred_on", { ascending: false }));
       return rows.map((r) => ({ ...r, amount: Number(r.amount) })) as Expense[];
+    }, (rows, snapshot) => {
+      if (isUnchangedSnapshot(qc.getQueryData<Expense[]>(queryKey), snapshot)) qc.setQueryData(queryKey, rows);
     }),
   });
 };

@@ -409,6 +409,11 @@ main .dashboard-welcome .text-white { color: var(--card-foreground) !important; 
   font-family: var(--font-display);
 }
 
+html[data-privacy-mode="true"] :is(.num, .tabular-nums) {
+  filter: blur(7px);
+  user-select: none;
+}
+
 @utility safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
 }

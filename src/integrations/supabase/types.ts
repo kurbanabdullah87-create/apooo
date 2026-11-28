@@ -491,6 +491,12 @@ export type Database = {
         }
         Relationships: []
       }
+      audit_events: {
+        Row: { id: string; team_id: string; actor_id: string | null; table_name: string; record_id: string; operation: string; profile_id: string | null; occurred_at: string }
+        Insert: { id?: string; team_id: string; actor_id?: string | null; table_name: string; record_id: string; operation: string; profile_id?: string | null; occurred_at?: string }
+        Update: { id?: string; team_id?: string; actor_id?: string | null; table_name?: string; record_id?: string; operation?: string; profile_id?: string | null; occurred_at?: string }
+        Relationships: []
+      }
       work_records: {
         Row: {
           created_at: string
