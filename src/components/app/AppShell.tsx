@@ -1,5 +1,5 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { LayoutDashboard, Users, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, Award, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, Music2, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -77,6 +77,22 @@ export function AppShell() {
   const { t } = useLanguage();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const me = useMe();
+  const accessProbe = useQuery({
+    queryKey: ["access-sync", me.data?.id],
+    enabled: Boolean(me.data?.id),
+    staleTime: 0,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    queryFn: async () => {
+      const [{ data: access, error: accessError }, { data: modules, error: modulesError }] = await Promise.all([
+        supabase.rpc("get_current_access"),
+        supabase.rpc("get_current_module_access"),
+      ]);
+      if (accessError) throw accessError;
+      if (modulesError) throw modulesError;
+      return { access: access?.[0], modules: (modules ?? {}) as Record<string, boolean> };
+    },
+  });
   const businessProfile = useBusinessProfile();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -154,6 +170,13 @@ export function AppShell() {
 
   const isUsta = me.data?.isUsta ?? false;
   const hasFullAccess = me.data?.hasFullAccess === true;
+  useEffect(() => {
+    const snapshot = accessProbe.data;
+    if (!me.data || !snapshot?.access) return;
+    const accessChanged = snapshot.access.is_admin !== me.data.isAdmin || snapshot.access.is_premium !== me.data.hasFullAccess;
+    const modulesChanged = Object.entries(snapshot.modules).some(([key, enabled]) => me.data?.moduleAccess[key] !== enabled);
+    if (accessChanged || modulesChanged) void qc.invalidateQueries({ queryKey: ["me"] });
+  }, [accessProbe.data, me.data, qc]);
   const canUseModule = (target: string) => {
     const module = moduleForPath(target);
     return !module || me.data?.canUseModule(module) !== false;
