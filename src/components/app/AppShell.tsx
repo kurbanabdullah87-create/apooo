@@ -1,7 +1,7 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { LayoutDashboard, Users, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, Award, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, Music2 } from "lucide-react";
+import { LayoutDashboard, Users, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, Award, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, Music2, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DeviceLock } from "./DeviceLock";
@@ -62,7 +62,15 @@ const ROUTE_FEATURES: Record<string, string> = {
   "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
   "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/muzik": "muzik",
 };
+const ROUTE_MODULES: Record<string, string> = {
+  "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
+  "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "borc",
+  "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
+  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici",
+  "/muzik": "muzik", "/premium": "premium",
+};
 const featureForPath = (path: string) => Object.entries(ROUTE_FEATURES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
+const moduleForPath = (path: string) => Object.entries(ROUTE_MODULES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 
 export function AppShell() {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -144,10 +152,14 @@ export function AppShell() {
 
   const isUsta = me.data?.isUsta ?? false;
   const hasFullAccess = me.data?.hasFullAccess === true;
+  const canUseModule = (target: string) => {
+    const module = moduleForPath(target);
+    return !module || me.data?.canUseModule(module) !== false;
+  };
   const canUsePath = (target: string) => {
-    if (target === "/premium") return true;
+    if (target === "/premium") return canUseModule(target);
     const feature = featureForPath(target);
-    return !feature || me.data?.canUseFeature(feature) === true;
+    return canUseModule(target) && (!feature || me.data?.canUseFeature(feature) === true);
   };
   const pathFeature = featureForPath(path);
   useAppointmentReminders(isUsta && me.data?.canUseFeature("randevu") === true, () => void navigate({ to: "/randevu" }));
@@ -337,11 +349,11 @@ export function AppShell() {
             { to: "/muzik", label: "Müzik alanı", icon: Music2 },
             { to: "/premium", label: "Premium plan", icon: Award },
           ] : [{ to: "/premium", label: "Premium plan", icon: Award }]),
-        ].filter((item) => isUsta || item.to === "/premium").map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex items-center gap-2"><item.icon className="size-4"/>{item.label}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">PREMIUM</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div></div>
+        ].filter((item) => (isUsta || item.to === "/premium") && canUseModule(item.to)).map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex items-center gap-2"><item.icon className="size-4"/>{item.label}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">PREMIUM</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div></div>
         {isUsta && businessProfile.profileError && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100" role="status"><Building2 className="size-4 shrink-0"/><span className="min-w-0 flex-1">{businessProfile.profileError}</span>{businessProfile.profiles.length === 0 && <Button asChild size="sm" variant="secondary"><Link to="/ayarlar">Ayarları aç</Link></Button>}<Button type="button" size="sm" variant="ghost" onClick={() => void businessProfile.refreshProfiles()}>Yenile</Button></div>}
         {hasFullAccess && businessProfile.isUsta && businessProfile.activeProfile && <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.045] px-3 py-2"><Building2 className="size-4 shrink-0 text-primary"/><label htmlFor="active-business-profile" className="sr-only">Etkin usta profili</label><select id="active-business-profile" value={businessProfile.activeProfileId ?? ""} onChange={(event) => businessProfile.switchProfile(event.target.value)} className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-foreground outline-none" aria-label="Etkin usta profili">{businessProfile.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? " · Varsayılan" : ""}{profile.is_archived ? " · Arşivli (yalnızca geçmiş)" : ""}</option>)}</select><span className="hidden text-[10px] text-muted-foreground sm:inline">Kayıt ve rapor kapsamı</span></div>}
         {(!isOnline || queuedWrites > 0) && <div className={cn("mt-2 flex items-center gap-1.5 text-xs font-semibold", isOnline ? "text-warning" : "text-destructive")} role="status"><span className={cn("size-2 rounded-full", isOnline ? "bg-warning" : "animate-pulse bg-destructive")}/>{!isOnline ? "Çevrimdışı" : "Senkronizasyon bekliyor"}{queuedWrites > 0 && <> · <CloudUpload className="size-3.5"/>{queuedWrites} kayıt</>}</div>}
-        <nav className="mt-3 hidden items-center gap-1 overflow-x-auto border-t border-white/10 pt-2 lg:flex" aria-label="Ana gezinme">{NAV.map((item) => {
+        <nav className="mt-3 hidden items-center gap-1 overflow-x-auto border-t border-white/10 pt-2 lg:flex" aria-label="Ana gezinme">{NAV.filter((item) => canUseModule(item.to)).map((item) => {
           const active = path.startsWith(item.to);
           const locked = !canUsePath(item.to);
           return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors", active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}><item.icon className="size-4"/>{item.label}{locked && <span className="text-[9px] font-bold text-primary">P</span>}</Link>;
@@ -387,6 +399,12 @@ export function AppShell() {
             <p className="mt-2 text-sm text-muted-foreground">Ekip hesabınızın izin verdiği bölümleri kullanabilirsiniz.</p>
             <Button asChild className="mt-4"><Link to="/premium">Premium planı incele</Link></Button>
           </div>
+        ) : !canUseModule(path) ? (
+          <div className="mx-auto max-w-md rounded-2xl border border-amber-500/25 bg-card p-6 text-center">
+            <LockKeyhole className="mx-auto size-8 text-primary" />
+            <h2 className="mt-3 text-lg font-semibold">Bu bölüme erişiminiz kısıtlı</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Bu bölüm hesabınız için yönetici tarafından kapatılmış. Erişim gerekiyorsa lütfen yetkili ile iletişime geçin.</p>
+          </div>
         ) : pathFeature && !canUsePath(path) ? (
           <div className="mx-auto max-w-md rounded-2xl border bg-card p-6 text-center">
             <Landmark className="mx-auto size-8 text-primary" />
@@ -405,7 +423,7 @@ export function AppShell() {
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur lg:hidden">
         <div className="mx-auto grid max-w-xl grid-cols-6">
-          {mobileNav.map((target) => {
+          {mobileNav.filter((target) => canUseModule(target)).map((target) => {
             const n = MOBILE_NAV_OPTIONS.find((item) => item.to === target)!;
             const active = path.startsWith(n.to);
             const locked = !canUsePath(n.to);
@@ -422,7 +440,7 @@ export function AppShell() {
               </Link>;
 
           })}
-          <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" aria-label="Daha fazla bölüm" className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none text-[11px] font-medium text-muted-foreground"><Menu className="size-5"/>Daha fazla</Button></DropdownMenuTrigger><DropdownMenuContent side="top" align="end" collisionPadding={12} className="z-[60] mb-2 max-h-[min(70dvh,32rem)] w-56 overflow-y-auto">{MOBILE_NAV_OPTIONS.filter((item) => !mobileNav.includes(item.to) && (isUsta || item.to === "/premium")).map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex min-h-11 items-center gap-2"><item.icon className="size-4"/>{item.label}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">PREMIUM</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+          <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" aria-label="Daha fazla bölüm" className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none text-[11px] font-medium text-muted-foreground"><Menu className="size-5"/>Daha fazla</Button></DropdownMenuTrigger><DropdownMenuContent side="top" align="end" collisionPadding={12} className="z-[60] mb-2 max-h-[min(70dvh,32rem)] w-56 overflow-y-auto">{MOBILE_NAV_OPTIONS.filter((item) => !mobileNav.includes(item.to) && (isUsta || item.to === "/premium") && canUseModule(item.to)).map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex min-h-11 items-center gap-2"><item.icon className="size-4"/>{item.label}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">PREMIUM</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
         </div>
       </nav>
 

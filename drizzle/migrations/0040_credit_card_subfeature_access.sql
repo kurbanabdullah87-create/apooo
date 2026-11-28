@@ -1,16 +1,9 @@
 -- Admin-configurable free-plan controls for each credit-card installment action.
 BEGIN;
 
+-- Keep any legacy feature rows intact. Direct table writes are revoked; the admin RPC below allowlists every editable key.
 ALTER TABLE public.free_feature_access
   DROP CONSTRAINT IF EXISTS free_feature_access_feature_key_check;
-ALTER TABLE public.free_feature_access
-  ADD CONSTRAINT free_feature_access_feature_key_check CHECK (feature_key IN (
-    'panel','isler','cari','yevmiye','giderler','ayarlar','banka','taksitler',
-    'randevu','ekipman','stok','doviz','rapor','alim','puantaj','hava','hesaplayici','muzik',
-    'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce',
-    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik',
-    'taksit_kart_ekleme','taksit_plan_ekleme','taksit_odeme_kaydi'
-  ));
 
 INSERT INTO public.free_feature_access(feature_key,enabled) VALUES
   ('taksit_kart_ekleme',false),

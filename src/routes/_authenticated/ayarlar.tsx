@@ -378,12 +378,20 @@ function AdminControlCenter() {
   </section>;
 }
 
+const AUTHORIZED_MODULES = [
+  ["panel", "Panel"], ["isler", "İşler"], ["cari", "Cari"], ["yevmiye", "Yevmiye"],
+  ["ekipman", "Ekipman"], ["doviz", "Döviz"], ["banka", "Banka"], ["borc", "Borç ve taksitler"],
+  ["giderler", "Giderler"], ["randevu", "Randevular"], ["rapor", "Raporlar"], ["hesaplayici", "Maliyet"],
+  ["alim", "Alım ve stok"], ["puantaj", "Puantaj"], ["hava", "Hava"], ["muzik", "Müzik"],
+  ["ayarlar", "Ayarlar"], ["premium", "Premium"],
+] as const;
+
 function AuthorizedAccounts() {
   const qc = useQueryClient();
   const me = useMe();
   const [email, setEmail] = useState("");
   const list = useQuery({ queryKey: ["authorized-emails"], queryFn: async () => {
-    const { data, error } = await supabase.rpc("admin_list_authorized_emails");
+    const { data, error } = await supabase.rpc("admin_list_authorized_module_access");
     if (error) throw error;
     return data ?? [];
   }});
@@ -395,12 +403,20 @@ function AuthorizedAccounts() {
     const { error } = await supabase.rpc("admin_set_email_admin", { _email: target, _is_admin: enabled });
     if (error) throw error;
   }, onSuccess: async (_, variables) => { toast.success(variables.enabled ? "Yönetici yetkisi verildi." : "Yönetici yetkisi kaldırıldı."); await qc.invalidateQueries({ queryKey: ["authorized-emails"] }); }, onError: (error: Error) => toast.error(error.message) });
+  const setModule = useMutation({ mutationFn: async ({ email: target, module, enabled }: { email: string; module: string; enabled: boolean }) => {
+    const { error } = await supabase.rpc("admin_set_authorized_module_access", { _email: target, _module: module, _enabled: enabled });
+    if (error) throw error;
+  }, onSuccess: async (_, variables) => { toast.success(`${AUTHORIZED_MODULES.find(([key]) => key === variables.module)?.[1] ?? "Bölüm"} izni güncellendi.`); await qc.invalidateQueries({ queryKey: ["authorized-emails"] }); }, onError: (error: Error) => toast.error(error.message) });
+  const remove = useMutation({ mutationFn: async (target: string) => {
+    const { error } = await supabase.rpc("admin_delete_authorized_email", { _email: target });
+    if (error) throw error;
+  }, onSuccess: async (_, target) => { toast.success(`${target} yetki listesinden silindi.`); await qc.invalidateQueries({ queryKey: ["authorized-emails"] }); }, onError: (error: Error) => toast.error(error.message) });
   return (
     <section id="admin-users" className="scroll-mt-24 space-y-3 rounded-2xl border border-primary/20 bg-primary/[.035] p-4">
-      <div><h2 className="font-semibold">Yönetici · yetkili hesaplar</h2><p className="mt-1 text-xs text-muted-foreground">“Yetkili ekle” çalışma alanı erişimi verir. Tam yönetici yetkisi için e-postayı ekledikten sonra “Yönetici yap”a basın. Bu yetki kayıt öncesi de atanabilir; hesap e-postasını doğruladığında etkinleşir.</p></div>
+      <div className="flex items-start justify-between gap-2"><div><h2 className="font-semibold">Yönetici · yetkili hesaplar</h2><p className="mt-1 text-xs text-muted-foreground">“Yetkili ekle” çalışma alanı erişimi verir. Tam yönetici yetkisi için e-postayı ekledikten sonra “Yönetici yap”a basın. Bu yetki kayıt öncesi de atanabilir; hesap e-postasını doğruladığında etkinleşir.</p></div><Button type="button" size="sm" variant="outline" onClick={() => void list.refetch()} disabled={list.isFetching}><RefreshCw className={`size-4 ${list.isFetching ? "animate-spin" : ""}`}/><span className="sr-only">Yetki listesini yenile</span></Button></div>
       {list.error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">Yönetici listesi yüklenemedi. Oturum e-postasını ve yönetici yetki migration’larını kontrol edin.</p>}
       <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (email.trim()) change.mutate({ email: email.trim(), enabled: true }); }}><Input type="email" autoComplete="off" required maxLength={254} placeholder="kullanici@example.com" value={email} onChange={(event) => setEmail(event.target.value)} /><Button disabled={change.isPending}>Yetkili ekle</Button></form>
-      <div className="space-y-2">{list.data?.map((item) => <div key={item.email} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3 text-sm"><div className="min-w-0"><p className="truncate">{item.email}</p><p className="mt-1 text-xs text-muted-foreground">{item.is_admin ? "Yönetici" : item.enabled ? "Yetkili hesap" : "Erişim kapalı"}</p></div><div className="flex shrink-0 gap-2"><Button variant={item.is_admin ? "secondary" : "outline"} size="sm" disabled={setAdmin.isPending || (!item.enabled && !item.is_admin) || item.email.toLowerCase() === me.data?.email.toLowerCase()} onClick={() => { const enabled = !item.is_admin; if (window.confirm(enabled ? item.email + " adresine yönetici yetkisi verilsin mi?" : item.email + " adresinin yönetici yetkisi kaldırılsın mı?")) setAdmin.mutate({ email: item.email, enabled }); }}>{item.is_admin ? "Yöneticiyi kaldır" : "Yönetici yap"}</Button><Button variant="outline" size="sm" disabled={change.isPending || item.email.toLowerCase() === me.data?.email.toLowerCase()} onClick={() => change.mutate({ email: item.email, enabled: false })}>Erişimi kaldır</Button></div></div>)}</div>
+      <div className="space-y-2">{list.data?.map((item) => <article key={item.email} className="space-y-2 rounded-xl border bg-background p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="truncate font-medium">{item.email}</p><p className="mt-1 text-xs text-muted-foreground">{item.is_admin ? "Yönetici · tüm bölümlere erişir" : item.enabled ? "Yetkili hesap" : "Erişim kapalı"} · {!item.registered ? "Hesap açılmamış" : item.email_confirmed ? "E-posta doğrulandı" : "E-posta doğrulaması bekleniyor"}</p></div><div className="flex flex-wrap items-center gap-2"><Button variant={item.is_admin ? "secondary" : "outline"} size="sm" disabled={setAdmin.isPending || (!item.enabled && !item.is_admin) || item.email.toLowerCase() === me.data?.email.toLowerCase()} onClick={() => { const enabled = !item.is_admin; if (window.confirm(enabled ? item.email + " adresine yönetici yetkisi verilsin mi?" : item.email + " adresinin yönetici yetkisi kaldırılsın mı?")) setAdmin.mutate({ email: item.email, enabled }); }}>{item.is_admin ? "Yöneticiyi kaldır" : "Yönetici yap"}</Button><Button variant="outline" size="sm" disabled={change.isPending || item.email.toLowerCase() === me.data?.email.toLowerCase()} onClick={() => { if (window.confirm(`${item.email} hesabının erişimi kapatılsın mı?`)) change.mutate({ email: item.email, enabled: false }); }}>Erişimi kapat</Button><Button variant="destructive" size="sm" disabled={remove.isPending || item.email.toLowerCase() === me.data?.email.toLowerCase()} onClick={() => { if (window.confirm(`${item.email} yetki listesinden silinsin mi? Hesap ve hesap verileri silinmez; yalnızca yetki kaydı kaldırılır.`)) remove.mutate(item.email); }}>Yetki kaydını sil</Button></div></div>{!item.is_admin && item.enabled && <details className="rounded-lg border bg-card/50 p-3"><summary className="min-h-8 cursor-pointer font-medium">Bölüm izinlerini düzenle</summary><p className="mt-1 text-xs text-muted-foreground">Kapalı bölümler menüde görünmez. Doğrudan bağlantıdan açılırsa “Lütfen yetkili ile iletişime geçin” uyarısı gösterilir.</p><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{AUTHORIZED_MODULES.map(([module, label]) => <label key={module} className="flex min-h-10 items-center gap-2 rounded-lg border bg-background px-2.5 text-xs"><input type="checkbox" checked={item.module_access?.[module] !== false} disabled={setModule.isPending} onChange={(event) => { const enabled = event.target.checked; if (!enabled && !window.confirm(`${item.email} için ${label} izni kapatılsın mı?`)) return; setModule.mutate({ email: item.email, module, enabled }); }}/><span>{label}</span></label>)}</div></details>}</article>)}</div>
     </section>
   );
 }

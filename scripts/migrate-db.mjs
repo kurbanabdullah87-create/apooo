@@ -470,7 +470,7 @@ try {
         AND to_regprocedure('public.require_enabled_expense_budget_write()') IS NOT NULL
         AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.expenses'::regclass AND tgname='require_enabled_expense_subfeature' AND NOT tgisinternal)
         AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.work_records'::regclass AND tgname='require_enabled_expense_budget_write' AND NOT tgisinternal)
-        AND (SELECT count(*)=6 FROM public.free_feature_access WHERE feature_key IN (
+        AND (SELECT count(*)=7 FROM public.free_feature_access WHERE feature_key IN (
           'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce'
         )) AS "expenseSubfeaturesReady"
     `;
@@ -505,6 +505,7 @@ try {
 
     const [{ creditCardSubfeaturesReady }] = await tx`
       SELECT to_regprocedure('public.require_credit_card_subfeature_access()') IS NOT NULL
+        AND pg_get_functiondef(to_regprocedure('public.admin_set_free_feature(text,boolean)')) ILIKE '%taksit_kart_ekleme%'
         AND (SELECT count(*)=3 FROM public.free_feature_access WHERE feature_key IN (
           'taksit_kart_ekleme','taksit_plan_ekleme','taksit_odeme_kaydi'
         ))
@@ -558,6 +559,20 @@ try {
       await applyMigration(tx, "0039_admin_invited_email_assignment.sql", "0039_admin_invited_email_assignment");
     } else {
       console.log("[db:migrate] Admin role assignment supports invited email addresses.");
+    }
+
+    const [{ authorizedModuleAccessReady }] = await tx`
+      SELECT to_regclass('public.authorized_email_module_access') IS NOT NULL
+        AND to_regprocedure('public.get_current_module_access()') IS NOT NULL
+        AND to_regprocedure('public.admin_list_authorized_module_access()') IS NOT NULL
+        AND to_regprocedure('public.admin_set_authorized_module_access(text,text,boolean)') IS NOT NULL
+        AND to_regprocedure('public.admin_delete_authorized_email(text)') IS NOT NULL
+        AS "authorizedModuleAccessReady"
+    `;
+    if (!authorizedModuleAccessReady) {
+      await applyMigration(tx, "0041_authorized_email_module_permissions.sql", "0041_authorized_email_module_permissions");
+    } else {
+      console.log("[db:migrate] Per-account module permissions and safe authorization deletion are ready.");
     }
 
     const [{ pendingEmailAuthorizationReady }] = await tx`

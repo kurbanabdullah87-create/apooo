@@ -559,6 +559,10 @@ export type Database = {
       get_current_access: { Args: never; Returns: { is_admin: boolean; is_premium: boolean; expires_at: string | null }[] }
       list_authorized_emails: { Args: never; Returns: { email: string; created_at: string }[] }
       admin_list_authorized_emails: { Args: never; Returns: { email: string; enabled: boolean; is_admin: boolean; created_at: string }[] }
+      admin_list_authorized_module_access: { Args: never; Returns: { email: string; enabled: boolean; is_admin: boolean; registered: boolean; email_confirmed: boolean; module_access: Json }[] }
+      admin_set_authorized_module_access: { Args: { _email: string; _module: string; _enabled: boolean }; Returns: undefined }
+      admin_delete_authorized_email: { Args: { _email: string }; Returns: undefined }
+      get_current_module_access: { Args: never; Returns: Json }
       admin_set_email_admin: { Args: { _email: string; _is_admin: boolean }; Returns: undefined }
       set_authorized_email: { Args: { _email: string; _enabled: boolean }; Returns: undefined }
       save_exchange_rate_snapshot: { Args: { _profile_id: string; _usd: number; _eur: number; _gbp: number; _provider_updated_at: string }; Returns: string }

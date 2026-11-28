@@ -8,7 +8,8 @@ ALTER TABLE public.free_feature_access
     'panel','isler','cari','yevmiye','giderler','ayarlar','banka','taksitler',
     'randevu','ekipman','stok','doviz','rapor','alim','puantaj','hava','hesaplayici','muzik',
     'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce',
-    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik'
+    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik',
+    'taksit_kart_ekleme','taksit_plan_ekleme','taksit_odeme_kaydi'
   ));
 
 INSERT INTO public.free_feature_access(feature_key,enabled)
@@ -23,7 +24,8 @@ BEGIN
     'panel','isler','cari','yevmiye','giderler','ayarlar','banka','taksitler',
     'randevu','ekipman','stok','doviz','rapor','alim','puantaj','hava','hesaplayici','muzik',
     'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce',
-    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik'
+    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik',
+    'taksit_kart_ekleme','taksit_plan_ekleme','taksit_odeme_kaydi'
   ) THEN RAISE EXCEPTION 'Bilinmeyen özellik.'; END IF;
   INSERT INTO public.free_feature_access(feature_key,enabled,updated_by,updated_at)
     VALUES (_feature,coalesce(_enabled,false),auth.uid(),now())
