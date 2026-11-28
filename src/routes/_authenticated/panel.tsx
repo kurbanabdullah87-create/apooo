@@ -20,6 +20,7 @@ import { CodeScanner } from "@/components/app/CodeScanner";
 import { calculatePeriodFinance, periodDateBounds, type FinancePeriod } from "@/lib/finance-period";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
+import { useUpcomingInstallments } from "@/lib/reminders";
 
 export const Route = createFileRoute("/_authenticated/panel")({
   head: () => pageHead("Panel", "Aylık gelir, gider ve kâr özeti."),
@@ -53,6 +54,9 @@ function Panel() {
   const customerRows = customers.data;
   const saveJob = useSaveRecord("job");
   const me = useMe();
+  const meData = me.data;
+  const today = todayISO();
+  const installments = useUpcomingInstallments(Boolean(me.data?.isUsta && me.data.canUseFeature("taksitler")));
   const businessProfile = useBusinessProfile();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -134,7 +138,7 @@ function Panel() {
     // Current rates are public and remain available on the free plan. Persisting
     // rate history is separately gated, so do not send a write that the RLS layer
     // is expected to reject for users without the exchange-history feature.
-    if (!rates.data || !me.data?.id || !me.data.isUsta || !me.data.canUseFeature("doviz") || businessProfile.loading || !businessProfile.activeProfileId || !online || saveRateSnapshot.isPending) return;
+    if (!rates.data || !meData?.id || !meData.isUsta || !meData.canUseFeature("doviz") || businessProfile.loading || !businessProfile.activeProfileId || !online || saveRateSnapshot.isPending) return;
     const previous = rateHistory.data;
     const previousAt = Date.parse(String(previous?.payload.snapshot_at ?? previous?.created_at ?? ""));
     const providerStamp = rates.data.lastUpdatedAt;
@@ -152,7 +156,7 @@ function Panel() {
       lastRateSnapshotAttempt.current = providerStamp;
       saveRateSnapshot.mutate(payload);
     }
-  }, [rates.data, me.data?.id, me.data?.isUsta, me.data?.canUseFeature, businessProfile.loading, businessProfile.activeProfileId, businessProfile.activeProfile, online, rateHistory.data, saveRateSnapshot]);
+  }, [rates.data, meData, businessProfile.loading, businessProfile.activeProfileId, online, rateHistory.data, saveRateSnapshot]);
   useEffect(() => {
     const on = () => setOnline(true); const off = () => setOnline(false);
     window.addEventListener("online", on); window.addEventListener("offline", off);
@@ -224,6 +228,20 @@ function Panel() {
     return { byCat, bars, overdue, todayJobs, todayJobCount, weekly, weekCount: weekJobs.length, activity };
   }, [txs.data, exps.data, customers.data, month, jobs.data]);
 
+  const briefing = useMemo(() => {
+    const through = new Date(`${today}T00:00:00`);
+    through.setDate(through.getDate() + 3);
+    const throughDate = `${through.getFullYear()}-${String(through.getMonth() + 1).padStart(2, "0")}-${String(through.getDate()).padStart(2, "0")}`;
+    const dueInstallments = (installments.data ?? []).filter((row) => row.due_on <= throughDate && Number(row.amount) > Number(row.paid_amount)).length;
+    const openJobs = (jobs.data ?? []).filter((row) => row.payload.status !== "Tamamlandı" && row.payload.status !== "İptal").length;
+    return {
+      overdueCustomers: data.overdue.length,
+      overdueAmount: data.overdue.reduce((sum, row) => sum + row.overdue, 0),
+      dueInstallments,
+      openJobs,
+    };
+  }, [data.overdue, installments.data, jobs.data, today]);
+
   const financeBounds = periodDateBounds(financePeriod, customFrom, customTo);
   const periodFinance = useMemo(() => calculatePeriodFinance({
     transactions: txs.data ?? [], expenses: exps.data ?? [],
@@ -232,7 +250,6 @@ function Panel() {
     from: financeBounds.from, to: financeBounds.to,
   }), [txs.data, exps.data, payrollEntries.data, payrollPayments.data, payrollAdvances.data, financeBounds.from, financeBounds.to]);
 
-  const today = todayISO();
   useEffect(() => {
     let active = true;
     if (!customerRows?.length) return;
@@ -262,6 +279,11 @@ function Panel() {
 
   return (
     <div className={`dashboard-enter mx-auto max-w-7xl space-y-4 pb-6 sm:space-y-6 sm:pb-8 ${focusMode ? "dashboard-focus" : ""}`}>
+      {!focusMode && <section aria-label="Günlük özet" className="grid gap-2 rounded-2xl border bg-card p-3 sm:grid-cols-3">
+        <Link to="/cari" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Vadesi geçmiş cari</p><p className="num mt-1 text-lg font-semibold">{customers.isLoading ? "—" : formatTL(briefing.overdueAmount)}</p><p className="mt-0.5 text-xs text-muted-foreground">{briefing.overdueCustomers} müşteri · ayrıntıya git</p></Link>
+        <Link to="/borc" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Yaklaşan / geciken taksit</p><p className="num mt-1 text-lg font-semibold">{installments.isLoading ? "—" : briefing.dueInstallments}</p><p className="mt-0.5 text-xs text-muted-foreground">Önümüzdeki 3 gün ve vadesi geçmiş · taksitlere git</p></Link>
+        <Link to="/isler" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Bekleyen işler</p><p className="num mt-1 text-lg font-semibold">{jobs.isLoading ? "—" : briefing.openJobs}</p><p className="mt-0.5 text-xs text-muted-foreground">Tamamlanmamış saha kaydı · işlere git</p></Link>
+      </section>}
       <section aria-labelledby="panel-finance-summary" className="overflow-hidden rounded-[1.65rem] border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.08] p-3.5 shadow-[0_18px_55px_-42px_color-mix(in_oklch,var(--primary)_55%,transparent)] sm:rounded-3xl sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Finans özeti {kpiLive && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 tracking-normal text-emerald-700 dark:text-emerald-300"><span className="size-1.5 animate-pulse rounded-full bg-emerald-500"/>Canlı</span>}</p><h1 id="panel-finance-summary" className="mt-1 text-xl font-bold sm:text-2xl">Döneminin finans görünümü</h1><p className="mt-1 text-xs text-muted-foreground">{financeBounds.from === financeBounds.to ? financeBounds.from : `${financeBounds.from} – ${financeBounds.to}`} · kayıtlı operasyon verileri</p></div>

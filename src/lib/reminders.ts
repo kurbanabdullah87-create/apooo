@@ -98,14 +98,7 @@ export function useAppointmentReminders(enabled: boolean, onOpen: () => void) {
 
 /** Taksit vadelerini uygulama açıkken kontrol eder; ayrıntılı bildirim merkezinde ayrıca listelenir. */
 export function useDebtReminders(enabled: boolean, onOpen: () => void) {
-  const installments = useQuery({
-    queryKey: ["debt-installments"], enabled,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("debt_installments").select("id,debt_id,installment_no,amount,paid_amount,due_on");
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
+  const installments = useUpcomingInstallments(enabled);
   const debts = useQuery({
     queryKey: ["debt-records"], enabled,
     queryFn: async () => {
@@ -134,15 +127,19 @@ export function useDebtReminders(enabled: boolean, onOpen: () => void) {
     if (!enabled) return;
     const tick = () => {
       const today = todayISO();
+      const todayAt = new Date(`${today}T00:00:00`);
       const names = new Map((debts.data ?? []).map((d) => [d.id, d]));
       for (const installment of installments.data ?? []) {
-        if (installment.due_on !== today || Number(installment.amount) <= Number(installment.paid_amount)) continue;
-        const key = `debt-due:${installment.id}:${today}`;
+        const daysUntilDue = Math.round((new Date(`${installment.due_on}T00:00:00`).getTime() - todayAt.getTime()) / 86_400_000);
+        if (daysUntilDue > 3 || Number(installment.amount) <= Number(installment.paid_amount)) continue;
+        const reminderWindow = daysUntilDue < 0 ? `overdue:${installment.due_on}` : daysUntilDue === 0 ? "today" : `upcoming:${installment.due_on}`;
+        const key = `debt-due:${installment.id}:${reminderWindow}`;
         if (seen(key)) continue;
         mark(key);
         const debt = names.get(installment.debt_id);
-        const detail = `${debt?.name ?? "Borç / alacak"} · ${debt?.direction === "payable" ? "ödenecek" : "tahsil edilecek"} · ${installment.installment_no}. taksit · kalan ${formatTL(Number(installment.amount) - Number(installment.paid_amount))}`;
-        const title = "🔔 Taksit vadesi bugün";
+        const dueLabel = daysUntilDue < 0 ? `vadesi ${Math.abs(daysUntilDue)} gün geçti` : daysUntilDue === 0 ? "vadesi bugün" : `${daysUntilDue} gün içinde`;
+        const detail = `${debt?.name ?? "Borç / alacak"} · ${debt?.direction === "payable" ? "ödenecek" : "tahsil edilecek"} · ${installment.installment_no}. taksit · ${dueLabel} · kalan ${formatTL(Number(installment.amount) - Number(installment.paid_amount))}`;
+        const title = daysUntilDue < 0 ? "⏰ Geciken taksit" : daysUntilDue === 0 ? "🔔 Taksit vadesi bugün" : "📅 Taksit yaklaşıyor";
         void (async () => {
           if (notifySupported() && Notification.permission === "granted") {
             try {
@@ -207,4 +204,15 @@ export function useDebtReminders(enabled: boolean, onOpen: () => void) {
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [cardPlans.data, debts.data, enabled, installments.data, onOpen, paymentPromises.data]);
+}
+
+export function useUpcomingInstallments(enabled: boolean) {
+  return useQuery({
+    queryKey: ["debt-installments"], enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("debt_installments").select("id,debt_id,installment_no,amount,paid_amount,due_on");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
 }
