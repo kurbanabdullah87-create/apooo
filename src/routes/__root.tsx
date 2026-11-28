@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { initializeOffline } from "@/lib/pwa";
 import { clearQueriesForIdentityChange } from "@/lib/auth-cache";
 import { markUserActivity } from "@/lib/auth-activity";
+import { LanguageProvider } from "@/lib/language";
 
 function NotFoundComponent() {
   return (
@@ -133,8 +134,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
-      <Toaster position="top-center" theme="dark" richColors />
+      <LanguageProvider>
+        <Outlet />
+        <Toaster position="top-center" theme="dark" richColors />
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }
