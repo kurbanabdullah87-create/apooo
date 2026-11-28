@@ -46,7 +46,7 @@ const MOBILE_NAV_OPTIONS = [
   { to: "/premium", label: "Premium", icon: Award },
 ] as const;
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
-type NavPosition = "top" | "side";
+type ToolbarPosition = "top" | "bottom" | "left" | "right";
 const DEFAULT_MOBILE_NAV: MobileNavPath[] = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
 function readMobileNav(): MobileNavPath[] {
   try {
@@ -94,8 +94,8 @@ export function AppShell() {
   const jobs = useRecords("job");
   const settings = useRecords("settings");
   const [mobileNav, setMobileNav] = useState<MobileNavPath[]>(readMobileNav);
-  const [navPosition, setNavPosition] = useState<NavPosition>(() => {
-    try { return localStorage.getItem("saha-nav-position") === "side" ? "side" : "top"; } catch { return "top"; }
+  const [toolbarPosition, setToolbarPosition] = useState<ToolbarPosition>(() => {
+    try { const value = localStorage.getItem("saha-toolbar-position"); return value === "bottom" || value === "left" || value === "right" ? value : "top"; } catch { return "top"; }
   });
   const [mobileQuickAdd, setMobileQuickAdd] = useState(() => { try { return localStorage.getItem("saha-mobile-quick-add") !== "false"; } catch { return true; } });
   const customers = useCustomers();
@@ -114,9 +114,9 @@ export function AppShell() {
       setMobileQuickAdd(preference.quick_add_visible);
       try { localStorage.setItem("saha-mobile-quick-add", String(preference.quick_add_visible)); } catch { /* Device cache is optional. */ }
     }
-    if (preference?.nav_position === "top" || preference?.nav_position === "side") {
-      setNavPosition(preference.nav_position);
-      try { localStorage.setItem("saha-nav-position", preference.nav_position); } catch { /* Device cache is optional. */ }
+    if (preference?.toolbar_position === "top" || preference?.toolbar_position === "bottom" || preference?.toolbar_position === "left" || preference?.toolbar_position === "right") {
+      setToolbarPosition(preference.toolbar_position);
+      try { localStorage.setItem("saha-toolbar-position", preference.toolbar_position); } catch { /* Device cache is optional. */ }
     }
   }, [settings.data]);
 
@@ -271,7 +271,7 @@ export function AppShell() {
 
   return (
     <div data-embedded-app={embeddedApp ? "true" : undefined} className={cn("relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col overflow-x-clip", embeddedApp && "max-w-none")}>
-      <aside className={cn("hidden", navPosition === "side" && "lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col lg:overflow-y-auto lg:border-r lg:bg-background lg:p-4")} aria-label="Ana gezinme">
+      <aside className="hidden" aria-label="Ana gezinme">
         <Link to="/panel" className="flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-white/[0.06]">
           <img src="/brand-mark.svg" alt="" className="size-10 rounded-2xl shadow-lg shadow-primary/20" />
           <span className="min-w-0"><span className="block text-sm font-bold leading-tight tracking-tight">Yevmiye &amp; Finans</span><span className="block text-[11px] text-muted-foreground">İş ve finans yönetimi</span></span>
@@ -314,13 +314,14 @@ export function AppShell() {
         </div>
       </aside>
 
-      <header className={cn("sticky top-0 z-50 border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur", navPosition === "side" && "lg:pl-[17rem]")}>
+      <header className="sticky top-0 z-50 border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur">
         <div className={cn("flex flex-wrap items-center gap-1.5", !isOnline && "text-destructive", activeJob && "text-primary")}><Link to="/panel" className="mr-1 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/15" aria-label="Panele dön"><img src="/brand-mark.svg" alt="" className="size-full"/></Link><Button variant="ghost"
           onClick={() => setSearchOpen(true)}
           className="flex h-10 min-w-0 basis-36 flex-1 justify-start gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-white/[0.06] lg:basis-auto"
         >
           <Search className="size-4" /><span className="truncate">Ara: müşteri, iş, tutar…</span><kbd className="ml-auto hidden rounded-md border border-white/10 bg-black/10 px-1.5 py-0.5 text-[10px] font-medium lg:inline-block">Ctrl K</kbd>
-        </Button>{activeJob && <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary sm:inline-flex" role="status"><span className="size-1.5 animate-pulse rounded-full bg-primary"/> {(() => { const seconds = Math.max(0, Math.floor((clockNow - Date.parse(String(activeJob.payload.started_at))) / 1000)); return `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`; })()}</span>}{isUsta&&<VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/>}{isUsta&&<NotificationCenter/>}{isUsta&&<Button asChild variant="ghost" size="icon" title="Randevular" className="rounded-xl hover:bg-white/[0.07]"><Link to="/randevu"><CalendarClock/></Link></Button>}{isUsta&&<Button asChild variant="ghost" size="icon" title="Hava Durumu" className="rounded-xl hover:bg-white/[0.07]"><Link to="/hava"><Cloud/></Link></Button>}{isUsta&&<Button asChild variant="ghost" size="icon" title="Borç ve alacak" className="rounded-xl hover:bg-white/[0.07]"><Link to="/borc"><HandCoins/></Link></Button>}<Button asChild variant="ghost" size="icon" title="Hesap hareketleri"><Link to="/banka"><Landmark/></Link></Button><Button asChild variant="ghost" size="icon" title="Taksitler"><Link to="/borc"><HandCoins/></Link></Button>{!isUsta && <Button asChild variant="ghost" size="icon" title="Premium plan"><Link to="/premium"><Award/></Link></Button>}{isUsta&&<Button asChild variant="ghost" size="icon" title="Giderler" className="rounded-xl hover:bg-white/[0.07]"><Link to="/giderler"><Receipt/></Link></Button>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><Button asChild variant="ghost" size="icon" title="Ayarlar" className="rounded-xl hover:bg-white/[0.07]"><Link to="/ayarlar"><Settings/></Link></Button><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Diğer bölümler" aria-label="Diğer bölümler"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" side="bottom" collisionPadding={12} className="z-[60] max-h-[min(70dvh,32rem)] overflow-y-auto">{[
+        </Button><div className={cn("flex items-center gap-1", toolbarPosition === "top" && "ml-auto flex-wrap", toolbarPosition === "bottom" && "fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[55] -translate-x-1/2 rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur lg:bottom-4", toolbarPosition === "left" && "fixed left-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur", toolbarPosition === "right" && "fixed right-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur")}>
+        {activeJob && <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary sm:inline-flex" role="status"><span className="size-1.5 animate-pulse rounded-full bg-primary"/> {(() => { const seconds = Math.max(0, Math.floor((clockNow - Date.parse(String(activeJob.payload.started_at))) / 1000)); return `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`; })()}</span>}{isUsta&&<VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/>}{isUsta&&<NotificationCenter/>}{!isUsta && <Button asChild variant="ghost" size="icon" title="Premium plan"><Link to="/premium"><Award/></Link></Button>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><Button asChild variant="ghost" size="icon" title="Ayarlar" className="rounded-xl hover:bg-white/[0.07]"><Link to="/ayarlar"><Settings/></Link></Button><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Diğer bölümler" aria-label="Diğer bölümler"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" side={toolbarPosition === "bottom" ? "top" : toolbarPosition === "left" ? "right" : toolbarPosition === "right" ? "left" : "bottom"} collisionPadding={12} className="z-[60] max-h-[min(70dvh,32rem)] overflow-y-auto">{[
           ...(isUsta ? [
             { to: "/alim", label: "Alım ve stok", icon: ShoppingCart },
             { to: "/rapor", label: "Raporlar", icon: ClipboardList },
@@ -336,19 +337,19 @@ export function AppShell() {
             { to: "/muzik", label: "Müzik alanı", icon: Music2 },
             { to: "/premium", label: "Premium plan", icon: Award },
           ] : [{ to: "/premium", label: "Premium plan", icon: Award }]),
-        ].filter((item) => isUsta || item.to === "/premium").map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex items-center gap-2"><item.icon className="size-4"/>{item.label}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">PREMIUM</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div>
+        ].filter((item) => isUsta || item.to === "/premium").map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex items-center gap-2"><item.icon className="size-4"/>{item.label}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">PREMIUM</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div></div>
         {isUsta && businessProfile.profileError && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100" role="status"><Building2 className="size-4 shrink-0"/><span className="min-w-0 flex-1">{businessProfile.profileError}</span>{businessProfile.profiles.length === 0 && <Button asChild size="sm" variant="secondary"><Link to="/ayarlar">Ayarları aç</Link></Button>}<Button type="button" size="sm" variant="ghost" onClick={() => void businessProfile.refreshProfiles()}>Yenile</Button></div>}
         {hasFullAccess && businessProfile.isUsta && businessProfile.activeProfile && <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.045] px-3 py-2"><Building2 className="size-4 shrink-0 text-primary"/><label htmlFor="active-business-profile" className="sr-only">Etkin usta profili</label><select id="active-business-profile" value={businessProfile.activeProfileId ?? ""} onChange={(event) => businessProfile.switchProfile(event.target.value)} className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-foreground outline-none" aria-label="Etkin usta profili">{businessProfile.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? " · Varsayılan" : ""}{profile.is_archived ? " · Arşivli (yalnızca geçmiş)" : ""}</option>)}</select><span className="hidden text-[10px] text-muted-foreground sm:inline">Kayıt ve rapor kapsamı</span></div>}
         {(!isOnline || queuedWrites > 0) && <div className={cn("mt-2 flex items-center gap-1.5 text-xs font-semibold", isOnline ? "text-warning" : "text-destructive")} role="status"><span className={cn("size-2 rounded-full", isOnline ? "bg-warning" : "animate-pulse bg-destructive")}/>{!isOnline ? "Çevrimdışı" : "Senkronizasyon bekliyor"}{queuedWrites > 0 && <> · <CloudUpload className="size-3.5"/>{queuedWrites} kayıt</>}</div>}
-        {navPosition === "top" && <nav className="mt-3 hidden items-center gap-1 overflow-x-auto border-t border-white/10 pt-2 lg:flex" aria-label="Ana gezinme">{NAV.map((item) => {
+        <nav className="mt-3 hidden items-center gap-1 overflow-x-auto border-t border-white/10 pt-2 lg:flex" aria-label="Ana gezinme">{NAV.map((item) => {
           const active = path.startsWith(item.to);
           const locked = !canUsePath(item.to);
           return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors", active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}><item.icon className="size-4"/>{item.label}{locked && <span className="text-[9px] font-bold text-primary">P</span>}</Link>;
-        })}</nav>}
+        })}</nav>
       </header>
 
       <main
-        className={cn("w-full min-w-0 flex-1 px-4 pb-32 pt-4", navPosition === "side" && "lg:pl-[17rem]")}
+        className={cn("w-full min-w-0 flex-1 px-4 pb-32 pt-4", toolbarPosition === "left" && "pl-14", toolbarPosition === "right" && "pr-14")}
         onTouchStart={(e) => {
           startY.current = window.scrollY <= 0 ? e.touches[0]?.clientY ?? null : null;
           const x = e.touches[0]?.clientX;

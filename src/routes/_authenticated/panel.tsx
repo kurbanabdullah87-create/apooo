@@ -30,26 +30,6 @@ export const Route = createFileRoute("/_authenticated/panel")({
 type CustomerRow = NonNullable<ReturnType<typeof useCustomers>["data"]>[number];
 
 const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
-const HOME_APPS = [
-  { path: "/isler", label: "İşler", icon: HardHat },
-  { path: "/cari", label: "Cari", icon: Users },
-  { path: "/yevmiye", label: "Yevmiye", icon: CalendarDays },
-  { path: "/ekipman", label: "Ekipman", icon: Wrench },
-  { path: "/doviz", label: "Döviz", icon: Coins },
-  { path: "/banka", label: "Banka", icon: Landmark },
-  { path: "/borc", label: "Taksitler", icon: HandCoins },
-  { path: "/giderler", label: "Giderler", icon: Receipt },
-  { path: "/randevu", label: "Randevular", icon: CalendarClock },
-  { path: "/rapor", label: "Raporlar", icon: ClipboardList },
-  { path: "/hesaplayici", label: "Maliyet", icon: Calculator },
-  { path: "/alim", label: "Alım & stok", icon: ShoppingCart },
-  { path: "/puantaj", label: "Puantaj", icon: CalendarDays },
-  { path: "/hava", label: "Hava", icon: Cloud },
-  { path: "/muzik", label: "Müzik", icon: Music2 },
-  { path: "/ayarlar", label: "Ayarlar", icon: Settings },
-  { path: "/premium", label: "Premium", icon: Award },
-] as const;
-
 function shiftMonth(m: string, d: number) {
   const [y = 2026, mo = 1] = m.split("-").map(Number);
   const dt = new Date(y, mo - 1 + d, 1);
@@ -302,15 +282,6 @@ function Panel() {
 
   return (
     <div className={`dashboard-enter dashboard-studio mx-auto max-w-7xl space-y-4 pb-6 sm:space-y-6 sm:pb-8 ${focusMode ? "dashboard-focus" : ""}`}>
-      {!focusMode && <section aria-labelledby="home-apps-title" className="rounded-2xl border bg-card p-3.5 sm:p-5">
-        <div className="mb-3"><h2 id="home-apps-title" className="text-sm font-semibold">Uygulamalar</h2><p className="mt-0.5 text-xs text-muted-foreground">Bölümlere panelden ayrılmadan göz at</p></div>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8 sm:gap-3">
-          {HOME_APPS.map((app) => <button key={app.path} type="button" onClick={() => void navigate({ to: app.path })} className="group flex min-w-0 flex-col items-center gap-2 rounded-xl px-1.5 py-2.5 text-center transition hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${app.label} bölümünü aç`}>
-            <span className="flex size-11 items-center justify-center rounded-2xl border bg-background text-primary shadow-sm transition group-hover:border-primary/30 group-hover:bg-primary/10"><app.icon className="size-5"/></span>
-            <span className="max-w-full truncate text-[11px] font-medium sm:text-xs">{app.label}</span>
-          </button>)}
-        </div>
-      </section>}
       {!focusMode && <section aria-label="Günlük özet" className="grid gap-2 rounded-2xl border bg-card p-3 sm:grid-cols-3">
         <Link to="/cari" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Vadesi geçmiş cari</p><p className="num mt-1 text-lg font-semibold">{customers.isLoading ? "—" : formatTL(briefing.overdueAmount)}</p><p className="mt-0.5 text-xs text-muted-foreground">{briefing.overdueCustomers} müşteri · ayrıntıya git</p></Link>
         <Link to="/borc" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Yaklaşan / geciken taksit</p><p className="num mt-1 text-lg font-semibold">{installments.isLoading ? "—" : briefing.dueInstallments}</p><p className="mt-0.5 text-xs text-muted-foreground">Önümüzdeki 3 gün ve vadesi geçmiş · taksitlere git</p></Link>

@@ -24,6 +24,7 @@ export function useMe() {
         gider_yakit: true, gider_yemek: false, gider_hirdavat: true, gider_vergi: true,
         gider_fis: false, gider_is_baglantisi: false, gider_butce: false,
         cari_kredi_kontrolu: false,
+        taksit_kart_ekleme: false, taksit_plan_ekleme: false, taksit_odeme_kaydi: false,
         panel_finans_grafik: false, isler_kar_marji: false, randevu_rota: false,
         puantaj_csv: false, hesaplayici_gecmis: false, muzik_istatistik: false,
       };

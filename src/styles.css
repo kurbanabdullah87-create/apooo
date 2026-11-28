@@ -373,7 +373,7 @@ body[data-route] main {
   main .border.bg-card { break-inside: avoid; border: 1px solid #bbb !important; background: white !important; box-shadow: none !important; color: black !important; }
 }
 
-/* Saha's original direct, dark interface: flat surfaces, clear spacing and one mint accent. */
+/* Shared dark workspace palette for sign-in and authenticated screens. */
 :root { --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif; --font-display: "Manrope", ui-sans-serif, system-ui, sans-serif; }
 body { background-image: none !important; }
 main .border.bg-card { border-color: var(--border) !important; background: var(--card) !important; box-shadow: none !important; }
@@ -385,35 +385,34 @@ main .dashboard-welcome::after, main .dashboard-welcome-art { display: none !imp
 main .dashboard-welcome .text-white { color: var(--card-foreground) !important; }
 .dashboard-enter, .dashboard-reveal, .app-page-enter, .animate-slide-up-fade { animation: none !important; }
 .welcome-cta:hover, .welcome-cta:active { transform: none !important; box-shadow: none !important; }
-.auth-shell { --background: #f2f1ec; --foreground: #202923; --card: #ffffff; --border: #dce0d9; --muted-foreground: #68736a; --primary: #356a4b; --primary-foreground: #ffffff; background: #f2f1ec !important; color: #202923 !important; }
-.auth-orbit, .auth-orbit-secondary { display: none !important; }
+.auth-shell { --background: #080b0a; --foreground: #f2f6f3; --card: #111714; --border: #28332d; --muted-foreground: #a2ada6; --primary: #39d4ad; --primary-foreground: #06221a; background: #080b0a !important; color: #f2f6f3 !important; }
+.auth-orbit, .auth-orbit-secondary { display: block !important; opacity: .24; }
 .auth-shell aside { display: none !important; }
 @media (min-width: 1024px) { .auth-shell aside { display: flex !important; } }
 .auth-shell > div.relative { width: 100%; max-width: 1440px !important; }
 .auth-shell > div.relative > div { width: 100%; padding: 2rem clamp(1.25rem, 3.2vw, 3rem); }
-.auth-intro { background: #183c2e; color: #f7f7f2; }
-.auth-intro .text-muted-foreground { color: rgb(247 247 242 / .68) !important; }
-.auth-intro .text-slate-300 { color: rgb(247 247 242 / .82) !important; }
-.auth-intro .text-slate-400 { color: rgb(247 247 242 / .64) !important; }
-.auth-intro .text-primary, .auth-intro .text-emerald-400 { color: #a8d8b7 !important; }
+.auth-intro { background: #0d1712; color: #f2f6f3; }
+.auth-intro .text-muted-foreground { color: rgb(242 246 243 / .68) !important; }
+.auth-intro .text-slate-300 { color: rgb(242 246 243 / .82) !important; }
+.auth-intro .text-slate-400 { color: rgb(242 246 243 / .64) !important; }
+.auth-intro .text-primary, .auth-intro .text-emerald-400 { color: #5be0bb !important; }
 .auth-intro .text-white { color: #ffffff !important; }
-.auth-shell .text-slate-300 { color: #4b584e !important; }
-.auth-shell .text-slate-400 { color: #667168 !important; }
-.auth-shell .text-emerald-300 { color: #356a4b !important; }
-.auth-shell .text-emerald-400 { color: #356a4b !important; }
-.auth-shell .text-white { color: #202923 !important; }
-.auth-shell aside { color: #f7f7f2 !important; }
-.auth-shell aside h2 span { color: #a8d8b7 !important; }
-.auth-shell aside .text-slate-300 { color: rgb(247 247 242 / .84) !important; }
-.auth-shell aside .text-slate-400, .auth-shell aside .text-muted-foreground { color: rgb(247 247 242 / .72) !important; }
-.auth-shell aside .text-emerald-300, .auth-shell aside .text-emerald-400 { color: #a8d8b7 !important; }
-.auth-feature-card { display: block !important; background: transparent; transition: none; }
-.auth-card { border: 1px solid #e1e4df !important; border-radius: 1.25rem !important; background: #ffffff !important; box-shadow: 0 20px 60px -48px rgb(24 39 29 / .55) !important; backdrop-filter: none !important; }
+.auth-shell .text-slate-300 { color: #c5cec8 !important; }
+.auth-shell .text-slate-400 { color: #a2ada6 !important; }
+.auth-shell .text-emerald-300, .auth-shell .text-emerald-400 { color: #5be0bb !important; }
+.auth-shell .text-white { color: #f2f6f3 !important; }
+.auth-shell aside { color: #f2f6f3 !important; }
+.auth-shell aside h2 span { color: #5be0bb !important; }
+.auth-shell aside .text-slate-300 { color: rgb(242 246 243 / .84) !important; }
+.auth-shell aside .text-slate-400, .auth-shell aside .text-muted-foreground { color: rgb(242 246 243 / .72) !important; }
+.auth-shell aside .text-emerald-300, .auth-shell aside .text-emerald-400 { color: #5be0bb !important; }
+.auth-feature-card { display: block !important; background: rgb(255 255 255 / .025); transition: none; }
+.auth-card { border: 1px solid #28332d !important; border-radius: 1.25rem !important; background: #111714 !important; box-shadow: 0 24px 70px -42px rgb(0 0 0 / .82), inset 0 1px 0 rgb(255 255 255 / .035) !important; backdrop-filter: none !important; }
 .auth-card > div:first-child { margin-bottom: 1.5rem !important; }
-.auth-card input:not([type="checkbox"]) { height: 3rem !important; border-color: #d8ddd7 !important; border-radius: .65rem !important; background: #f8f8f5 !important; color: #202923 !important; }
+.auth-card input:not([type="checkbox"]) { height: 3rem !important; border-color: #2b3831 !important; border-radius: .75rem !important; background: #090e0b !important; color: #f2f6f3 !important; }
 .auth-card button[type="submit"] { background: var(--primary) !important; color: var(--primary-foreground) !important; box-shadow: none !important; }
-.auth-card button[type="button"][class*="border-white"] { border-color: #d8ddd7 !important; background: #ffffff !important; color: #202923 !important; box-shadow: none !important; }
-.auth-card label[class*="rounded-xl"][class*="border"] { border-color: #d8ddd7 !important; border-radius: .65rem !important; background: transparent !important; }
+.auth-card button[type="button"][class*="border-white"] { border-color: #2b3831 !important; background: #111714 !important; color: #f2f6f3 !important; box-shadow: none !important; }
+.auth-card label[class*="rounded-xl"][class*="border"] { border-color: #2b3831 !important; border-radius: .75rem !important; background: rgb(255 255 255 / .025) !important; }
 
 [data-embedded-app="true"] > aside,
 [data-embedded-app="true"] > header,

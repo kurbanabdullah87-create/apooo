@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { BarChart3, ExternalLink, Music2, Play, Square } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BarChart3, ExternalLink, Music2, Pause, Play, Square } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useMe } from "@/hooks/use-me";
 import { pageHead } from "@/lib/work";
@@ -13,6 +13,109 @@ export const Route = createFileRoute("/_authenticated/muzik")({
 });
 
 type Session = { title: string; service: string; date: string; seconds: number };
+type YouTubePlayer = { playVideo(): void; pauseVideo(): void; destroy(): void; getVideoData(): { title?: string; author?: string }; getPlayerState(): number };
+type SpotifyController = { play(): void; pause(): void; destroy(): void; addListener(event: string, callback: (event: any) => void): void };
+type SoundCloudWidget = { play(): void; pause(): void; bind(event: string, callback: (event?: any) => void): void; getCurrentSound(callback: (sound: { title?: string; user?: { username?: string } } | null) => void): void };
+type SpotifyApi = { createController(element: HTMLElement, options: object, callback: (controller: SpotifyController) => void): void };
+declare global {
+  interface Window {
+    YT?: { Player: new (element: HTMLElement, options: object) => YouTubePlayer };
+    onYouTubeIframeAPIReady?: () => void;
+    onSpotifyIframeApiReady?: (api: { createController(element: HTMLElement, options: object, callback: (controller: SpotifyController) => void): void }) => void;
+    sahaSpotifyIframeApi?: SpotifyApi;
+    SC?: { Widget(iframe: HTMLIFrameElement): SoundCloudWidget; Widget: { (iframe: HTMLIFrameElement): SoundCloudWidget; Events: Record<string, string> } };
+  }
+}
+
+function loadScript(src: string, id: string, ready: () => boolean, callbackName: "onYouTubeIframeAPIReady" | "onSpotifyIframeApiReady", callback: () => void) {
+  if (ready()) { callback(); return () => {}; }
+  const previous = window[callbackName] as (() => void) | undefined;
+  const handler = (...args: any[]) => { previous?.(...args); callback(); };
+  (window as any)[callbackName] = handler;
+  let script = document.getElementById(id) as HTMLScriptElement | null;
+  if (!script) { script = document.createElement("script"); script.id = id; script.src = src; document.head.appendChild(script); }
+  return () => { if ((window as any)[callbackName] === handler) (window as any)[callbackName] = previous; };
+}
+
+function ControlledPlayer({ service, url, onTrack, onPlaying, onReady, playerRef }: { service: string; url: string; onTrack: (value: string) => void; onPlaying: (value: boolean) => void; onReady: (value: boolean) => void; playerRef: React.MutableRefObject<((action?: "pause" | "toggle") => void) | null> }) {
+  const host = useRef<HTMLDivElement>(null);
+  const iframe = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    playerRef.current = null; onPlaying(false); onReady(false);
+    const ytMatch = url.match(/(?:youtu\.be\/|[?&]v=|\/embed\/)([\w-]{11})/);
+    const cleanup: Array<() => void> = [];
+    if (service === "YouTube Music" && ytMatch && host.current) {
+      const mount = () => {
+        if (!window.YT || !host.current) return;
+        const player = new window.YT.Player(host.current, {
+          width: "100%", height: "315", videoId: ytMatch[1], playerVars: { playsinline: 1 },
+          events: {
+            onReady: (event: { target: YouTubePlayer }) => {
+              playerRef.current = (action = "toggle") => action === "pause" || event.target.getPlayerState() === 1 ? event.target.pauseVideo() : event.target.playVideo();
+              onReady(true);
+              const data = event.target.getVideoData();
+              if (data.title) onTrack([data.author, data.title].filter(Boolean).join(" — "));
+            },
+            onStateChange: (event: { data: number; target: YouTubePlayer }) => {
+              onPlaying(event.data === 1);
+              const data = event.target.getVideoData();
+              if (event.data === 1 && data.title) onTrack([data.author, data.title].filter(Boolean).join(" — "));
+            },
+          },
+        });
+        cleanup.push(() => player.destroy());
+      };
+      cleanup.push(loadScript("https://www.youtube.com/iframe_api", "youtube-iframe-api", () => Boolean(window.YT), "onYouTubeIframeAPIReady", mount));
+    } else if (service === "Spotify" && host.current && /open\.spotify\.com\/embed\//.test(url)) {
+      const create = (api: { createController(element: HTMLElement, options: object, callback: (controller: SpotifyController) => void): void }) => {
+        if (!host.current) return;
+        api.createController(host.current, { url, width: "100%", height: 352 }, (controller) => {
+          let playing = false;
+          playerRef.current = (action = "toggle") => {
+            if (action === "pause" || playing) controller.pause();
+            else controller.play();
+          };
+          onReady(true);
+          controller.addListener("playback_update", (event: any) => {
+            playing = !event.data?.isPaused;
+            onPlaying(playing);
+          });
+          controller.addListener("playback_started", (event: any) => {
+            const uri = String(event.data?.playingURI ?? "");
+            const id = uri.split(":").pop();
+            if (!id) return;
+            fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/track/${id}`)}`)
+              .then((response) => response.ok ? response.json() : null)
+              .then((data) => { if (data?.title) onTrack([data.author_name, data.title].filter(Boolean).join(" — ")); })
+              .catch(() => {});
+          });
+        });
+      };
+      const previous = window.onSpotifyIframeApiReady;
+      window.onSpotifyIframeApiReady = (api) => { previous?.(api); create(api); };
+      let script = document.getElementById("spotify-iframe-api") as HTMLScriptElement | null;
+      if (!script) {
+        script = document.createElement("script");
+        script.id = "spotify-iframe-api";
+        script.src = "https://open.spotify.com/embed/iframe-api/v1";
+        document.head.appendChild(script);
+      }
+      if (window.sahaSpotifyIframeApi) create(window.sahaSpotifyIframeApi);
+      cleanup.push(() => { if (window.onSpotifyIframeApiReady) window.onSpotifyIframeApiReady = previous; });
+    } else if (service === "SoundCloud" && iframe.current) {
+      const script = document.createElement("script"); script.src = "https://w.soundcloud.com/player/api.js"; script.async = true;
+      script.onload = () => { if (!iframe.current || !window.SC?.Widget) return; const widget = window.SC.Widget(iframe.current); const events = window.SC!.Widget.Events; let playing = false; const metadata = () => widget.getCurrentSound((sound) => { if (sound?.title) onTrack([sound.user?.username, sound.title].filter(Boolean).join(" — ")); }); playerRef.current = (action = "toggle") => { if (action === "pause" || playing) widget.pause(); else widget.play(); }; onReady(true); widget.bind(events.READY!, metadata); widget.bind(events.PLAY!, () => { playing = true; onPlaying(true); metadata(); }); widget.bind(events.PAUSE!, () => { playing = false; onPlaying(false); }); };
+      document.head.appendChild(script); cleanup.push(() => { script.remove(); });
+    } else onReady(true);
+    return () => { cleanup.forEach((dispose) => dispose()); playerRef.current = null; };
+  }, [service, url, onTrack, onPlaying, onReady, playerRef]);
+  const player = embedUrl(url, service);
+  if (service === "SoundCloud" && player) return <iframe ref={iframe} title="SoundCloud müzik oynatıcı" src={player} className="h-80 w-full rounded-xl border" allow="autoplay" loading="lazy"/>;
+  if (service === "Spotify" && player && /\/embed\//.test(player)) return <div ref={host} className="min-h-80 w-full overflow-hidden rounded-xl"/>;
+  if (service === "YouTube Music" && player) return <div ref={host} className="h-80 w-full overflow-hidden rounded-xl"/>;
+  if (player) return <iframe title={`${service} müzik oynatıcı`} src={player} className="h-80 w-full rounded-xl border" allow="autoplay; encrypted-media; clipboard-write; fullscreen" loading="lazy"/>;
+  return <div className="flex h-36 items-center justify-center rounded-xl border border-dashed bg-muted/30 text-sm text-muted-foreground">Desteklenen bağlantıyı yapıştır veya {service}’i aç</div>;
+}
 const services = [
   { name: "Spotify", url: "https://open.spotify.com/", placeholder: "Spotify parça/album bağlantısı", color: "text-emerald-600" },
   { name: "YouTube Music", url: "https://music.youtube.com/", placeholder: "YouTube Music veya YouTube bağlantısı", color: "text-red-600" },
@@ -51,6 +154,8 @@ function MusicPage() {
   const [elapsed, setElapsed] = useState(0);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [tab, setTab] = useState<"player" | "stats">("player");
+  const [isPlaying, setIsPlaying] = useState(false);
+  const playerRef = useRef<((action?: "pause" | "toggle") => void) | null>(null);
 
   useEffect(() => {
     try { const raw = localStorage.getItem(storageKey); setSessions(raw ? JSON.parse(raw) as Session[] : []); } catch { setSessions([]); }
@@ -97,8 +202,10 @@ function MusicPage() {
         <div className="flex flex-wrap gap-2">{services.map((item) => <Button key={item.name} variant={service.name === item.name ? "default" : "outline"} size="sm" onClick={() => { setService(item); setUrl(""); }}>{item.name}</Button>)}</div>
         <label className="block text-xs font-medium" htmlFor="music-link">Parça veya liste bağlantısı</label>
         <div className="flex gap-2"><Input id="music-link" value={url} onChange={(event) => setUrl(event.target.value)} placeholder={service.placeholder}/><Button asChild variant="outline" size="icon" aria-label={`${service.name} uygulamasını aç`}><a href={service.url} target="_blank" rel="noreferrer"><ExternalLink className="size-4"/></a></Button></div>
-        {player ? <iframe title={`${service.name} müzik oynatıcı`} src={player} className="h-80 w-full rounded-xl border" allow="autoplay; encrypted-media; clipboard-write; fullscreen" loading="lazy"/> : <a href={service.url} target="_blank" rel="noreferrer" className="flex h-36 items-center justify-center rounded-xl border border-dashed bg-muted/30 text-sm text-muted-foreground">Desteklenen bağlantıyı yapıştır veya {service.name}’i aç</a>}
-        <div className="flex flex-wrap items-end gap-2"><label className="min-w-48 flex-1 text-xs font-medium">Dinlenen parça<Input className="mt-1" value={track} onChange={(event) => setTrack(event.target.value)} placeholder="Sanatçı — parça adı"/></label><Button disabled={!track.trim() || (!active && !url) || (!canUseStats && !active)} onClick={() => active ? saveSession() : setActive(true)}>{active ? <><Square className="size-4"/>Kaydı durdur · {duration}</> : canUseStats ? <><Play className="size-4"/>Dinlemeyi kaydet</> : <><Play className="size-4"/>İstatistikler planında kapalı</>}</Button></div>
+        {player ? <ControlledPlayer service={service.name} url={player} onTrack={setTrack} onPlaying={(playing) => { setIsPlaying(playing); setActive(playing); }} playerRef={playerRef}/> : <a href={service.url} target="_blank" rel="noreferrer" className="flex h-36 items-center justify-center rounded-xl border border-dashed bg-muted/30 text-sm text-muted-foreground">Desteklenen bağlantıyı yapıştır veya {service.name}’i aç</a>}
+        {player && service.name !== "Apple Music" && <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!playerRef.current} onClick={() => playerRef.current?.()}>{isPlaying ? <><Pause className="size-4"/>Duraklat</> : <><Play className="size-4"/>Çal</>}</Button><Button variant="outline" disabled={!isPlaying} onClick={() => playerRef.current?.("pause") }><Square className="size-4"/>Durdur</Button></div>}
+        <div className="flex flex-wrap items-end gap-2"><label className="min-w-48 flex-1 text-xs font-medium">Dinlenen parça<Input className="mt-1" value={track} onChange={(event) => setTrack(event.target.value)} placeholder="Sanatçı — parça adı otomatik görünür"/></label><Button disabled={!active && !elapsed} onClick={saveSession}>{<><Square className="size-4"/>Dinlemeyi kaydet · {duration}</>}</Button></div>
+        {service.name === "Apple Music" && <p className="text-xs text-muted-foreground">Apple Music oynatma kontrolleri sağlayıcının yerleşik oynatıcısında kullanılır.</p>}
       </div>
       <div hidden={tab !== "stats" || !canUseStats} className="space-y-4 rounded-2xl border bg-card p-4">
         <div><p className="text-xs text-muted-foreground">Son 7 gün · kaydedilen oturumlar</p><p className="num mt-1 text-2xl font-bold">{(stats.total / 3600).toFixed(1)} sa</p><p className="text-xs text-muted-foreground">Günlük ortalama {(stats.average / 60).toFixed(0)} dk</p></div>
