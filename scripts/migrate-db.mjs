@@ -534,6 +534,18 @@ try {
       console.log("[db:migrate] Admin role management is already secured.");
     }
 
+    const [{ invitedAdminAssignmentReady }] = await tx`
+      SELECT obj_description(
+        to_regprocedure('public.admin_set_email_admin(text,boolean)'),
+        'pg_proc'
+      ) = 'admin role assignment supports invited emails' AS "invitedAdminAssignmentReady"
+    `;
+    if (!invitedAdminAssignmentReady) {
+      await applyMigration(tx, "0039_admin_invited_email_assignment.sql", "0039_admin_invited_email_assignment");
+    } else {
+      console.log("[db:migrate] Admin role assignment supports invited email addresses.");
+    }
+
     const [{ pendingEmailAuthorizationReady }] = await tx`
       SELECT pg_get_functiondef(to_regprocedure('public.set_authorized_email(text,boolean)')) NOT ILIKE '%Önce bu e-posta ile kayıtlı, doğrulanmış bir hesap olmalı.%'
         AS "pendingEmailAuthorizationReady"
