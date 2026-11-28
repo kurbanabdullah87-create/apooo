@@ -1,11 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useMemo, useRef } from "react";
-import { AlertTriangle, MapPin, MessageCircle, Wallet, HardHat, WalletCards, TrendingUp, TrendingDown, UserPlus, Camera, QrCode, RefreshCw, ArrowUpRight, Clock3, FileText, Info, CalendarDays, Eye, EyeOff } from "lucide-react";
+import { AlertTriangle, MapPin, MessageCircle, Wallet, HardHat, WalletCards, TrendingUp, TrendingDown, UserPlus, Camera, QrCode, RefreshCw, ArrowUpRight, Clock3, FileText, Info, CalendarDays, Eye, EyeOff, Users, Wrench, Coins, Landmark, HandCoins, Receipt, CalendarClock, Calculator, ShoppingCart, Cloud, Settings, Award, ClipboardList } from "lucide-react";
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
-import { customerRestriction, EXPENSE_LABELS, formatTL, monthKey, monthSummary, overdueAmount, todayISO, type ExpenseCategory } from "@/lib/finance";
+import { canUseExpenseCategory, customerRestriction, EXPENSE_LABELS, formatTL, monthKey, monthSummary, overdueAmount, todayISO, type ExpenseCategory } from "@/lib/finance";
 import { pageHead, useSaveRecord } from "@/lib/work";
 import { MaintenanceAlerts } from "@/components/app/MaintenanceAlerts";
 import { getPosition, coordsOf, distanceMeters } from "@/lib/geo";
@@ -21,6 +21,7 @@ import { calculatePeriodFinance, periodDateBounds, type FinancePeriod } from "@/
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
 import { useUpcomingInstallments } from "@/lib/reminders";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 export const Route = createFileRoute("/_authenticated/panel")({
   head: () => pageHead("Panel", "Aylık gelir, gider ve kâr özeti."),
@@ -30,6 +31,24 @@ export const Route = createFileRoute("/_authenticated/panel")({
 type CustomerRow = NonNullable<ReturnType<typeof useCustomers>["data"]>[number];
 
 const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+const HOME_APPS = [
+  { path: "/isler", label: "İşler", icon: HardHat },
+  { path: "/cari", label: "Cari", icon: Users },
+  { path: "/yevmiye", label: "Yevmiye", icon: CalendarDays },
+  { path: "/ekipman", label: "Ekipman", icon: Wrench },
+  { path: "/doviz", label: "Döviz", icon: Coins },
+  { path: "/banka", label: "Banka", icon: Landmark },
+  { path: "/borc", label: "Taksitler", icon: HandCoins },
+  { path: "/giderler", label: "Giderler", icon: Receipt },
+  { path: "/randevu", label: "Randevular", icon: CalendarClock },
+  { path: "/rapor", label: "Raporlar", icon: ClipboardList },
+  { path: "/hesaplayici", label: "Maliyet", icon: Calculator },
+  { path: "/alim", label: "Alım & stok", icon: ShoppingCart },
+  { path: "/puantaj", label: "Puantaj", icon: CalendarDays },
+  { path: "/hava", label: "Hava", icon: Cloud },
+  { path: "/ayarlar", label: "Ayarlar", icon: Settings },
+  { path: "/premium", label: "Premium", icon: Award },
+] as const;
 
 function shiftMonth(m: string, d: number) {
   const [y = 2026, mo = 1] = m.split("-").map(Number);
@@ -39,6 +58,7 @@ function shiftMonth(m: string, d: number) {
 
 
 function Panel() {
+  const [activeApp, setActiveApp] = useState<(typeof HOME_APPS)[number] | null>(null);
   const [month] = useState(monthKey(todayISO()));
   const [financePeriod, setFinancePeriod] = useState<FinancePeriod>("month");
   const [customFrom, setCustomFrom] = useState(() => `${todayISO().slice(0, 7)}-01`);
@@ -183,9 +203,12 @@ function Panel() {
   const data = useMemo(() => {
     const t = txs.data ?? [];
     const e = exps.data ?? [];
-    const byCat = (Object.keys(EXPENSE_LABELS) as ExpenseCategory[])
-      .map((c) => ({ name: EXPENSE_LABELS[c], value: e.filter((x) => x.category === c && monthKey(x.occurred_on) === month).reduce((a, x) => a + x.amount, 0) }))
-      .filter((x) => x.value > 0);
+    const expenseCategories = Object.keys(EXPENSE_LABELS) as ExpenseCategory[];
+    const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, meData?.canUseFeature ?? (() => false));
+    const byCat = [
+      ...expenseCategories.filter(canUseCategory).map((c) => ({ name: EXPENSE_LABELS[c], value: e.filter((x) => x.category === c && monthKey(x.occurred_on) === month).reduce((a, x) => a + x.amount, 0) })),
+      { name: "Premium kategorileri", value: e.filter((x) => !canUseCategory(x.category) && monthKey(x.occurred_on) === month).reduce((sum, row) => sum + row.amount, 0) },
+    ].filter((x) => x.value > 0);
     const bars = [-5, -4, -3, -2, -1, 0].map((d) => {
       const m = shiftMonth(month, d);
       const ms = monthSummary(t, e, m);
@@ -194,7 +217,7 @@ function Panel() {
     const overdue = (customers.data ?? [])
       .map((c) => {
         const ct = t.filter((x) => x.customer_id === c.id);
-        return { c, overdue: overdueAmount(ct, new Date(), c.payment_due_days ?? 15) };
+        return { c, overdue: meData?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(ct, new Date(), c.payment_due_days ?? 15) : 0 };
       })
       .filter((x) => x.overdue > 0)
       .sort((a, b) => b.overdue - a.overdue);
@@ -226,7 +249,7 @@ function Panel() {
       ...e.map((row) => ({ id: row.id, kind: "expense", date: row.occurred_on, title: row.description || "Gider", amount: Number(row.amount) })),
     ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     return { byCat, bars, overdue, todayJobs, todayJobCount, weekly, weekCount: weekJobs.length, activity };
-  }, [txs.data, exps.data, customers.data, month, jobs.data]);
+  }, [txs.data, exps.data, customers.data, month, jobs.data, meData]);
 
   const briefing = useMemo(() => {
     const through = new Date(`${today}T00:00:00`);
@@ -263,8 +286,8 @@ function Panel() {
 
   function startNearbyJob(customer: CustomerRow) {
     const related = (txs.data ?? []).filter((tx) => tx.customer_id === customer.id);
-    const risk = customerRestriction(customer, related);
-    if (risk.blocked) { toast.error("Cari kilidi aktif; önce tahsilat alın."); void navigate({ to: "/cari/$id", params: { id: customer.id } }); return; }
+    const risk = me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(customer, related) : null;
+    if (risk?.blocked) { toast.error("Cari kilidi aktif; önce tahsilat alın."); void navigate({ to: "/cari/$id", params: { id: customer.id } }); return; }
     saveJob.mutate({ owner_id: me.data?.id, payload: { title: "Hızlı saha işi", customer_id: customer.id, address: customer.address ?? "", date: today, status: "Devam Ediyor", seconds: 0, started_at: new Date().toISOString(), no_machine: true, equipment_id: null, vat_rate: 0 } }, { onSuccess: () => void navigate({ to: "/isler" }) });
   }
 
@@ -279,6 +302,15 @@ function Panel() {
 
   return (
     <div className={`dashboard-enter mx-auto max-w-7xl space-y-4 pb-6 sm:space-y-6 sm:pb-8 ${focusMode ? "dashboard-focus" : ""}`}>
+      {!focusMode && <section aria-labelledby="home-apps-title" className="rounded-2xl border bg-card p-3.5 sm:p-5">
+        <div className="mb-3"><h2 id="home-apps-title" className="text-sm font-semibold">Uygulamalar</h2><p className="mt-0.5 text-xs text-muted-foreground">Bölümlere panelden ayrılmadan göz at</p></div>
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8 sm:gap-3">
+          {HOME_APPS.map((app) => <button key={app.path} type="button" onClick={() => setActiveApp(app)} className="group flex min-w-0 flex-col items-center gap-2 rounded-xl px-1.5 py-2.5 text-center transition hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${app.label} bölümünü aç`}>
+            <span className="flex size-11 items-center justify-center rounded-2xl border bg-background text-primary shadow-sm transition group-hover:border-primary/30 group-hover:bg-primary/10"><app.icon className="size-5"/></span>
+            <span className="max-w-full truncate text-[11px] font-medium sm:text-xs">{app.label}</span>
+          </button>)}
+        </div>
+      </section>}
       {!focusMode && <section aria-label="Günlük özet" className="grid gap-2 rounded-2xl border bg-card p-3 sm:grid-cols-3">
         <Link to="/cari" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Vadesi geçmiş cari</p><p className="num mt-1 text-lg font-semibold">{customers.isLoading ? "—" : formatTL(briefing.overdueAmount)}</p><p className="mt-0.5 text-xs text-muted-foreground">{briefing.overdueCustomers} müşteri · ayrıntıya git</p></Link>
         <Link to="/borc" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Yaklaşan / geciken taksit</p><p className="num mt-1 text-lg font-semibold">{installments.isLoading ? "—" : briefing.dueInstallments}</p><p className="mt-0.5 text-xs text-muted-foreground">Önümüzdeki 3 gün ve vadesi geçmiş · taksitlere git</p></Link>
@@ -419,6 +451,15 @@ function Panel() {
       </section>}
 
       </>}
+      <Sheet open={Boolean(activeApp)} onOpenChange={(open) => { if (!open) setActiveApp(null); }}>
+        <SheetContent side="bottom" className="mx-auto flex h-[78dvh] max-h-[78dvh] w-full max-w-5xl flex-col gap-0 overflow-hidden rounded-t-3xl px-0 pb-0 pt-3">
+          <SheetHeader className="shrink-0 px-5 pb-3 pr-12 text-left">
+            <SheetTitle>{activeApp?.label}</SheetTitle>
+            <SheetDescription>Uygulama açık kalır; bu bölüm panelin içinde görüntülenir.</SheetDescription>
+          </SheetHeader>
+          {activeApp && <iframe key={activeApp.path} title={`${activeApp.label} uygulaması`} src={`${activeApp.path}?embedded=1`} className="min-h-0 w-full flex-1 border-t bg-background" referrerPolicy="same-origin" />}
+        </SheetContent>
+      </Sheet>
       {scannerOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><div className="w-full max-w-lg rounded-2xl border bg-card p-4"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">QR kodu tara</h2><Button variant="ghost" size="sm" onClick={() => setScannerOpen(false)}>Kapat</Button></div><CodeScanner onRead={() => { setScannerOpen(false); toast.success("QR kodu okundu."); }} onClose={() => setScannerOpen(false)}/></div></div>}
     </div>
   );

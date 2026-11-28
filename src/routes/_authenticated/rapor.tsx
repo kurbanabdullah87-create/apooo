@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Download, FileSpreadsheet } from "lucide-rea
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
-import { EXPENSE_LABELS, formatTL, monthKey, monthSummary, receivableAging, todayISO } from "@/lib/finance";
+import { canUseExpenseCategory, EXPENSE_LABELS, formatTL, monthKey, monthSummary, receivableAging, todayISO, type ExpenseCategory } from "@/lib/finance";
 import { pageHead, useRecords, elapsedSeconds, payrollEntryAmount } from "@/lib/work";
 import { useMembers } from "@/lib/job-fields";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -14,10 +14,12 @@ import { Input } from "@/components/ui/input";
 import { calculatePeriodFinance } from "@/lib/finance-period";
 import { buildSafeCsv } from "@/lib/csv";
 import { useBusinessProfile } from "@/lib/work-profile-context";
+import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/_authenticated/rapor")({ head: () => pageHead("Aylık Rapor", "Finans, işler, ekip ve ekipman özeti."), component: MonthlyReport });
 
 function MonthlyReport() {
+  const me = useMe();
   const businessProfile = useBusinessProfile();
   const [month, setMonth] = useState(monthKey(todayISO()));
   const [bankPassphrase, setBankPassphrase] = useState("");
@@ -27,6 +29,8 @@ function MonthlyReport() {
   const bankAccounts = useBankAccounts(bankOwner, bankVault.unlocked);
   const bankMovements = useBankMovements(bankOwner, bankVault.unlocked ? "all" : null, bankVault.unlocked);
   const data = useMemo(() => {
+    const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => false));
+    const canUseJobLinks = Boolean(me.data?.canUseFeature("gider_is_baglantisi"));
     const txs = (transactions.data ?? []).filter((row) => monthKey(row.occurred_on) === month);
     const exps = (expenses.data ?? []).filter((row) => monthKey(row.occurred_on) === month);
     const jobRows = (jobs.data ?? []).filter((row) => String(row.payload.date ?? "").startsWith(month));
@@ -36,12 +40,16 @@ function MonthlyReport() {
     const jobContribution = finished.map((job) => {
       const revenue = Number(job.payload.price ?? 0) || Number(job.payload.hourly_rate ?? 0) * Number(job.payload.planned_hours ?? 0);
       const material = Number(job.payload.material_cost ?? 0);
-      const linkedExpenses = exps.filter((expense) => expense.job_record_id === job.id).reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
+      const linkedExpenses = canUseJobLinks ? exps.filter((expense) => expense.job_record_id === job.id).reduce((sum, expense) => sum + Number(expense.amount || 0), 0) : 0;
       const vatRate = Number(job.payload.vat_rate ?? 0);
       const netRevenue = vatRate > 0 ? revenue / (1 + vatRate / 100) : revenue;
       return { id: job.id, title: String(job.payload.title ?? "İş"), revenue, material, linkedExpenses, recordedContribution: netRevenue - material - linkedExpenses };
     }).filter((row) => row.revenue > 0 || row.material > 0 || row.linkedExpenses > 0).sort((a, b) => a.recordedContribution - b.recordedContribution);
-    const expenseCategories = (Object.keys(EXPENSE_LABELS) as Array<keyof typeof EXPENSE_LABELS>).map((key) => ({ name: EXPENSE_LABELS[key], value: exps.filter((row) => row.category === key).reduce((sum, row) => sum + row.amount, 0) })).filter((row) => row.value > 0);
+    const expenseCategoryKeys = Object.keys(EXPENSE_LABELS) as ExpenseCategory[];
+    const expenseCategories = [
+      ...expenseCategoryKeys.filter(canUseCategory).map((key) => ({ name: EXPENSE_LABELS[key], value: exps.filter((row) => row.category === key).reduce((sum, row) => sum + row.amount, 0) })),
+      { name: "Premium kategorileri", value: exps.filter((row) => !canUseCategory(row.category)).reduce((sum, row) => sum + Number(row.amount), 0) },
+    ].filter((row) => row.value > 0);
     const topCustomers = (customers.data ?? []).map((customer) => ({ customer, income: txs.filter((row) => row.customer_id === customer.id && row.kind === "payment").reduce((sum, row) => sum + row.amount, 0) })).filter((row) => row.income > 0).sort((a, b) => b.income - a.income).slice(0, 5);
     const repeatWork = (customers.data ?? []).map((customer) => {
       const dates = (jobs.data ?? []).filter((row) => row.payload.status === "Tamamlandı" && row.payload.customer_id === customer.id).map((row) => Date.parse(`${String(row.payload.date ?? "").slice(0, 10)}T12:00:00`)).filter(Number.isFinite).sort((a, b) => a - b);
@@ -90,12 +98,20 @@ function MonthlyReport() {
       return { monthIndex, yearsObserved: matchingMonths.size, averageRevenue: matchingMonths.size ? [...matchingMonths.values()].reduce((sum, value) => sum + value, 0) / matchingMonths.size : 0 };
     });
     const peakSeason = seasonalityByMonth.filter((row) => row.yearsObserved >= 2).sort((a, b) => b.averageRevenue - a.averageRevenue)[0];
-    const expenseTrend = (Object.keys(EXPENSE_LABELS) as Array<keyof typeof EXPENSE_LABELS>).map((category) => {
+    const expenseTrend = expenseCategoryKeys.filter(canUseCategory).map((category) => {
       const mean = (keys: string[]) => keys.reduce((total, key) => total + (expenses.data ?? []).filter((row) => row.category === category && monthKey(row.occurred_on) === key).reduce((sum, row) => sum + Number(row.amount), 0), 0) / Math.max(1, keys.length);
       const old = mean(trendMonths.slice(-6, -3).map((row) => row.key));
       const recent = mean(trendMonths.slice(-3).map((row) => row.key));
       return { name: EXPENSE_LABELS[category], change: old > 0 ? (recent - old) / old * 100 : 0, recent };
-    }).filter((row) => row.recent > 0).sort((a, b) => b.change - a.change);
+    }).filter((row) => row.recent > 0);
+    const premiumExpenseTrend = (() => {
+      const mean = (keys: string[]) => keys.reduce((total, key) => total + (expenses.data ?? []).filter((row) => !canUseCategory(row.category) && monthKey(row.occurred_on) === key).reduce((sum, row) => sum + Number(row.amount), 0), 0) / Math.max(1, keys.length);
+      const old = mean(trendMonths.slice(-6, -3).map((row) => row.key));
+      const recent = mean(trendMonths.slice(-3).map((row) => row.key));
+      return recent > 0 ? [{ name: "Premium kategorileri", change: old > 0 ? (recent - old) / old * 100 : 0, recent }] : [];
+    })();
+    expenseTrend.push(...premiumExpenseTrend);
+    expenseTrend.sort((a, b) => b.change - a.change);
     const bankRows = (bankMovements.data ?? []).filter((row) => monthKey(row.date) === month);
     const bankByCurrency = [...new Set(bankRows.map((row) => bankAccounts.data?.find((account) => account.id === row.account_id)?.currency || "TRY"))].map((currency) => ({ currency, incoming: bankRows.filter((row) => (bankAccounts.data?.find((account) => account.id === row.account_id)?.currency || "TRY") === currency && row.direction === "incoming").reduce((sum, row) => sum + Number(row.amount), 0), outgoing: bankRows.filter((row) => (bankAccounts.data?.find((account) => account.id === row.account_id)?.currency || "TRY") === currency && row.direction === "outgoing").reduce((sum, row) => sum + Number(row.amount), 0) }));
     const periodFrom = `${month}-01`;
@@ -143,7 +159,7 @@ function MonthlyReport() {
     const funnelStatuses = ["Teklif", "Bekliyor", "Devam Ediyor", "Tamamlandı"].map((status) => ({ status, count: allJobs.filter((row) => row.payload.status === status).length }));
     const churnRiskCustomers = customerActivity.filter((row) => row.visits > 0 && row.daysSince >= 60).sort((a, b) => b.daysSince - a.daysSince).slice(0, 5);
     return { summary: { ...summary, income: sharedFinance.collected, expense: sharedFinance.expenses, net: sharedFinance.netCashFlow }, grossAccrued: sharedFinance.grossAccrued, payrollEarned: sharedFinance.payrollEarned, payrollOutflow, bankRows, bankByCurrency, jobs: jobRows.length, completed: finished.length, cancelled: jobRows.filter((row) => row.payload.status === "İptal").length, averageHours: finished.length ? totalSeconds / finished.length / 3600 : 0, durationVariance, expenseCategories, vatSummary, topCustomers, repeatWork, staff, attendanceStats, equipmentUse, totalSeconds, jobContribution, contributionTotals, aging, trendMonths, seasonalTrend, peakSeason, expenseTrend, hourHeatmap, maxHourlyCompletions, bestHour, analytics: { revenueRunRate: average(monthlyIncome), expenseRunRate: average(monthlyExpense), revenueRange: [Math.min(...monthlyIncome), Math.max(...monthlyIncome)] as [number, number], expenseRange: [Math.min(...monthlyExpense), Math.max(...monthlyExpense)] as [number, number], historyMonths: completedMonths, churnRiskCustomers, openJobs: openJobs.length, pipelineValue, funnelStatuses, activeCustomers: customerActivity.filter((row) => row.daysSince < 60 && row.visits > 0).length, customerCount: customerActivity.length } };
-  }, [transactions.data, expenses.data, customers.data, jobs.data, payroll.data, payrollPayments.data, payrollAdvances.data, attendance.data, equipment.data, members, bankMovements.data, bankAccounts.data, month]);
+  }, [transactions.data, expenses.data, customers.data, jobs.data, payroll.data, payrollPayments.data, payrollAdvances.data, attendance.data, equipment.data, members, bankMovements.data, bankAccounts.data, month, me.data]);
   const title = new Date(`${month}-01T12:00:00`).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
   const shift = (amount: number) => { const date = new Date(`${month}-01T12:00:00`); date.setMonth(date.getMonth() + amount); setMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`); };
   const loading = transactions.isLoading || expenses.isLoading || customers.isLoading || jobs.isLoading || payroll.isLoading || attendance.isLoading || equipment.isLoading;

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
-import { EXPENSE_LABELS, formatDate, formatTL } from "@/lib/finance";
+import { canUseExpenseCategory, EXPENSE_LABELS, formatDate, formatTL, type ExpenseCategory } from "@/lib/finance";
 import { useNavigate } from "@tanstack/react-router";
 import { useRecords } from "@/lib/work";
+import { useMe } from "@/hooks/use-me";
 
 export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: { open: boolean; initialQuery?: string; onOpenChange: (open: boolean) => void; onPick: (customerId: string) => void }) {
   const customers = useCustomers(); const txs = useTransactions(); const expenses = useExpenses();
+  const me = useMe();
   const jobs = useRecords("job"); const equipment = useRecords("equipment"); const navigate = useNavigate();
   const [query, setQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
@@ -20,6 +22,7 @@ export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: 
   const operator = /^(müşteri|musteri|durum|tutar|tarih|iş|is|ekipman):/i.exec(needle)?.[1]?.toLocaleLowerCase("tr-TR");
   const value = operator ? needle.slice(needle.indexOf(":") + 1).trim() : needle;
   const matches = useCallback((text: unknown) => String(text ?? "").toLocaleLowerCase("tr-TR").includes(value), [value]);
+  const canUseCategory = useCallback((category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => false)), [me.data]);
   const amountPredicate = useCallback((amount: number) => {
     const m = /^(>=|<=|>|<|=)?\s*(\d+(?:[.,]\d+)?)$/.exec(value);
     if (!m) return matches(amount);
@@ -53,8 +56,8 @@ export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: 
     if (operator === "tutar") return amountPredicate(expense.amount);
     if (operator === "tarih") return datePredicate(expense.occurred_on);
     if (operator) return false;
-    return matches(`${EXPENSE_LABELS[expense.category]} ${expense.description ?? ""} ${expense.amount} ${expense.occurred_on}`);
-  }), [amountPredicate, datePredicate, expenses.data, matches, operator]);
+    return matches(`${canUseCategory(expense.category) ? EXPENSE_LABELS[expense.category] : ""} ${expense.description ?? ""} ${expense.amount} ${expense.occurred_on}`);
+  }), [amountPredicate, canUseCategory, datePredicate, expenses.data, matches, operator]);
 
   const pick = (id: string) => { onOpenChange(false); onPick(id); };
   return <CommandDialog open={open} onOpenChange={onOpenChange} shouldFilter={false}>
@@ -65,7 +68,7 @@ export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: 
       {filteredEquipment.length > 0 && <CommandGroup heading="Ekipman">{filteredEquipment.map((row) => <CommandItem key={row.id} value={row.id} onSelect={() => { onOpenChange(false); void navigate({ to: "/ekipman" }); }}>{String(row.payload.name)} <span className="ml-auto text-xs text-muted-foreground">{String(row.payload.code ?? "")}</span></CommandItem>)}</CommandGroup>}
       {filteredCustomers.length > 0 && <CommandGroup heading="Müşteriler">{filteredCustomers.map((customer) => <CommandItem key={customer.id} value={customer.id} onSelect={() => pick(customer.id)}>{customer.name}<span className="ml-auto text-xs text-muted-foreground">{customer.phone}</span></CommandItem>)}</CommandGroup>}
       {filteredTxs.length > 0 && <CommandGroup heading="İşlemler">{filteredTxs.slice(0, 200).map((transaction) => <CommandItem key={transaction.id} value={transaction.id} onSelect={() => transaction.customer_id ? pick(transaction.customer_id) : void navigate({ to: "/borc" })}>{nameOf(transaction.customer_id)} · {transaction.description || (transaction.kind === "debt" ? "Borç" : "Tahsilat")}<span className="num ml-auto text-xs">{formatTL(transaction.amount)}</span></CommandItem>)}</CommandGroup>}
-      {filteredExpenses.length > 0 && <CommandGroup heading="Giderler">{filteredExpenses.slice(0, 200).map((expense) => <CommandItem key={expense.id} value={expense.id} onSelect={() => { onOpenChange(false); void navigate({ to: "/giderler" }); }}>{EXPENSE_LABELS[expense.category]} · {expense.description || formatDate(expense.occurred_on)}<span className="num ml-auto text-xs">{formatTL(expense.amount)}</span></CommandItem>)}</CommandGroup>}
+      {filteredExpenses.length > 0 && <CommandGroup heading="Giderler">{filteredExpenses.slice(0, 200).map((expense) => <CommandItem key={expense.id} value={expense.id} onSelect={() => { onOpenChange(false); void navigate({ to: "/giderler" }); }}>{canUseCategory(expense.category) ? EXPENSE_LABELS[expense.category] : "Premium kategorisi"} · {expense.description || formatDate(expense.occurred_on)}<span className="num ml-auto text-xs">{formatTL(expense.amount)}</span></CommandItem>)}</CommandGroup>}
     </CommandList>
   </CommandDialog>;
 }

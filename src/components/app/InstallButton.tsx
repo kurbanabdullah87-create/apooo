@@ -43,7 +43,7 @@ export function InstallButton() {
         }}
       >
         <Download />
-        Yevmiye & Finans’ı telefona uygulama olarak ekle
+        Uygulamayı yükle
       </Button>
       {help && (
         <p className="rounded-xl border bg-card p-3 text-sm leading-relaxed text-muted-foreground">

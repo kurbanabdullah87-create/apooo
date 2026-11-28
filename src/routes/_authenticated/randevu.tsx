@@ -257,7 +257,7 @@ function Appointments() {
     }
     const appointment = { ...edit, payload: { ...p, customer_id: selectedCustomer.id, phone: String(p.phone || selectedCustomer.phone || "") } };
     const customerTxs = (transactions.data ?? []).filter((tx) => tx.customer_id === selectedCustomer?.id);
-    const credit = selectedCustomer ? customerRestriction(selectedCustomer, customerTxs) : null;
+    const credit = selectedCustomer && me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(selectedCustomer, customerTxs) : null;
     if (credit?.blocked && !String(p.override_reason ?? "").trim()) return void toast.error("Cari kilitli. Tahsilat alın veya yönetici istisna gerekçesini yazın.");
     const clash = (recs.data ?? []).find(
       (r) => r.id !== edit.id && !r.payload.archived && r.payload.status === "Bekliyor" && r.payload.date === p.date && r.payload.time === p.time,
@@ -347,7 +347,7 @@ function Appointments() {
   const upd = (k: string, v: string) => setEdit((s) => s && { ...s, payload: { ...s.payload, [k]: v } });
   const appointmentCustomer = customers.data?.find((customer) => customer.id === edit?.payload.customer_id);
   const appointmentCustomerTransactions = (transactions.data ?? []).filter((tx) => tx.customer_id === appointmentCustomer?.id);
-  const appointmentCredit = appointmentCustomer ? customerRestriction(appointmentCustomer, appointmentCustomerTransactions) : null;
+  const appointmentCredit = appointmentCustomer && me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(appointmentCustomer, appointmentCustomerTransactions) : null;
 
   return (
     <div className="space-y-4">

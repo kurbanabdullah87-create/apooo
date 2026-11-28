@@ -17,6 +17,7 @@ import {
   useRecords,
 } from "@/lib/work";
 import { cn } from "@/lib/utils";
+import { useMe } from "@/hooks/use-me";
 
 const tone = (level: string) =>
   level === "over"
@@ -161,6 +162,7 @@ export function JobFormBody({
   const txs = useTransactions();
   const payrollRows = useRecords("payroll");
   const expenseRows = useExpenses();
+  const me = useMe();
   const chosen = machineChosen(form);
   const eqId = String(form.equipment_id ?? "");
   const planned = Math.max(0, Number(form.planned_hours ?? 0)) * 3600;
@@ -175,7 +177,7 @@ export function JobFormBody({
   const prerequisite = jobs.find((job) => job.id === String(form.depends_on_job_id ?? ""));
   const customer = customers.find((c) => c.id === form.customer_id);
   const customerTxs = (txs.data ?? []).filter((t) => t.customer_id === customer?.id);
-  const credit = customer ? customerRestriction(customer, customerTxs) : null;
+  const credit = customer && me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(customer, customerTxs) : null;
   const machineBlocked = Boolean(eqId) && (maintenanceStatus(equipment.find((e) => e.id === eqId)?.payload ?? {}).remaining < -5 || equipment.find((e) => e.id === eqId)?.payload.maintenance_blocked === true);
   const hasRestrictedCustomer = Boolean(credit?.blocked);
   const jobPrice = Number(form.price ?? 0) || Number(form.hourly_rate ?? 0) * Math.max(0, Number(form.planned_hours ?? 0));

@@ -220,19 +220,19 @@ function AuthPage() {
     <main className="auth-shell relative isolate min-h-dvh overflow-hidden bg-background text-foreground selection:bg-primary/30">
       <div aria-hidden="true" className="auth-orbit pointer-events-none absolute -left-48 -top-56 size-[38rem] rounded-full" />
       <div aria-hidden="true" className="auth-orbit auth-orbit-secondary pointer-events-none absolute -bottom-72 right-[-8rem] size-[42rem] rounded-full" />
-      <div className="relative mx-auto grid min-h-dvh w-full max-w-7xl grid-cols-1 lg:grid-cols-[minmax(0,1fr)_480px]">
-        <aside className="relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex xl:px-20 xl:py-12">
+      <div className="relative mx-auto grid min-h-dvh w-full max-w-[1440px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_520px]">
+        <aside className="auth-intro relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex xl:px-20 xl:py-12">
           <div className="relative flex items-center gap-3">
             <img src="/brand-mark.svg" alt="Yevmiye & Finans logosu" className="size-12 rounded-2xl" />
             <div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">İş ve finans yönetimi</p></div>
           </div>
           <div className="relative max-w-xl py-12">
-            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Yevmiye &amp; Finans · İşletme yönetimi</p>
-            <h2 className="font-display text-5xl font-semibold leading-[1.08] tracking-[-0.045em] xl:text-[4.25rem]">İşin başından,<br/><span className="text-primary">hesabın sonuna.</span></h2>
-            <p className="mt-6 max-w-lg text-base leading-7 text-slate-300">Müşterilerini, günlük işlerini ve ödemelerini takip et. İşletmenin önemli kayıtları düzenli ve kolay ulaşılır olsun.</p>
-            <div className="mt-9 grid max-w-lg grid-cols-2 gap-x-8 gap-y-5">
-              <div className="auth-feature-card border-t border-white/[0.12] pt-4"><p className="text-sm font-semibold">Müşteri ve işler</p><p className="mt-1 text-sm leading-6 text-slate-400">Cari hareketler, iş geçmişi ve saha takibi</p></div>
-              <div className="auth-feature-card border-t border-white/[0.12] pt-4"><p className="text-sm font-semibold">Finans ve raporlar</p><p className="mt-1 text-sm leading-6 text-slate-400">Tahsilat, gider, yevmiye ve dönem özeti</p></div>
+            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Saha operasyonları · Yevmiye &amp; Finans</p>
+            <h2 className="font-display text-5xl font-semibold leading-[1.08] tracking-[-0.045em] xl:text-6xl">İşini sahada<br/><span className="text-primary">yönet, hesabını gör.</span></h2>
+            <p className="mt-6 max-w-lg text-base leading-7 text-slate-300">Müşteri, iş, tahsilat ve gider kayıtlarını tek bir çalışma alanında takip et.</p>
+            <div className="mt-10 grid max-w-lg grid-cols-2 gap-x-8 gap-y-5">
+              <div className="auth-feature-card border-t border-white/[0.12] pt-4"><p className="text-sm font-semibold">Saha işleri</p><p className="mt-1 text-sm leading-6 text-slate-400">İş takibi, müşteri geçmişi ve ekip planı</p></div>
+              <div className="auth-feature-card border-t border-white/[0.12] pt-4"><p className="text-sm font-semibold">Günlük hesap</p><p className="mt-1 text-sm leading-6 text-slate-400">Tahsilat, gider, banka ve taksitler</p></div>
             </div>
             <p className="mt-7 max-w-lg border-t border-white/[0.12] pt-5 text-sm leading-6 text-slate-300">Takvim, müşteri ve hesap kayıtları aynı çalışma alanında.</p>
           </div>
@@ -240,7 +240,7 @@ function AuthPage() {
         </aside>
 
         <div className="flex min-h-dvh items-center justify-center px-6 py-10 sm:px-8 sm:py-12">
-          <section className="auth-card relative w-full max-w-[420px] overflow-visible rounded-2xl border border-border bg-card p-6 sm:p-8">
+          <section className="auth-card relative w-full max-w-[440px] overflow-visible rounded-2xl border border-border p-7 sm:p-9">
             <div className="relative mb-7 flex items-center justify-between gap-4 sm:mb-8 lg:hidden">
               <div className="flex items-center gap-3"><img src="/brand-mark.svg" alt="Yevmiye & Finans logosu" className="size-12 rounded-xl"/><div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">İş ve finans yönetimi</p></div></div>
               <ShieldCheck className="size-5 text-primary" aria-label="Hesap güvenliği"/>
@@ -255,7 +255,7 @@ function AuthPage() {
               </div>
             ) : (
               <>
-                <div className="relative mb-7"><h1 className="font-display text-3xl font-bold tracking-tight sm:text-[2rem]">{resetMode ? "Şifreni yenile" : mode === "login" ? "Tekrar hoş geldin" : "Hesap oluştur"}</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">{resetMode ? "E-postana gelen güvenli bağlantıyı açtıktan sonra yeni şifreni belirleyeceksin." : mode === "login" ? "Hesabına giriş yap, işlerine kaldığın yerden devam et." : "Hesabını oluştur, işlerini tek yerden yönet."}</p></div>
+                <div className="relative mb-6"><h1 className="font-display text-3xl font-bold tracking-tight sm:text-[2rem]">{resetMode ? "Şifreni yenile" : mode === "login" ? "Hesabına giriş yap" : "Hesap oluştur"}</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">{resetMode ? "E-postana gelen bağlantıyı açıp yeni şifreni belirle." : mode === "login" ? "İşlerine ve kayıtlarına kaldığın yerden devam et." : "İşletme hesabını oluştur, kayıtlarını tek yerde tut."}</p></div>
                 {resetMode && resetEmailSent && <div role="status" className="mb-4 rounded-2xl border border-primary/25 bg-primary/[0.07] p-4 text-sm"><p className="font-semibold text-foreground">E-posta kutunu kontrol et</p><p className="mt-1 leading-relaxed text-muted-foreground">Eğer bu adres kayıtlıysa şifre yenileme bağlantısını gönderdik. Gelen Kutusu’nda görünmezse Spam klasörüne bak. Bağlantıyı aynı cihaz ve tarayıcıda aç; yeni parola bu uygulamada açılan ekranda sorulacak.</p><button type="button" className="mt-3 text-xs font-semibold text-primary underline-offset-4 hover:underline" onClick={() => setResetEmailSent(false)}>E-posta adresini değiştir veya yeniden iste</button></div>}
 
                 {!resetMode && <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -273,7 +273,7 @@ function AuthPage() {
                   {!resetMode && <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="password">Şifre</Label>{mode === "signup" && <span className="text-[11px] text-muted-foreground">En az 12 karakter</span>}</div><div className="relative"><LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input id="password" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "signup" ? 12 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} required className="h-12 rounded-xl border-white/10 bg-black/20 pl-11 pr-11 focus-visible:ring-primary/40"/><button type="button" aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)} className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-white/[0.07] hover:text-foreground">{showPassword ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</button></div></div>}
                   {!resetMode && mode === "login" && !legacy && <button type="button" onClick={() => setResetMode(true)} className="-mt-1 text-left text-xs font-medium text-primary hover:underline">Şifremi unuttum</button>}
                   {captchaRequired && <TurnstileCaptcha key={`${mode}:${resetMode}:${captchaResetKey}`} resetKey={captchaResetKey} onToken={setCaptchaToken}/>}
-                  {!resetMode && <label className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 text-sm transition-colors ${remember ? "border-primary/30 bg-primary/[0.07]" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.045]"}`}><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)}/><span className="min-w-0 flex-1 font-medium">Beni hatırla</span><span className="shrink-0 text-[11px] text-muted-foreground">{remember ? "Bu cihazda açık kal" : "Bu oturumda açık kal"}</span></label>}
+                  {!resetMode && <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 text-sm transition-colors ${remember ? "border-primary/30 bg-primary/[0.07]" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.045]"}`}><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)}/><span className="min-w-0 flex-1 font-medium">Beni hatırla</span></label>}
                   <Button type="submit" className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-emerald-400 text-base font-semibold text-slate-950 shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || (captchaRequired && !captchaToken)}>{busy ? <Loader2 className="animate-spin"/> : <>{resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? "Giriş yap" : "Hesap oluştur"}<ArrowRight/></>}</Button>
                 </form>
                 {!resetMode && <div className="mt-4"><InstallButton/></div>}
@@ -281,7 +281,7 @@ function AuthPage() {
                 {resetMode ? <button type="button" onClick={() => { setResetMode(false); setResetEmailSent(false); }} className="mt-4 w-full text-center text-sm font-medium text-primary hover:underline">Giriş ekranına dön</button> : <>
                   {mode === "login" && <button type="button" onClick={() => setLegacy((value) => !value)} className="mt-4 w-full text-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{legacy ? "E-posta ile girişe dön" : "Eski kullanıcı adıyla açılmış hesabım var"}</button>}
                   <div className="mt-7 border-t border-white/[0.08] pt-5 text-center"><span className="text-sm text-muted-foreground">{mode === "login" ? "İlk kez mi kullanıyorsun?" : "Zaten hesabın var mı?"}</span><button type="button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setLegacy(false); setResetMode(false); setPassword(""); }} className="ml-1.5 text-sm font-semibold text-primary hover:underline">{mode === "login" ? "Hesap oluştur" : "Giriş yap"}</button></div>
-                  <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">Şifreni bu uygulama dışında kimseyle paylaşma. Google ve Apple girişi kendi sağlayıcı ekranlarında gerçekleşir.</p>
+                  <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">Google ve Apple girişi, kendi sağlayıcı ekranlarında tamamlanır.</p>
                   <nav aria-label="Yasal bilgiler" className="mt-5 flex justify-center gap-4 border-t border-white/[0.08] pt-4 text-xs text-muted-foreground">
                     <Link to="/gizlilik" className="underline-offset-4 hover:text-foreground hover:underline">Gizlilik ve KVKK</Link>
                     <Link to="/kullanim-sartlari" className="underline-offset-4 hover:text-foreground hover:underline">Kullanım şartları</Link>

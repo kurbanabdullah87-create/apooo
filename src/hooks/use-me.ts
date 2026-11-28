@@ -19,7 +19,12 @@ export function useMe() {
       // Fail closed if the access schema has not been migrated yet.
       const entitlement = accessError ? null : access?.[0] ?? null;
       const hasFullAccess = entitlement?.is_premium === true;
-      const defaultFreeFeatures: Record<string, boolean> = { panel: true, isler: true, cari: true, yevmiye: true, giderler: true, ayarlar: true };
+      const defaultFreeFeatures: Record<string, boolean> = {
+        panel: true, isler: true, cari: true, yevmiye: true, giderler: true, ayarlar: true,
+        gider_yakit: true, gider_yemek: false, gider_hirdavat: true, gider_vergi: true,
+        gider_fis: false, gider_is_baglantisi: false, gider_butce: false,
+        cari_kredi_kontrolu: false,
+      };
       const featureAccess = featureAccessError || !featureAccessData || typeof featureAccessData !== "object" || Array.isArray(featureAccessData)
         ? defaultFreeFeatures
         : featureAccessData as Record<string, boolean>;

@@ -55,6 +55,13 @@ export function AppShell() {
   const [clockNow, setClockNow] = useState(() => Date.now());
   const [searchSeed, setSearchSeed] = useState("");
   const [showOpenJobs, setShowOpenJobs] = useState(false);
+  const [embeddedApp] = useState(() => {
+    try {
+      const requested = new URLSearchParams(window.location.search).get("embedded") === "1";
+      if (requested) sessionStorage.setItem("saha-embedded-app", "1");
+      return requested || sessionStorage.getItem("saha-embedded-app") === "1";
+    } catch { return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("embedded") === "1"; }
+  });
   const [privacyMode, setPrivacyMode] = useState(() => {
     try { return sessionStorage.getItem("saha-privacy-mode") === "true"; } catch { return false; }
   });
@@ -217,7 +224,7 @@ export function AppShell() {
   }
 
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-xl flex-col overflow-x-clip">
+    <div data-embedded-app={embeddedApp ? "true" : undefined} className={cn("relative mx-auto flex min-h-dvh w-full max-w-xl flex-col overflow-x-clip", embeddedApp && "max-w-none")}>
       <aside className="hidden" aria-label="Ana gezinme">
         <Link to="/panel" className="flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-white/[0.06]">
           <img src="/brand-mark.svg" alt="" className="size-10 rounded-2xl shadow-lg shadow-primary/20" />

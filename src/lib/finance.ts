@@ -32,6 +32,19 @@ export const EXPENSE_LABELS: Record<ExpenseCategory, string> = {
   diger: "Diğer",
 };
 
+export const EXPENSE_FEATURE_KEYS: Partial<Record<ExpenseCategory, string>> = {
+  yakit: "gider_yakit",
+  yemek: "gider_yemek",
+  hirdavat: "gider_hirdavat",
+  vergi: "gider_vergi",
+};
+
+export function canUseExpenseCategory(category: ExpenseCategory, canUseFeature: (feature: string) => boolean) {
+  if (!canUseFeature("giderler")) return false;
+  const feature = EXPENSE_FEATURE_KEYS[category];
+  return !feature || canUseFeature(feature);
+}
+
 export const OVERDUE_DAYS = 30;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

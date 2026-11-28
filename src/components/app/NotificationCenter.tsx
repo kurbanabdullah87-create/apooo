@@ -54,7 +54,7 @@ export function NotificationCenter() {
     const result: Notice[] = [];
     const txs = transactions.data ?? [];
     for (const customer of customers.data ?? []) {
-      const overdue = overdueAmount(txs.filter((tx) => tx.customer_id === customer.id), new Date(), customer.payment_due_days ?? 15);
+      const overdue = me.data?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(txs.filter((tx) => tx.customer_id === customer.id), new Date(), customer.payment_due_days ?? 15) : 0;
       if (overdue > 0) result.push({
         id: `overdue:${customer.id}`, kind: "money", title: `${customer.name} · vadesi geçmiş alacak`, detail: formatTL(overdue),
         open: () => { setOpen(false); void navigate({ to: "/cari/$id", params: { id: customer.id } }); },

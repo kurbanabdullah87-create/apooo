@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ContactRound, MapPin, Star } from "lucide-react";
+import { ContactRound, LockKeyhole, MapPin, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { useUpsert, type Customer } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { getPosition } from "@/lib/geo";
 import { FormDrawer } from "./FormDrawer";
+import { useMe } from "@/hooks/use-me";
 
 type DeviceContact = { name?: string[]; tel?: string[]; address?: string[] };
 type DeviceContactsApi = { select: (properties: string[], options?: { multiple?: boolean }) => Promise<DeviceContact[]> };
@@ -17,6 +18,8 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
   const [f, setF] = useState({ name: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
   const [locating, setLocating] = useState(false);
   const upsert = useUpsert("customers");
+  const me = useMe();
+  const canUseCreditControls = Boolean(me.data?.canUseFeature("cari") && me.data.canUseFeature("cari_kredi_kontrolu"));
 
   async function importContact() {
     const contacts = (navigator as Navigator & { contacts?: DeviceContactsApi }).contacts;
@@ -68,9 +71,7 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
             address: f.address.trim() || null,
             notes: f.notes.trim() || null,
             rating: f.rating || null,
-            credit_limit: f.credit_limit,
-            payment_due_days: f.payment_due_days,
-            is_blocked: f.is_blocked,
+            ...(canUseCreditControls ? { credit_limit: f.credit_limit, payment_due_days: f.payment_due_days, is_blocked: f.is_blocked } : {}),
             latitude: f.latitude,
             longitude: f.longitude,
           },
@@ -86,11 +87,13 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
         <Label>Telefon</Label>
         <Input className="h-12" type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
       </div>
+      {canUseCreditControls ? <div className="space-y-2">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label htmlFor="customer-credit-limit">Kredi limiti (₺)</Label><Input id="customer-credit-limit" type="number" min="0" step="0.01" inputMode="decimal" value={f.credit_limit} onChange={(e) => setF({ ...f, credit_limit: Number(e.target.value) })}/></div>
         <div className="space-y-2"><Label htmlFor="customer-due-days">Ödeme vadesi (gün)</Label><Input id="customer-due-days" type="number" min="0" max="3650" value={f.payment_due_days} onChange={(e) => setF({ ...f, payment_due_days: Number(e.target.value) })}/></div>
       </div>
       <label className="flex min-h-12 items-center gap-3 rounded-xl border px-3"><input type="checkbox" checked={f.is_blocked} onChange={(e) => setF({ ...f, is_blocked: e.target.checked })}/><span className="text-sm font-medium">Müşteri cari kartını bloke et</span></label>
+      </div> : <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground"><LockKeyhole className="size-4 shrink-0 text-amber-600"/>Kredi limiti, vade ve cari bloke Premium ayrıntısıdır. Bu müşteri temel cari işlemlerini kullanabilir.</div>}
       <div className="space-y-2 rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-medium">Kayıtlı konum</p><p className="text-xs text-muted-foreground">{f.latitude != null && f.longitude != null ? `${f.latitude}, ${f.longitude}` : "Henüz konum kaydedilmedi"}</p></div><Button type="button" variant="secondary" size="sm" disabled={locating} onClick={async () => { setLocating(true); try { const p = await getPosition(); setF((v) => ({ ...v, latitude: p.lat, longitude: p.lng })); toast.success("Müşteri konumu kaydedildi"); } catch (e) { toast.error(e instanceof Error ? e.message : "Konum alınamadı"); } finally { setLocating(false); } }}><MapPin/>{locating ? "Bulunuyor…" : "Mevcut konum"}</Button></div></div>
       <div className="space-y-2">
         <Label>Adres</Label>

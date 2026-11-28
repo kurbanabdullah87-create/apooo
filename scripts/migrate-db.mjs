@@ -464,6 +464,33 @@ try {
     } else {
       console.log("[db:migrate] Operational audit trail and access controls are ready.");
     }
+
+    const [{ expenseSubfeaturesReady }] = await tx`
+      SELECT to_regprocedure('public.require_enabled_expense_subfeature()') IS NOT NULL
+        AND to_regprocedure('public.require_enabled_expense_budget_write()') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.expenses'::regclass AND tgname='require_enabled_expense_subfeature' AND NOT tgisinternal)
+        AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.work_records'::regclass AND tgname='require_enabled_expense_budget_write' AND NOT tgisinternal)
+        AND (SELECT count(*)=7 FROM public.free_feature_access WHERE feature_key IN (
+          'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce'
+        )) AS "expenseSubfeaturesReady"
+    `;
+    if (!expenseSubfeaturesReady) {
+      await applyMigration(tx, "0034_free_feature_subcontrols.sql", "0034_free_feature_subcontrols");
+    } else {
+      console.log("[db:migrate] Expense subfeature controls are already secured.");
+    }
+
+    const [{ customerCreditControlsReady }] = await tx`
+      SELECT to_regprocedure('public.require_enabled_customer_credit_controls()') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.customers'::regclass AND tgname='require_enabled_customer_credit_controls' AND NOT tgisinternal)
+        AND EXISTS (SELECT 1 FROM public.free_feature_access WHERE feature_key='cari_kredi_kontrolu') AS "customerCreditControlsReady"
+    `;
+    if (!customerCreditControlsReady) {
+      await applyMigration(tx, "0035_cari_credit_controls.sql", "0035_cari_credit_controls");
+    } else {
+      console.log("[db:migrate] Customer credit control subfeature is already secured.");
+    }
+
     const [{ selfSignupOwnersReady }] = await tx`
       SELECT pg_get_functiondef(to_regprocedure('public.handle_new_user()')) ILIKE '%@saha.local%'
         AND NOT EXISTS (

@@ -22,6 +22,7 @@ import { buildReceipt, shareOrDownload } from "@/lib/receipt";
 import { pageHead, useRecords, useSaveRecord } from "@/lib/work";
 import { buildStatementText } from "@/lib/statement";
 import { openWhatsApp } from "@/lib/templates";
+import { useMe } from "@/hooks/use-me";
 export const Route = createFileRoute("/_authenticated/cari/$id")({
   head: () => pageHead("Müşteri Ekstresi", "Müşteri hesabı, parçalı tahsilatlar ve makbuzlar."),
   component: CustomerDetail,
@@ -33,11 +34,12 @@ function CustomerDetail() {
   const settings = useRecords("settings");
   const jobs = useRecords("job");
   const saveJob = useSaveRecord("job");
+  const me = useMe();
   const navigate = useNavigate();
   const c = customers.data?.find((c) => c.id === id);
   const rows = (txs.data ?? []).filter((t) => t.customer_id === id);
   const balance = customerBalance(rows);
-  const credit = customerRestriction(c ?? {}, rows);
+  const credit = me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(c ?? {}, rows) : { blocked: false, reasons: [] as string[] };
   const lastJob = (jobs.data ?? []).filter((job) => job.payload.customer_id === id).sort((a, b) => String(b.payload.date ?? b.created_at).localeCompare(String(a.payload.date ?? a.created_at)))[0];
   const customerValue = useMemo(() => {
     const customerJobs = (jobs.data ?? []).filter((job) => job.payload.customer_id === id && job.payload.status !== "İptal");

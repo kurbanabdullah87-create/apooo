@@ -460,6 +460,14 @@ const freeFeatureLabels: Record<string, { label: string; description: string; gr
   rapor: { label: "Raporlar", description: "Dönem ve iş raporları", group: "Raporlama ve yardımcılar" },
   hava: { label: "Hava durumu", description: "Saha planlaması için hava bilgisi", group: "Raporlama ve yardımcılar" },
   hesaplayici: { label: "Hesaplayıcı", description: "Saha ve ücret hesaplamaları", group: "Raporlama ve yardımcılar" },
+  gider_yakit: { label: "Gider · yakıt kategorisi", description: "Ücretsiz kullanıcı yakıt giderlerini ayrı sınıflandırabilsin", group: "Giderler · ayrıntılı yetkiler" },
+  gider_yemek: { label: "Gider · yemek kategorisi", description: "Yemek gideri olduğunu belirtme ve analiz etme", group: "Giderler · ayrıntılı yetkiler" },
+  gider_hirdavat: { label: "Gider · hırdavat kategorisi", description: "Hırdavat giderlerini ayrı sınıflandırma", group: "Giderler · ayrıntılı yetkiler" },
+  gider_vergi: { label: "Gider · vergi kategorisi", description: "Vergi ve kamu giderlerini ayrı sınıflandırma", group: "Giderler · ayrıntılı yetkiler" },
+  gider_fis: { label: "Gider · fiş fotoğrafı ve yüksek tutar kuralı", description: "Fiş ekleme ve 500 ₺ üzeri giderlerde fişi zorunlu tutma", group: "Giderler · ayrıntılı yetkiler" },
+  gider_is_baglantisi: { label: "Gider · işe bağlama", description: "Gideri işe bağlayıp iş kârlılığına katma", group: "Giderler · ayrıntılı yetkiler" },
+  gider_butce: { label: "Gider · aylık / yıllık limitler", description: "Kategori bütçeleri, yıllık plan ve %80 / limit aşıldı uyarıları", group: "Giderler · ayrıntılı yetkiler" },
+  cari_kredi_kontrolu: { label: "Cari · kredi ve vade kontrolü", description: "Müşteri kredi limiti, ödeme vadesi, gecikme takibi ve cari bloke", group: "Cari · ayrıntılı yetkiler" },
 };
 type FreeFeatureSetting = { feature_key: string; enabled: boolean; updated_at: string; updated_by_email: string | null };
 function AdminFreeFeatureManager() {
@@ -478,8 +486,8 @@ function AdminFreeFeatureManager() {
   }, onError: (error: Error) => toast.error(error.message || "Özellik ayarı kaydedilemedi.") });
   const groups = [...new Set(Object.values(freeFeatureLabels).map((item) => item.group))];
   return <section id="admin-free-features" className="scroll-mt-24 space-y-4 rounded-2xl border border-sky-500/20 bg-card p-4">
-    <div className="flex items-start gap-3"><span className="rounded-xl bg-sky-500/10 p-2 text-sky-600"><SlidersHorizontal className="size-5"/></span><div><h2 className="font-semibold">Ücretsiz plan · özellik erişimi</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Buradaki seçimler tüm ücretsiz hesaplar için geçerlidir. Premium ve yönetici hesapları etkilenmez. Kapatılan bölümdeki kayıtlar silinmez; erişim yeniden açılınca görünür.</p></div></div>
-    {features.isLoading ? <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Özellik ayarları yükleniyor…</p> : features.error ? <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><p>Özellik matrisi alınamadı. Önce `0032_admin_free_feature_controls.sql` migration’ını Supabase’te uygulayın, ardından yenileyin.</p><Button type="button" size="sm" variant="outline" disabled={features.isFetching} onClick={() => void features.refetch()}>Yeniden dene</Button></div> : <>
+    <div className="flex items-start gap-3"><span className="rounded-xl bg-sky-500/10 p-2 text-sky-600"><SlidersHorizontal className="size-5"/></span><div><h2 className="font-semibold">Ücretsiz plan · modül ve alt özellik erişimi</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Modül erişimini ve alt başlıkları ayrı ayrı belirle. Örneğin gider kaydı ücretsiz kalırken yemek sınıflandırması, fiş, işe bağlama ve limitleri Premium’da tutabilirsin. Bu seçimler bütün ücretsiz hesaplara uygulanır; Premium/yönetici hesapları etkilenmez ve kayıtları silmez.</p></div></div>
+    {features.isLoading ? <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Özellik ayarları yükleniyor…</p> : features.error ? <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><p>Özellik matrisi alınamadı. Vercel build’inde `0034_free_feature_subcontrols.sql` migration’ının uygulandığını doğrulayın, ardından yenileyin.</p><Button type="button" size="sm" variant="outline" disabled={features.isFetching} onClick={() => void features.refetch()}>Yeniden dene</Button></div> : <>
       <div className="grid gap-4 lg:grid-cols-2">{groups.map((group) => <div key={group} className="space-y-2"><h3 className="text-sm font-semibold">{group}</h3>{Object.entries(freeFeatureLabels).filter(([, item]) => item.group === group).map(([key, item]) => {
         const setting = features.data?.find((feature) => feature.feature_key === key);
         const locked = change.isPending || !setting;
@@ -648,9 +656,10 @@ function DataHealth({ customers, expenses }: {
   customers: NonNullable<ReturnType<typeof useCustomers>["data"]>;
   expenses: NonNullable<ReturnType<typeof useExpenses>["data"]>;
 }) {
+  const me = useMe();
   const missingPhone = customers.filter((customer) => !customer.phone?.trim()).length;
   const missingLocation = customers.filter((customer) => customer.latitude == null || customer.longitude == null).length;
-  const missingReceipt = expenses.filter((expense) => expense.amount > 500 && !expense.receipt_photo_url).length;
+  const missingReceipt = me.data?.canUseFeature("gider_fis") ? expenses.filter((expense) => expense.amount > 500 && !expense.receipt_photo_url).length : 0;
   const missingCategory = expenses.filter((expense) => !expense.category).length;
   const checks = [["Telefonu olmayan müşteri", missingPhone], ["Konumu kayıtlı olmayan müşteri", missingLocation], ["500 ₺ üzeri fişsiz gider", missingReceipt], ["Kategorisiz gider", missingCategory]] as const;
   return <section className="space-y-3 rounded-2xl border bg-card p-4"><div className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary"/><div><h2 className="font-semibold">Veri sağlığı</h2><p className="text-xs text-muted-foreground">Mevcut kayıtlardaki eksik alanların özeti</p></div></div><div className="grid grid-cols-2 gap-2">{checks.map(([label, value]) => <div key={label} className="flex min-h-16 items-center justify-between gap-2 rounded-xl border bg-background/40 p-3"><span className="text-xs leading-snug text-muted-foreground">{label}</span><span className={`num text-lg font-bold ${value ? "text-warning" : "text-success"}`}>{value}</span></div>)}</div><p className="text-[11px] leading-relaxed text-muted-foreground">Bu özet yalnızca kayıt alanlarını sayar; belgelerin doğruluğunu veya yasal uygunluğunu denetlemez.</p></section>;

@@ -7,6 +7,7 @@ import { CustomerForm } from "@/components/app/forms/CustomerForm";
 import { useCustomers, useTransactions, useUndoableDelete } from "@/lib/data";
 import { customerBalance, formatTL, overdueAmount } from "@/lib/finance";
 import { pageHead, useRecords } from "@/lib/work";
+import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/_authenticated/cari/")({
   head: () => pageHead("Cari Hesaplar", "Müşteri bakiyeleri ve hesap ekstreleri."),
@@ -17,6 +18,7 @@ function CariList() {
   const customers = useCustomers();
   const txs = useTransactions();
   const jobs = useRecords("job");
+  const me = useMe();
   const del = useUndoableDelete("customers");
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -50,9 +52,9 @@ function CariList() {
         const silentDays = Math.max(0, Math.floor((Date.now() - new Date(`${lastActivity}T12:00:00`).getTime()) / 86_400_000));
         const lifetimeCollected = ct.filter((tx) => tx.kind === "payment").reduce((sum, tx) => sum + Number(tx.amount), 0);
         const segment = silentDays >= 90 ? "Kayıp riski" : silentDays >= 60 ? "Geri kazanım" : customerJobs.length >= 3 && lifetimeCollected > 0 ? "Sadık" : "Yeni / gelişen";
-        return { c, balance: customerBalance(ct), overdue: overdueAmount(ct), silentDays, segment };
+        return { c, balance: customerBalance(ct), overdue: me.data?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(ct, new Date(), c.payment_due_days ?? 15) : 0, silentDays, segment };
       }),
-    [customers.data, txs.data, jobs.data],
+    [customers.data, txs.data, jobs.data, me.data],
   );
   const total = rows.reduce((s, r) => s + Math.max(0, r.balance), 0);
   const changeView = (next: typeof view) => { setView(next); try { localStorage.setItem("saha-customer-view", next); } catch { /* preference is optional */ } };
