@@ -32,6 +32,8 @@ export interface BankMovement {
   source_document_name?: string;
   raw_source_snippet?: string;
   source?: string | null;
+  source_transaction_id?: string;
+  source_record_key?: string;
   created_at: string;
 }
 export type BankMovementInput = Pick<BankMovement, "direction" | "amount" | "date" | "counterparty" | "description">;
@@ -40,7 +42,7 @@ export interface BankAccountOption {
   bank_name: string;
   account_name: string;
   currency: string;
-  account_kind?: "personal" | "business";
+  account_kind?: "personal" | "business" | "ledger";
 }
 export interface BankDocument {
   id: string;
@@ -428,6 +430,77 @@ export function useBankMovements(ownerId: string | null | undefined, accountId: 
       return vault.transactions.filter((row) => accountId === "all" || row.account_id === accountId).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
     },
   });
+}
+
+export type FinanceMovementForBank = {
+  id: string;
+  kind: "customer_payment" | "expense";
+  direction: BankDirection;
+  counterparty: string;
+  customer_id?: string;
+  amount: number;
+  date: string;
+  method?: string | null;
+  description?: string | null;
+};
+
+/** Mirrors finance records into a separate encrypted app ledger, never into a real bank account. */
+async function writeFinanceMovementsToBankVault(ownerId: string, entries: FinanceMovementForBank[]) {
+  if (!entries.length) return 0;
+  const vault = await readVault(ownerId);
+  let ledger = vault.accounts.find((account) => account.account_kind === "ledger");
+  const createdLedger = !ledger;
+  if (!ledger) {
+    ledger = { id: crypto.randomUUID(), bank_name: "Uygulama kayıtları", account_name: "Finans hareketleri", currency: "TRY", account_kind: "ledger" };
+    vault.accounts.push(ledger);
+  }
+  const linkedIds = new Set(vault.transactions.flatMap((row) => [row.source_transaction_id, row.source_record_key].filter((id): id is string => Boolean(id))));
+  let linked = 0;
+  let changed = createdLedger;
+  const normalize = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr-TR");
+  for (const entry of entries) {
+    const recordKey = `${entry.kind}:${entry.id}`;
+    if (linkedIds.has(recordKey) || !(Number(entry.amount) > 0)) continue;
+    const match = entry.kind === "customer_payment"
+      ? vault.transactions.find((row) => row.direction === entry.direction && row.date.slice(0, 10) === entry.date && Math.abs(row.amount - entry.amount) < 0.01 && normalize(row.counterparty) === normalize(entry.counterparty) && !row.source_transaction_id && !row.source_record_key)
+      : undefined;
+    if (match) {
+      match.source_transaction_id = entry.id;
+      match.source_record_key = recordKey;
+      match.transaction_reason ||= "Cari tahsilat";
+      match.source_fields = { ...match.source_fields, ...(entry.customer_id ? { "Müşteri no": entry.customer_id } : {}), "Cari kayıt no": entry.id, "Ödeme şekli": entry.method || "Belirtilmedi" };
+    } else {
+      const detail = entry.description?.trim();
+      const reason = entry.kind === "expense" ? "Gider kaydı" : "Cari tahsilat";
+      vault.transactions.unshift({
+        id: crypto.randomUUID(), owner_id: ownerId, account_id: ledger.id, direction: entry.direction, amount: entry.amount,
+        date: entry.date, counterparty: entry.counterparty,
+        description: [reason, entry.method, detail].filter(Boolean).join(" · "),
+        type: entry.kind, status: "completed", source: entry.kind, source_record_key: recordKey,
+        ...(entry.kind === "customer_payment" ? { source_transaction_id: entry.id } : {}),
+        transaction_reason: detail || reason, transaction_type: reason,
+        channel: entry.method || undefined, currency: "TRY", created_at: new Date().toISOString(),
+        source_fields: { "İlgili kayıt": entry.id, ...(entry.customer_id ? { "Müşteri no": entry.customer_id } : {}), ...(entry.method ? { "Ödeme şekli": entry.method } : {}) },
+      });
+    }
+    linkedIds.add(recordKey);
+    linked += 1;
+    changed = true;
+  }
+  if (changed) await writeVault(ownerId, vault);
+  return linked;
+}
+
+const financeSyncQueues = new Map<string, Promise<number>>();
+export function syncFinanceMovementsToBankVault(ownerId: string, entries: FinanceMovementForBank[]) {
+  const previous = financeSyncQueues.get(ownerId) ?? Promise.resolve(0);
+  const next = previous.catch(() => 0).then(() => writeFinanceMovementsToBankVault(ownerId, entries));
+  financeSyncQueues.set(ownerId, next);
+  void next.then(
+    () => { if (financeSyncQueues.get(ownerId) === next) financeSyncQueues.delete(ownerId); },
+    () => { if (financeSyncQueues.get(ownerId) === next) financeSyncQueues.delete(ownerId); },
+  );
+  return next;
 }
 
 export function useBankDocuments(ownerId: string | null | undefined, unlocked: boolean) {

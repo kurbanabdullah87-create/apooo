@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, BarChart3, Check, HardHat, Loader2, LockKeyhole, Mail, ShieldCheck, UsersRound, Eye, EyeOff, CalendarDays, WalletCards } from "lucide-react";
+import { ArrowRight, Check, Loader2, LockKeyhole, Mail, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -153,9 +153,12 @@ function AuthPage() {
     } catch (error) {
       if (mode === "login") {
         const message = error instanceof Error ? error.message.toLocaleLowerCase("en-US") : "";
+        const rateLimited = error !== null && typeof error === "object" && "status" in error && Number(error.status) === 429;
         setPassword("");
         setShowPassword(false);
-        if (/invalid login credentials|invalid_grant|email not confirmed/.test(message)) {
+        if (rateLimited) {
+          toast.error("Çok fazla giriş denemesi yapıldı. Birkaç dakika bekleyip yeniden deneyin.");
+        } else if (/invalid login credentials|invalid_grant|email not confirmed/.test(message)) {
           toast.error("Giriş doğrulanamadı. E-posta/şifreyi kontrol et; hesabını Google ile açtıysan Google ile devam et veya ‘Şifremi unuttum’ seçeneğini kullan.");
         } else {
           toast.error("Giriş yapılamadı. Bağlantını kontrol edip tekrar dene.");
@@ -203,33 +206,31 @@ function AuthPage() {
     <main className="auth-shell relative isolate min-h-dvh overflow-hidden bg-background text-foreground selection:bg-primary/30">
       <div aria-hidden="true" className="auth-orbit pointer-events-none absolute -left-48 -top-56 size-[38rem] rounded-full" />
       <div aria-hidden="true" className="auth-orbit auth-orbit-secondary pointer-events-none absolute -bottom-72 right-[-8rem] size-[42rem] rounded-full" />
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col">
+      <div className="relative mx-auto grid min-h-dvh w-full max-w-7xl grid-cols-1 lg:grid-cols-[minmax(0,1fr)_480px]">
         <aside className="relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex xl:px-20 xl:py-12">
-          <div aria-hidden="true" className="absolute inset-8 rounded-[3rem] border border-white/[0.055]" />
           <div className="relative flex items-center gap-3">
             <img src="/brand-mark.svg" alt="Yevmiye & Finans logosu" className="size-12 rounded-2xl" />
             <div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">İş ve finans yönetimi</p></div>
           </div>
           <div className="relative max-w-xl py-12">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/[0.08] px-3.5 py-2 text-xs font-semibold text-primary"><span className="size-1.5 rounded-full bg-primary"/>YEVMİYE & FİNANS · İŞ VE HESAP TAKİBİ</div>
+            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Yevmiye &amp; Finans · İşletme yönetimi</p>
             <h2 className="font-display text-5xl font-semibold leading-[1.08] tracking-[-0.045em] xl:text-[4.25rem]">İşin başından,<br/><span className="text-primary">hesabın sonuna.</span></h2>
-            <p className="mt-6 max-w-lg text-base leading-7 text-slate-300">İşlerini, müşterilerini ve günlük finansını tek bir sakin çalışma alanında yönet. Günün yoğunluğunda aradığın bilgi hep elinin altında olsun.</p>
-            <div className="mt-9 grid max-w-lg grid-cols-2 gap-3">
-              <div className="auth-feature-card rounded-2xl border border-white/[0.09] p-4"><div className="flex size-10 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary"><UsersRound className="size-4.5"/></div><p className="mt-4 text-sm font-semibold">Müşteri ve işler</p><p className="mt-1 text-xs leading-5 text-slate-400">Cari hareketler, iş geçmişi ve saha takibi</p></div>
-              <div className="auth-feature-card rounded-2xl border border-white/[0.09] p-4"><div className="flex size-10 items-center justify-center rounded-xl border border-amber-300/15 bg-amber-300/10 text-amber-200"><BarChart3 className="size-4.5"/></div><p className="mt-4 text-sm font-semibold">Finans ve raporlar</p><p className="mt-1 text-xs leading-5 text-slate-400">Tahsilat, gider, yevmiye ve dönem özeti</p></div>
+            <p className="mt-6 max-w-lg text-base leading-7 text-slate-300">Müşterilerini, günlük işlerini ve ödemelerini takip et. İşletmenin önemli kayıtları düzenli ve kolay ulaşılır olsun.</p>
+            <div className="mt-9 grid max-w-lg grid-cols-2 gap-x-8 gap-y-5">
+              <div className="auth-feature-card border-t border-white/[0.12] pt-4"><p className="text-sm font-semibold">Müşteri ve işler</p><p className="mt-1 text-sm leading-6 text-slate-400">Cari hareketler, iş geçmişi ve saha takibi</p></div>
+              <div className="auth-feature-card border-t border-white/[0.12] pt-4"><p className="text-sm font-semibold">Finans ve raporlar</p><p className="mt-1 text-sm leading-6 text-slate-400">Tahsilat, gider, yevmiye ve dönem özeti</p></div>
             </div>
-            <div className="mt-5 flex max-w-lg items-center gap-3 rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3"><div className="flex -space-x-2"><span className="flex size-8 items-center justify-center rounded-full border-2 border-[#101419] bg-primary/15 text-primary"><CalendarDays className="size-3.5"/></span><span className="flex size-8 items-center justify-center rounded-full border-2 border-[#101419] bg-sky-400/15 text-sky-300"><WalletCards className="size-3.5"/></span></div><p className="text-xs leading-5 text-slate-300">Takviminden hesap hareketlerine kadar<br/><strong className="font-semibold text-white">günlük iş akışın tek yerde.</strong></p><span className="ml-auto hidden rounded-full border border-emerald-400/20 bg-emerald-400/[0.07] px-2.5 py-1 text-[10px] font-medium text-emerald-300 xl:inline-flex">İş ve hesap takibi</span></div>
+            <p className="mt-7 max-w-lg border-t border-white/[0.12] pt-5 text-sm leading-6 text-slate-300">Takvim, müşteri ve hesap kayıtları aynı çalışma alanında.</p>
           </div>
           <div className="relative flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4 text-emerald-400"/>Güvenli oturum · Kayıtların hesabına özel</div>
         </aside>
 
-        <div className="flex min-h-dvh items-start justify-center px-6 py-12 sm:px-8 sm:py-16">
-          <section className="auth-card relative w-full max-w-[380px] overflow-visible border-0 p-0">
-            <div className="relative mb-7 flex flex-col items-start gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between lg:hidden">
-            <div className="flex items-center gap-3"><img src="/brand-mark.svg" alt="Yevmiye & Finans logosu" className="size-12 rounded-2xl"/><div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">İş ve finans yönetimi</p></div></div>
-              <span className="flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2.5 py-1.5 text-[10px] font-medium text-emerald-300"><ShieldCheck className="size-3.5"/>Güvenli oturum</span>
+        <div className="flex min-h-dvh items-center justify-center px-6 py-10 sm:px-8 sm:py-12">
+          <section className="auth-card relative w-full max-w-[420px] overflow-visible rounded-2xl border border-border bg-card p-6 sm:p-8">
+            <div className="relative mb-7 flex items-center justify-between gap-4 sm:mb-8 lg:hidden">
+              <div className="flex items-center gap-3"><img src="/brand-mark.svg" alt="Yevmiye & Finans logosu" className="size-12 rounded-xl"/><div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">İş ve finans yönetimi</p></div></div>
+              <ShieldCheck className="size-5 text-primary" aria-label="Hesap güvenliği"/>
             </div>
-            <div className="relative mb-8 hidden items-center justify-end lg:flex"><span className="flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/[0.06] px-2.5 py-1.5 text-[10px] font-medium text-emerald-300"><ShieldCheck className="size-3.5"/>Güvenli oturum</span></div>
 
             {confirmationSent ? (
               <div className="space-y-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-5 text-center">

@@ -68,7 +68,10 @@ export function TransactionForm({
             description: description.trim() || null,
             occurred_on: date,
           },
-          { onSuccess: () => onOpenChange(false) },
+          { onSuccess: () => {
+            onOpenChange(false);
+            if (kind === "payment") toast.info("Tahsilat kaydedildi. Şifreli Banka defterine, kasayı açtığında otomatik eklenecek.");
+          } },
         );
       }}
     >

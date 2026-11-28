@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatTL, monthKey, todayISO } from "@/lib/finance";
 import { pageHead } from "@/lib/work";
-import { countPotentialBankMovementDuplicates, createEncryptedBankBackup, deleteLegacyBankDocuments, getBankDocumentFile, importBankStatementFile, importEmailBankMovements, inspectEncryptedBankBackup, migrateLegacyBankData, restoreEncryptedBankBackup, useAddBankMovement, useBankAccounts, useBankDocuments, useBankMovements, useBankOwnerId, useBankVault, useDeleteBankMovement, type BankDirection } from "@/lib/bank";
+import { countPotentialBankMovementDuplicates, createEncryptedBankBackup, deleteLegacyBankDocuments, getBankDocumentFile, importBankStatementFile, importEmailBankMovements, inspectEncryptedBankBackup, migrateLegacyBankData, restoreEncryptedBankBackup, syncFinanceMovementsToBankVault, useAddBankMovement, useBankAccounts, useBankDocuments, useBankMovements, useBankOwnerId, useBankVault, useDeleteBankMovement, type BankDirection } from "@/lib/bank";
+import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { parseBankSms } from "@/lib/bank-sms";
@@ -31,6 +32,10 @@ function classifyBankMovement(row: { type?: string; description?: string; transa
   return "Diğer / açıklama yetersiz";
 }
 
+function accountKindLabel(kind?: "personal" | "business" | "ledger") {
+  return kind === "business" ? "İşletme" : kind === "ledger" ? "Uygulama defteri" : "Kişisel";
+}
+
 function Bank() {
   const me = useMe();
   if (me.isLoading) return <div className="rounded-3xl border bg-card p-8 text-center text-muted-foreground">Erişim kontrol ediliyor…</div>;
@@ -51,6 +56,9 @@ function BankPremium() {
   const ownerId = useBankOwnerId();
   const vault = useBankVault(ownerId);
   const queryClient = useQueryClient();
+  const customers = useCustomers();
+  const transactions = useTransactions();
+  const expenses = useExpenses();
   const accounts = useBankAccounts(ownerId, vault.unlocked);
   const [requestedAccountId, setRequestedAccountId] = useState("");
   const activeAccount = accounts.data?.find((account) => account.id === requestedAccountId) ?? accounts.data?.[0] ?? null;
@@ -92,6 +100,28 @@ function BankPremium() {
   const [gmailAttachmentCount, setGmailAttachmentCount] = useState(0);
   const [gmailSkippedAttachmentCount, setGmailSkippedAttachmentCount] = useState(0);
   const statementInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (requestedAccountId) return;
+    const appLedger = accounts.data?.find((account) => account.account_kind === "ledger");
+    if (appLedger) setRequestedAccountId(appLedger.id);
+  }, [accounts.data, requestedAccountId]);
+
+  useEffect(() => {
+    if (!ownerId || !vault.unlocked || !customers.data || !transactions.data || !expenses.data) return;
+    const names = new Map(customers.data.map((customer) => [customer.id, customer.name]));
+    const payments = transactions.data.filter((row) => row.kind === "payment").flatMap((row) => {
+      const customerName = names.get(row.customer_id);
+      return customerName ? [{ id: row.id, kind: "customer_payment" as const, direction: "incoming" as const, counterparty: customerName, customer_id: row.customer_id, amount: Number(row.amount), date: row.occurred_on, method: row.method, description: row.description }] : [];
+    });
+    const outgoing = expenses.data.map((row) => ({ id: row.id, kind: "expense" as const, direction: "outgoing" as const, counterparty: row.category, amount: Number(row.amount), date: row.occurred_on, description: row.description }));
+    void syncFinanceMovementsToBankVault(ownerId, [...payments, ...outgoing]).then((linked) => {
+      if (!linked) return;
+      void queryClient.invalidateQueries({ queryKey: ["bank-accounts", ownerId] });
+      void queryClient.invalidateQueries({ queryKey: ["bank-movements", ownerId] });
+      toast.success(`${linked} cari tahsilat / gider hareketi şifreli uygulama defterine eşitlendi.`);
+    }).catch(() => toast.error("Cari tahsilat ve gider hareketleri Banka defteriyle eşitlenemedi."));
+  }, [ownerId, vault.unlocked, customers.data, transactions.data, expenses.data, queryClient]);
 
   useEffect(() => {
     if (!vault.unlocked) {
@@ -216,7 +246,7 @@ function BankPremium() {
       doc.setDrawColor(51, 65, 85);
       doc.line(margin, 60, pageWidth - margin, 60);
       doc.setFontSize(7.5);
-      doc.text(`Hesap: ${activeAccount ? `${activeAccount.bank_name} · ${activeAccount.account_name}` : "Manuel kayıt hesabı"} · ${activeAccount?.account_kind === "business" ? "İşletme" : "Kişisel"}`, margin, 65);
+      doc.text(`Hesap: ${activeAccount ? `${activeAccount.bank_name} · ${activeAccount.account_name}` : "Manuel kayıt hesabı"} · ${accountKindLabel(activeAccount?.account_kind)}`, margin, 65);
       doc.setFont("Saha", "normal");
       doc.setFontSize(7);
       doc.setTextColor(203, 213, 225);
@@ -385,7 +415,7 @@ function BankPremium() {
       const knownReferences = rows.filter((row) => row.reference?.trim()).length;
       const sourceCounts = new Map<string, number>();
       for (const row of rows) {
-        const label = row.source === "open_banking" ? "Banka bağlantısı" : row.source === "email_attachment" ? "E-posta ekstresi" : row.source === "email_auto" ? "Gmail taraması" : "Elle kayıt";
+        const label = row.source === "customer_payment" ? "Cari tahsilat" : row.source === "expense" ? "Gider kaydı" : row.source === "open_banking" ? "Banka bağlantısı" : row.source === "email_attachment" ? "E-posta ekstresi" : row.source === "email_auto" ? "Gmail taraması" : "Elle kayıt";
         sourceCounts.set(label, (sourceCounts.get(label) ?? 0) + 1);
       }
       const detailMetrics = [
@@ -766,7 +796,7 @@ function BankPremium() {
       drawField("Kaynak ekstre / dekont dosyası", row.source_document_name || "Belirtilmemiş");
       for (const [label, value] of Object.entries(row.source_fields ?? {})) drawField(`Ekstre alanı · ${label}`, value);
       drawField("Belgeden alınan tam işlem satırı", row.raw_source_snippet || "Kaynak satır bulunamadı");
-      drawField("Kayıt kaynağı", row.source === "open_banking" ? "Banka bağlantısından eşitlendi" : row.source === "email_attachment" ? "E-posta ekstresi dosyasından içe aktarıldı" : "Kullanıcı tarafından elle girildi");
+      drawField("Kayıt kaynağı", row.source === "customer_payment" ? "Cari tahsilat kaydıyla eşitlendi" : row.source === "expense" ? "Gider kaydıyla eşitlendi" : row.source === "open_banking" ? "Banka bağlantısından eşitlendi" : row.source === "email_attachment" ? "E-posta ekstresi dosyasından içe aktarıldı" : "Kullanıcı tarafından elle girildi");
 
       doc.setDrawColor(...line);
       doc.line(margin, 190, pageWidth - margin, 190);
@@ -1052,11 +1082,12 @@ function BankPremium() {
         <div className="rounded-2xl border border-white/10 bg-white/10 p-3"><WalletCards className="size-5" /></div>
       </div>
       {accounts.data && accounts.data.length > 0 && <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2.5">
-        <div className="flex items-center gap-2 text-xs text-slate-300"><span className="size-2 rounded-full bg-emerald-400"/><span>Raporlanan hesap</span></div>
+        <div className="flex items-center gap-2 text-xs text-slate-300"><span className="size-2 rounded-full bg-emerald-400"/><span>Seçili hesap / defter</span></div>
         {accounts.data.length > 1 ? <select aria-label="Raporlanacak banka hesabı" value={activeAccount?.id ?? ""} onChange={(event) => setRequestedAccountId(event.target.value)} className="max-w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-300">
-          {accounts.data.map((account) => <option key={account.id} value={account.id}>{account.bank_name} · {account.account_name} · {account.account_kind === "business" ? "İşletme" : "Kişisel"}</option>)}
+          {accounts.data.map((account) => <option key={account.id} value={account.id}>{account.bank_name} · {account.account_name} · {accountKindLabel(account.account_kind)}</option>)}
         </select> : <span className="text-sm font-medium">{activeAccount?.bank_name} · {activeAccount?.account_name}</span>}
       </div>}
+      {activeAccount?.account_kind === "ledger" && <p className="relative mt-2 rounded-xl border border-indigo-300/20 bg-indigo-300/[0.06] p-3 text-xs leading-relaxed text-indigo-100">Cari tahsilat ve gider kayıtları bu şifreli uygulama defterinde tutulur; gerçek banka bakiyesi veya banka ekstresi değildir.</p>}
       <div className="relative mt-5 grid grid-cols-2 gap-3">
         <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-3"><div className="flex items-center gap-2 text-xs text-emerald-200"><ArrowDownLeft className="size-4"/>Gelen</div><p className="num mt-2 text-lg font-semibold">{formatTL(incoming)}</p></div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-3"><div className="flex items-center gap-2 text-xs text-rose-200"><ArrowUpRight className="size-4"/>Çıkan</div><p className="num mt-2 text-lg font-semibold">{formatTL(outgoing)}</p></div>

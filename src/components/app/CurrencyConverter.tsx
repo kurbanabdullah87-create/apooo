@@ -138,7 +138,7 @@ export function CurrencyConverter() {
     <section aria-labelledby="currency-title" className="overflow-hidden rounded-3xl border border-white/10 bg-zinc-900/90 p-4 shadow-xl shadow-black/10 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Canlı kur dönüştürücü</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Kur dönüştürücü</p>
           <h2 id="currency-title" className="mt-1 font-display text-lg font-bold">Döviz kurları</h2>
         </div>
         <Button type="button" variant="ghost" size="icon" aria-label="Kuru yenile" disabled={loading} onClick={() => setRefreshKey((key) => key + 1)}>
@@ -158,14 +158,14 @@ export function CurrencyConverter() {
           <Button type="button" variant="secondary" size="icon" className="mt-1 shrink-0 rounded-full" onClick={swap} aria-label="Para birimlerini değiştir"><ArrowDownUp/></Button>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px]">
-          <span className={`inline-flex items-center gap-1.5 ${rateLive && online ? "text-emerald-300" : "text-amber-300"}`}><span className={`size-1.5 rounded-full ${rateLive && online ? "bg-emerald-400" : "bg-amber-400"}`}/>{!online ? "Çevrimdışı · son bilinen" : rateLive ? `Güncel · ${intervalLabel(refreshIntervalSeconds)}` : rate === null ? "Kur bekleniyor" : "Referans / son bilinen kur"}</span>
+          <span className={`inline-flex items-center gap-1.5 ${rateLive && online ? "text-emerald-300" : "text-amber-300"}`}><span className={`size-1.5 rounded-full ${rateLive && online ? "bg-emerald-400" : "bg-amber-400"}`}/>{!online ? "Çevrimdışı · son bilinen" : rateLive ? `Güncel · ${intervalLabel(refreshIntervalSeconds)}` : rate === null ? "Kur bekleniyor" : rateDataType === "günlük referans harmanı" ? "Günlük referans" : "Son bilinen kur"}</span>
           <span className={`inline-flex items-center gap-1 ${positiveTrend ? "text-emerald-300" : "text-rose-300"}`}>
             {positiveTrend ? <TrendingUp className="size-3.5"/> : <TrendingDown className="size-3.5"/>}
             {positiveTrend ? "+" : ""}{new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(changePercent)}%
           </span>
         </div>
         <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
-          {rateDate ? <>Kaynak: {rateSource || "—"} · Veri türü: {rateDataType || "—"}<br/>Kur zamanı: {rateDate.length === 10 ? new Date(`${rateDate}T12:00:00`).toLocaleDateString("tr-TR") : new Date(rateDate).toLocaleString("tr-TR")} · Alınma zamanı: {rateFetchedAt ? new Date(rateFetchedAt).toLocaleString("tr-TR") : "—"}{latencyMs !== null && ` · istek ${latencyMs} ms`}</> : "Kur verisi bekleniyor"}
+          {rateDate ? <>Kaynak: {rateSource || "—"} · {rateDataType === "mid-market referans" ? "piyasa referansı" : rateDataType === "günlük referans harmanı" ? "günlük referans" : "sabit 1:1"}<br/>Kur tarihi: {rateDate.length === 10 ? new Date(`${rateDate}T12:00:00`).toLocaleDateString("tr-TR") : new Date(rateDate).toLocaleString("tr-TR")} · Alındı: {rateFetchedAt ? new Date(rateFetchedAt).toLocaleString("tr-TR") : "—"}</> : "Kur verisi bekleniyor"}
         </p>
       </div>
 
@@ -224,7 +224,7 @@ export function CurrencyConverter() {
       </div>
 
       {error && <div role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100"><CircleHelp className="mt-0.5 size-4 shrink-0"/><span>{error} Ekrandaki son değer sağlayıcının belirttiği zaman damgasına aittir.</span></div>}
-      <p className="mt-3 text-[10px] leading-4 text-muted-foreground">Dönüşüm gösterge amaçlıdır: FXAPI mid-market veya günlük yedek referans kurudur; banka alış/satış fiyatı ve gerçekleşebilir işlem kotasyonu değildir. Grafik kaynağı günlük seridir; gün içi/saniyelik fiyat geçmişi anlamına gelmez.</p>
+      <p className="mt-3 text-[10px] leading-4 text-muted-foreground">Bu tutar bilgilendirme amaçlıdır; bankanızın alış/satış kuru farklı olabilir. Günlük referans verisi gün içinde değişmeyebilir.</p>
     </section>
   );
 }
