@@ -6,9 +6,9 @@ ALTER TABLE public.free_feature_access
 ALTER TABLE public.free_feature_access
   ADD CONSTRAINT free_feature_access_feature_key_check CHECK (feature_key IN (
     'panel','isler','cari','yevmiye','giderler','ayarlar','banka','taksitler',
-    'randevu','ekipman','stok','doviz','rapor','alim','puantaj','hava','hesaplayici',
+    'randevu','ekipman','stok','doviz','rapor','alim','puantaj','hava','hesaplayici','muzik',
     'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce',
-    'cari_kredi_kontrolu'
+    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik'
   ));
 
 INSERT INTO public.free_feature_access(feature_key,enabled)
@@ -21,9 +21,9 @@ BEGIN
   IF NOT public.is_app_admin() THEN RAISE EXCEPTION 'Bu ayar yalnızca yönetici tarafından değiştirilebilir.'; END IF;
   IF _feature NOT IN (
     'panel','isler','cari','yevmiye','giderler','ayarlar','banka','taksitler',
-    'randevu','ekipman','stok','doviz','rapor','alim','puantaj','hava','hesaplayici',
+    'randevu','ekipman','stok','doviz','rapor','alim','puantaj','hava','hesaplayici','muzik',
     'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce',
-    'cari_kredi_kontrolu'
+    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik'
   ) THEN RAISE EXCEPTION 'Bilinmeyen özellik.'; END IF;
   INSERT INTO public.free_feature_access(feature_key,enabled,updated_by,updated_at)
     VALUES (_feature,coalesce(_enabled,false),auth.uid(),now())
