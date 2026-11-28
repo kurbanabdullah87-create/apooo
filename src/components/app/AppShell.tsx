@@ -24,13 +24,13 @@ import { readUserActivity, markUserActivity } from "@/lib/auth-activity";
 import { getRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
 
 const NAV = [
-  { to: "/panel", label: "Panel", icon: LayoutDashboard },
   { to: "/isler", label: "İşler", icon: HardHat },
   { to: "/cari", label: "Cari", icon: Users },
   { to: "/yevmiye", label: "Yevmiye", icon: CalendarDays },
   { to: "/ekipman", label: "Ekipman", icon: Wrench },
   { to: "/doviz", label: "Döviz", icon: Coins },
   { to: "/muzik", label: "Müzik", icon: Music2 },
+  { to: "/panel", label: "Panel", icon: LayoutDashboard },
 ] as const;
 
 const MOBILE_NAV_OPTIONS = [
