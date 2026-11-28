@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, ExternalLink, Music2, Pause, Play, Square } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useMe } from "@/hooks/use-me";
@@ -92,7 +92,7 @@ function ControlledPlayer({ service, url, onTrack, onPlaying, onReady, playerRef
         });
       };
       const previous = window.onSpotifyIframeApiReady;
-      window.onSpotifyIframeApiReady = (api) => { previous?.(api); create(api); };
+      window.onSpotifyIframeApiReady = (api) => { window.sahaSpotifyIframeApi = api; previous?.(api); create(api); };
       let script = document.getElementById("spotify-iframe-api") as HTMLScriptElement | null;
       if (!script) {
         script = document.createElement("script");
@@ -155,7 +155,9 @@ function MusicPage() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [tab, setTab] = useState<"player" | "stats">("player");
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playerReady, setPlayerReady] = useState(false);
   const playerRef = useRef<((action?: "pause" | "toggle") => void) | null>(null);
+  const handlePlaying = useCallback((playing: boolean) => { setIsPlaying(playing); setActive(playing); }, []);
 
   useEffect(() => {
     try { const raw = localStorage.getItem(storageKey); setSessions(raw ? JSON.parse(raw) as Session[] : []); } catch { setSessions([]); }
@@ -202,9 +204,9 @@ function MusicPage() {
         <div className="flex flex-wrap gap-2">{services.map((item) => <Button key={item.name} variant={service.name === item.name ? "default" : "outline"} size="sm" onClick={() => { setService(item); setUrl(""); }}>{item.name}</Button>)}</div>
         <label className="block text-xs font-medium" htmlFor="music-link">Parça veya liste bağlantısı</label>
         <div className="flex gap-2"><Input id="music-link" value={url} onChange={(event) => setUrl(event.target.value)} placeholder={service.placeholder}/><Button asChild variant="outline" size="icon" aria-label={`${service.name} uygulamasını aç`}><a href={service.url} target="_blank" rel="noreferrer"><ExternalLink className="size-4"/></a></Button></div>
-        {player ? <ControlledPlayer service={service.name} url={player} onTrack={setTrack} onPlaying={(playing) => { setIsPlaying(playing); setActive(playing); }} playerRef={playerRef}/> : <a href={service.url} target="_blank" rel="noreferrer" className="flex h-36 items-center justify-center rounded-xl border border-dashed bg-muted/30 text-sm text-muted-foreground">Desteklenen bağlantıyı yapıştır veya {service.name}’i aç</a>}
-        {player && service.name !== "Apple Music" && <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!playerRef.current} onClick={() => playerRef.current?.()}>{isPlaying ? <><Pause className="size-4"/>Duraklat</> : <><Play className="size-4"/>Çal</>}</Button><Button variant="outline" disabled={!isPlaying} onClick={() => playerRef.current?.("pause") }><Square className="size-4"/>Durdur</Button></div>}
-        <div className="flex flex-wrap items-end gap-2"><label className="min-w-48 flex-1 text-xs font-medium">Dinlenen parça<Input className="mt-1" value={track} onChange={(event) => setTrack(event.target.value)} placeholder="Sanatçı — parça adı otomatik görünür"/></label><Button disabled={!active && !elapsed} onClick={saveSession}>{<><Square className="size-4"/>Dinlemeyi kaydet · {duration}</>}</Button></div>
+        {player ? <ControlledPlayer service={service.name} url={player} onTrack={setTrack} onPlaying={handlePlaying} onReady={setPlayerReady} playerRef={playerRef}/> : <a href={service.url} target="_blank" rel="noreferrer" className="flex h-36 items-center justify-center rounded-xl border border-dashed bg-muted/30 text-sm text-muted-foreground">Desteklenen bağlantıyı yapıştır veya {service.name}’i aç</a>}
+        {player && service.name !== "Apple Music" && <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!playerReady} onClick={() => playerRef.current?.()}>{isPlaying ? <><Pause className="size-4"/>Duraklat</> : <><Play className="size-4"/>Çal</>}</Button><Button variant="outline" disabled={!isPlaying} onClick={() => playerRef.current?.("pause")}><Square className="size-4"/>Durdur</Button></div>}
+        {canUseStats ? <div className="flex flex-wrap items-end gap-2"><label className="min-w-48 flex-1 text-xs font-medium">Dinlenen parça<Input className="mt-1" value={track} onChange={(event) => setTrack(event.target.value)} placeholder="Sanatçı — parça adı otomatik görünür"/></label><Button disabled={!active && !elapsed} onClick={() => { playerRef.current?.("pause"); saveSession(); }}><Square className="size-4"/>Dinlemeyi kaydet · {duration}</Button></div> : <p className="text-xs text-muted-foreground">Oynatma kullanılabilir; dinleme istatistiklerini kaydetmek için ilgili plan gerekir.</p>}
         {service.name === "Apple Music" && <p className="text-xs text-muted-foreground">Apple Music oynatma kontrolleri sağlayıcının yerleşik oynatıcısında kullanılır.</p>}
       </div>
       <div hidden={tab !== "stats" || !canUseStats} className="space-y-4 rounded-2xl border bg-card p-4">
