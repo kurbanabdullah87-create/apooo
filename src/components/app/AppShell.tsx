@@ -400,9 +400,9 @@ export function AppShell() {
         )}
       </main>
 
-      {isUsta && mobileQuickAdd && path !== "/ayarlar" && <Button aria-label="Hızlı ekle" onClick={() => { haptic(); setAddOpen(true); }} className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg active:scale-95"><Plus className="size-6" /></Button>}
+      {isUsta && mobileQuickAdd && path !== "/ayarlar" && <Button aria-label="Hızlı ekle" onClick={() => { haptic(); setAddOpen(true); }} className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg active:scale-95 lg:bottom-5"><Plus className="size-6" /></Button>}
 
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur">
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur lg:hidden">
         <div className="mx-auto grid max-w-xl grid-cols-6">
           {mobileNav.map((target) => {
             const n = MOBILE_NAV_OPTIONS.find((item) => item.to === target)!;
