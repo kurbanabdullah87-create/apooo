@@ -121,10 +121,8 @@ function ControlledPlayer({ service, url, onTrack, onPlaying, onReady, playerRef
   return <div className="flex h-36 items-center justify-center rounded-xl border border-dashed bg-muted/30 text-sm text-muted-foreground">Desteklenen bağlantıyı yapıştır veya {service}’i aç</div>;
 }
 const services = [
-  { name: "Spotify", url: "https://open.spotify.com/", placeholder: "Spotify parça/album bağlantısı", color: "text-emerald-600" },
-  { name: "YouTube Music", url: "https://music.youtube.com/", placeholder: "YouTube Music veya YouTube bağlantısı", color: "text-red-600" },
-  { name: "Apple Music", url: "https://music.apple.com/", placeholder: "Apple Music bağlantısı", color: "text-pink-600" },
-  { name: "SoundCloud", url: "https://soundcloud.com/", placeholder: "SoundCloud bağlantısı", color: "text-orange-600" },
+  { name: "Spotify", color: "text-emerald-600" },
+  { name: "YouTube Music", color: "text-red-600" },
 ];
 
 function embedUrl(value: string, service: string) {
@@ -172,17 +170,135 @@ function MusicPage() {
   const userKey = me.data?.id ?? "guest";
   const canUseStats = Boolean(me.data?.canUseFeature("muzik_istatistik"));
   const storageKey = `saha.music.sessions.v1.${userKey}`;
-  const [service, setService] = useState(services[0]!);
+  const [service, setService] = useState(() => typeof window === "undefined" ? services[0]! : services.find((item) => item.name === localStorage.getItem(`saha.music.provider.${userKey}`)) ?? services[0]!);
   const [url, setUrl] = useState("");
+  const [query, setQuery] = useState(() => { try { return localStorage.getItem(`saha.music.query.${userKey}`) ?? ""; } catch { return ""; } });
+  const [results, setResults] = useState<MusicResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [message, setMessage] = useState("");
   const [track, setTrack] = useState("");
+  const [cover, setCover] = useState("");
   const [active, setActive] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [tab, setTab] = useState<"player" | "stats">("player");
   const [isPlaying, setIsPlaying] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
+  const [spotifyToken, setSpotifyToken] = useState<string | null>(null);
   const playerRef = useRef<((action?: "pause" | "toggle") => void) | null>(null);
+  const spotifyPlayerRef = useRef<SpotifyWebPlayer | null>(null);
+  const [spotifyDeviceId, setSpotifyDeviceId] = useState("");
   const handlePlaying = useCallback((playing: boolean) => { setIsPlaying(playing); setActive(playing); }, []);
+  const hasSpotifyToken = Boolean(spotifyToken);
+
+  useEffect(() => { try { localStorage.setItem(`saha.music.provider.${userKey}`, service.name); } catch { /* Keep provider selection in memory. */ } }, [service, userKey]);
+
+  useEffect(() => {
+    try { localStorage.setItem(`saha.music.query.${userKey}`, query); } catch { /* Keep the current query in memory. */ }
+  }, [query, userKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    if (!code) { void readSpotifyToken(userKey).then((token) => { if (!cancelled) setSpotifyToken(token); }); return () => { cancelled = true; }; }
+    const savedState = localStorage.getItem(`saha.spotify.state.${userKey}`);
+    const returnedState = params.get("state");
+    const verifier = localStorage.getItem(`saha.spotify.verifier.${userKey}`);
+    const redirectUri = `${window.location.origin}/muzik`;
+    const finish = async () => {
+      window.history.replaceState({}, "", `${window.location.pathname}${params.get("return") ?? ""}`);
+      if (!savedState || savedState !== returnedState || !verifier || !spotifyClientId) { setMessage("Spotify bağlantısı doğrulanamadı. Yeniden bağlan."); return; }
+      try {
+        const body = new URLSearchParams({ client_id: spotifyClientId, grant_type: "authorization_code", code, redirect_uri: redirectUri, code_verifier: verifier });
+        const response = await fetch("https://accounts.spotify.com/api/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+        if (!response.ok) throw new Error("Spotify token exchange failed");
+        const token = await response.json() as { access_token: string; refresh_token: string; expires_in: number };
+        localStorage.setItem(spotifyTokensKey(userKey), JSON.stringify({ accessToken: token.access_token, refreshToken: token.refresh_token, expiresAt: Date.now() + token.expires_in * 1000 }));
+        localStorage.removeItem(`saha.spotify.verifier.${userKey}`); localStorage.removeItem(`saha.spotify.state.${userKey}`);
+        if (!cancelled) { setSpotifyToken(token.access_token); setMessage("Spotify hesabın bağlandı."); }
+      } catch { if (!cancelled) setMessage("Spotify bağlantısı tamamlanamadı."); }
+    };
+    void finish();
+    return () => { cancelled = true; };
+  }, [userKey]);
+
+  useEffect(() => {
+    if (!spotifyToken) return;
+    let cancelled = false;
+    const initialize = () => {
+      if (cancelled || !window.Spotify) return;
+      const player = new window.Spotify.Player({ name: "Saha Müzik", volume: 0.8, getOAuthToken: (callback) => { void readSpotifyToken(userKey).then((token) => { if (token) { setSpotifyToken(token); callback(token); } }); } });
+      spotifyPlayerRef.current = player;
+      player.addListener("ready", ({ device_id }: { device_id: string }) => { setSpotifyDeviceId(device_id); setPlayerReady(true); setMessage("Spotify bağlandı. Şarkı seçerek dinlemeye başlayabilirsin."); });
+      player.addListener("not_ready", () => { setSpotifyDeviceId(""); setPlayerReady(false); });
+      player.addListener("player_state_changed", (state: any) => { if (!state) return; const current = state.track_window?.current_track; if (current?.name) setTrack([current.artists?.map((artist: { name: string }) => artist.name).join(", "), current.name].filter(Boolean).join(" — ")); handlePlaying(!state.paused); });
+      player.addListener("authentication_error", () => setMessage("Spotify oturumunun süresi doldu; yeniden bağlan."));
+      player.addListener("account_error", () => setMessage("Spotify Web Player için Premium hesap gerekiyor."));
+      player.addListener("initialization_error", ({ message: detail }: { message: string }) => setMessage(detail || "Spotify oynatıcı başlatılamadı."));
+      void player.connect();
+    };
+    if (window.Spotify) initialize();
+    else {
+      const prior = window.onSpotifyWebPlaybackSDKReady;
+      window.onSpotifyWebPlaybackSDKReady = () => { prior?.(); initialize(); };
+      let script = document.getElementById("spotify-web-playback-sdk") as HTMLScriptElement | null;
+      if (!script) { script = document.createElement("script"); script.id = "spotify-web-playback-sdk"; script.src = "https://sdk.scdn.co/spotify-player.js"; document.head.appendChild(script); }
+    }
+    return () => { cancelled = true; spotifyPlayerRef.current?.disconnect(); spotifyPlayerRef.current = null; };
+  }, [Boolean(spotifyToken), userKey, handlePlaying]);
+
+  const connectSpotify = async () => {
+    if (!spotifyClientId) { setMessage("Spotify bağlantısı için Vercel’de VITE_SPOTIFY_CLIENT_ID tanımlanmalı."); return; }
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(64)));
+    const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+    const state = b64url(crypto.getRandomValues(new Uint8Array(24)));
+    localStorage.setItem(`saha.spotify.verifier.${userKey}`, verifier); localStorage.setItem(`saha.spotify.state.${userKey}`, state);
+    const params = new URLSearchParams({ client_id: spotifyClientId, response_type: "code", redirect_uri: `${window.location.origin}/muzik`, code_challenge_method: "S256", code_challenge: challenge, state, scope: "streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state" });
+    window.location.assign(`https://accounts.spotify.com/authorize?${params}`);
+  };
+
+  const searchSongs = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const term = query.trim(); if (!term) return;
+    setSearching(true); setMessage(""); setResults([]);
+    try {
+      if (service.name === "Spotify") {
+        const token = await readSpotifyToken(userKey);
+        if (!token) { setMessage("Önce Spotify hesabını bağla."); return; }
+        setSpotifyToken(token);
+        const response = await fetch(`https://api.spotify.com/v1/search?${new URLSearchParams({ q: term, type: "track", limit: "12" })}`, { headers: { Authorization: `Bearer ${token}` } });
+        if (!response.ok) throw new Error(response.status === 401 ? "Spotify oturumu yenilenemedi; yeniden bağlan." : "Spotify araması başarısız.");
+        const data = await response.json();
+        setResults((data.tracks?.items ?? []).map((item: any) => ({ id: item.id, uri: item.uri, title: item.name, artist: item.artists.map((artist: { name: string }) => artist.name).join(", "), image: item.album.images?.[0]?.url })));
+      } else {
+        if (!youtubeApiKey) { setMessage("YouTube Music araması için Vercel’de VITE_YOUTUBE_API_KEY tanımlanmalı."); return; }
+        const params = new URLSearchParams({ part: "snippet", type: "video", videoCategoryId: "10", videoEmbeddable: "true", maxResults: "12", q: term, key: youtubeApiKey });
+        const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
+        if (!response.ok) throw new Error(response.status === 403 ? "YouTube API kotası veya anahtar yetkisi aşıldı." : "YouTube Music araması başarısız.");
+        const data = await response.json();
+        setResults((data.items ?? []).filter((item: any) => item.id?.videoId).map((item: any) => ({ id: item.id.videoId, title: item.snippet.title, artist: item.snippet.channelTitle, image: item.snippet.thumbnails?.medium?.url })));
+      }
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Müzik aranamadı."); }
+    finally { setSearching(false); }
+  };
+
+  const playResult = async (item: MusicResult) => {
+    setTrack([item.artist, item.title].filter(Boolean).join(" — ")); setMessage("");
+    if (service.name === "YouTube Music") { setPlayerReady(false); setUrl(`https://music.youtube.com/watch?v=${item.id}`); return; }
+    const token = await readSpotifyToken(userKey);
+    if (!token || !spotifyDeviceId) { setMessage("Spotify oynatıcı hazırlanıyor; birkaç saniye sonra yeniden dene."); return; }
+    try {
+      await spotifyPlayerRef.current?.activateElement();
+      const transfer = await fetch("https://api.spotify.com/v1/me/player", { method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ device_ids: [spotifyDeviceId], play: false }) });
+      if (!transfer.ok && transfer.status !== 204) throw new Error("Spotify cihazına bağlanılamadı.");
+      const response = await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(spotifyDeviceId)}`, { method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ uris: [item.uri] }) });
+      if (!response.ok && response.status !== 204) throw new Error(response.status === 403 ? "Spotify Web Player Premium hesap gerektiriyor." : "Spotify parçası başlatılamadı.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Parça başlatılamadı."); }
+  };
+
+  const togglePlayback = () => { if (service.name === "Spotify") void spotifyPlayerRef.current?.togglePlay(); else playerRef.current?.(); };
+  const stopPlayback = () => { if (service.name === "Spotify") void spotifyPlayerRef.current?.pause(); else playerRef.current?.("pause"); };
 
   useEffect(() => {
     try { const raw = localStorage.getItem(storageKey); setSessions(raw ? JSON.parse(raw) as Session[] : []); } catch { setSessions([]); }
