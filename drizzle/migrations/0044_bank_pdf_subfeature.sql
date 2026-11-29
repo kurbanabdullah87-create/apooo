@@ -2,14 +2,6 @@ BEGIN;
 
 ALTER TABLE public.free_feature_access
   DROP CONSTRAINT IF EXISTS free_feature_access_feature_key_check;
-ALTER TABLE public.free_feature_access
-  ADD CONSTRAINT free_feature_access_feature_key_check CHECK (feature_key IN (
-    'panel','isler','cari','yevmiye','giderler','ayarlar','banka','taksitler','muzik',
-    'randevu','ekipman','stok','doviz','rapor','alim','puantaj','hava','hesaplayici',
-    'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce',
-    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik',
-    'taksit_kart_ekleme','taksit_plan_ekleme','taksit_odeme_kaydi','banka_pdf_raporu'
-  ));
 
 INSERT INTO public.free_feature_access(feature_key,enabled) VALUES ('banka_pdf_raporu',false)
 ON CONFLICT (feature_key) DO NOTHING;

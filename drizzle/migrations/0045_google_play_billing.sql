@@ -4,6 +4,8 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS is_pro boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS plan_tier text NOT NULL DEFAULT 'free',
   ADD COLUMN IF NOT EXISTS subscription_end timestamptz;
+REVOKE UPDATE ON TABLE public.profiles FROM authenticated, anon;
+GRANT UPDATE (display_name) ON TABLE public.profiles TO authenticated;
 REVOKE UPDATE (is_pro, plan_tier, subscription_end) ON public.profiles FROM authenticated, anon;
 
 ALTER TABLE public.plan_entitlements
@@ -35,7 +37,7 @@ CREATE OR REPLACE FUNCTION public.record_google_play_purchase(
   _status text, _expires_at timestamptz
 ) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-DECLARE purchase_row_id uuid; mapped_plan text;
+DECLARE purchase_row_id uuid; mapped_plan text; has_access boolean;
 BEGIN
   IF coalesce(auth.role(), '') <> 'service_role' THEN RAISE EXCEPTION 'Service role required.' USING ERRCODE='42501'; END IF;
   IF _product_id NOT IN ('saha_pro_aylik','saha_pro_yillik') THEN RAISE EXCEPTION 'Unknown Play product.' USING ERRCODE='22023'; END IF;
@@ -65,9 +67,20 @@ BEGIN
     WHERE user_id=_user_id AND provider='google_play' AND provider_reference=purchase_row_id::text;
   END IF;
 
+  SELECT EXISTS (
+      SELECT 1 FROM auth.users u JOIN public.authorized_emails a ON a.email=lower(u.email)
+      WHERE u.id=_user_id AND u.email_confirmed_at IS NOT NULL AND a.enabled
+    ) OR EXISTS (
+      SELECT 1 FROM public.plan_entitlements e
+      WHERE e.user_id=_user_id AND e.status='active' AND e.starts_at<=now() AND e.expires_at>now()
+    ) OR EXISTS (
+      SELECT 1 FROM public.admin_plan_grants g
+      WHERE g.user_id=_user_id AND g.status='active' AND g.starts_at<=now() AND (g.expires_at IS NULL OR g.expires_at>now())
+    ) INTO has_access;
+
   UPDATE public.profiles SET
-    is_pro=public.has_full_access(),
-    plan_tier=CASE WHEN public.has_full_access() THEN 'pro' ELSE 'free' END,
+    is_pro=has_access,
+    plan_tier=CASE WHEN has_access THEN 'pro' ELSE 'free' END,
     subscription_end=(SELECT max(e.expires_at) FROM public.plan_entitlements e
       WHERE e.user_id=_user_id AND e.provider='google_play' AND e.status='active' AND e.starts_at<=now() AND e.expires_at>now())
   WHERE id=_user_id;

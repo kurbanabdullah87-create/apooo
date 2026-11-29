@@ -508,6 +508,11 @@ try {
       SELECT pg_get_functiondef(to_regprocedure('public.admin_set_free_feature(text,boolean)')) ILIKE '%banka_pdf_raporu%'
         AND EXISTS (SELECT 1 FROM public.free_feature_access WHERE feature_key='banka_pdf_raporu')
         AND EXISTS (SELECT 1 FROM public.free_feature_access WHERE feature_key='banka' AND enabled)
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid='public.free_feature_access'::regclass
+            AND conname='free_feature_access_feature_key_check'
+        )
         AS "bankPdfSubfeatureReady"
     `;
     if (!bankPdfSubfeatureReady) {
@@ -601,6 +606,8 @@ try {
         AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='is_pro')
         AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='plan_tier')
         AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='subscription_end')
+        AND NOT has_table_privilege('authenticated','public.profiles','UPDATE')
+        AND has_column_privilege('authenticated','public.profiles','display_name','UPDATE')
         AND NOT has_column_privilege('authenticated','public.profiles','is_pro','UPDATE')
         AND NOT has_column_privilege('authenticated','public.profiles','plan_tier','UPDATE')
         AND NOT has_column_privilege('authenticated','public.profiles','subscription_end','UPDATE')
