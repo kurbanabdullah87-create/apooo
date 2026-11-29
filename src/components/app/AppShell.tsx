@@ -1,7 +1,7 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { LayoutDashboard, Users, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, Award, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, Music2, LockKeyhole } from "lucide-react";
+import { LayoutDashboard, Users, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, Award, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DeviceLock } from "./DeviceLock";
@@ -30,7 +30,6 @@ const NAV = [
   { to: "/yevmiye", label: "Yevmiye", icon: CalendarDays },
   { to: "/ekipman", label: "Ekipman", icon: Wrench },
   { to: "/doviz", label: "Döviz", icon: Coins },
-  { to: "/muzik", label: "Müzik", icon: Music2 },
   { to: "/panel", label: "Panel", icon: LayoutDashboard },
 ] as const;
 
@@ -43,7 +42,7 @@ const MOBILE_NAV_OPTIONS = [
   { to: "/hava", label: "Hava", icon: Cloud }, { to: "/borc", label: "Borç", icon: HandCoins },
   { to: "/ayarlar", label: "Ayarlar", icon: Settings },
   { to: "/alim", label: "Alım & stok", icon: ShoppingCart }, { to: "/puantaj", label: "Puantaj", icon: ClipboardList },
-  { to: "/hesaplayici", label: "Maliyet", icon: Calculator }, { to: "/muzik", label: "Müzik", icon: Music2 },
+  { to: "/hesaplayici", label: "Maliyet", icon: Calculator },
   { to: "/premium", label: "Premium", icon: Award },
 ] as const;
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
@@ -61,14 +60,14 @@ const ROUTE_FEATURES: Record<string, string> = {
   "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
   "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "taksitler",
   "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
-  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/muzik": "muzik",
+  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici",
 };
 const ROUTE_MODULES: Record<string, string> = {
   "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
   "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "borc",
   "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
   "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici",
-  "/muzik": "muzik", "/premium": "premium",
+  "/premium": "premium",
 };
 const featureForPath = (path: string) => Object.entries(ROUTE_FEATURES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 const moduleForPath = (path: string) => Object.entries(ROUTE_MODULES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
@@ -238,7 +237,7 @@ export function AppShell() {
   }, [isUsta, me.data?.id, openToday.length]);
 
   useEffect(() => {
-    const pageName: Record<string, string> = { "/panel": "Panel", "/isler": "İşler", "/cari": "Cari", "/yevmiye": "Yevmiye", "/ekipman": "Ekipman", "/doviz": "Döviz", "/randevu": "Randevular", "/banka": "Banka", "/muzik": "Müzik" };
+    const pageName: Record<string, string> = { "/panel": "Panel", "/isler": "İşler", "/cari": "Cari", "/yevmiye": "Yevmiye", "/ekipman": "Ekipman", "/doviz": "Döviz", "/randevu": "Randevular", "/banka": "Banka" };
     const base = `${pageName[path] ?? "Panel"} — Yevmiye & Finans`;
     if (!activeJob) { document.title = base; return; }
     const tick = () => {
@@ -336,7 +335,6 @@ export function AppShell() {
             { to: "/banka", label: "Banka", icon: Landmark },
             { to: "/giderler", label: "Giderler", icon: Receipt },
             { to: "/hava", label: "Hava durumu", icon: Cloud },
-            { to: "/muzik", label: "Müzik alanı", icon: Music2 },
             { to: "/ayarlar", label: "Ayarlar", icon: Settings },
           ].filter((item) => canUseModule(item.to)).map((item) => {
             const active = path.startsWith(item.to);
@@ -371,7 +369,6 @@ export function AppShell() {
             { to: "/borc", label: canUsePath("/borc") ? "Taksitler" : "Taksitler · Premium", icon: HandCoins },
             { to: "/randevu", label: "Randevular", icon: CalendarClock },
             { to: "/hava", label: "Hava durumu", icon: Cloud },
-            { to: "/muzik", label: "Müzik alanı", icon: Music2 },
             { to: "/premium", label: "Premium plan", icon: Award },
           ] : [{ to: "/premium", label: "Premium plan", icon: Award }]),
         ].filter((item) => (isUsta || item.to === "/premium") && canUseModule(item.to)).map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex items-center gap-2"><item.icon className="size-4"/>{t(item.label)}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">PREMIUM</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div></div>

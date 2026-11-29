@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Landmark, Save, UserPlus, LogOut, Fingerprint, LockKeyhole, Award, Link2, Loader2, Plus, X, ShieldCheck, CheckCircle2, ArchiveRestore, Star, Trash2, Activity, RefreshCw, Gift, Search, UsersRound, BadgePercent, ArrowUpRight, CircleDollarSign, UserRoundCog, Copy, SlidersHorizontal } from "lucide-react";
+import { Save, UserPlus, LogOut, Fingerprint, LockKeyhole, Award, Link2, Loader2, Plus, X, ShieldCheck, CheckCircle2, ArchiveRestore, Star, Trash2, Activity, RefreshCw, Gift, Search, UsersRound, BadgePercent, ArrowUpRight, CircleDollarSign, UserRoundCog, Copy, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,7 +82,6 @@ function Settings() {
       {me.data?.isAdmin && <AuthorizedAccounts />}
       {me.data?.isAdmin && <AdminPremiumManager />}
       {me.data?.isAdmin && <AdminFreeFeatureManager />}
-      {me.data?.isAdmin && <BankTransferAdmin />}
       {me.data?.isAdmin && <AdminUsageDashboard />}
       {me.data?.isAdmin && <PlanCampaignAdmin />}
       {me.data?.email.toLocaleLowerCase("en-US") === "abdullahkurban670@gmail.com" && !me.data.isAdmin && <section role="alert" className="space-y-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-amber-600"/><div><h2 className="font-semibold">Yönetici yetkisi doğrulanamadı</h2><p className="mt-1 text-sm text-muted-foreground">Oturum açık, ancak yönetici araçları için Supabase hesabının e-postası doğrulanmış ve yetki kaydı etkin olmalı. Yönetici hesabı normal giriş bilgileriyle veya hesabın bağlı olduğu Google hesabıyla açılır; ayrı bir yönetici parolası yoktur.</p><p className="mt-2 text-xs text-muted-foreground">{me.data.accessCheckError ? "Yetki doğrulama servisine ulaşılamadı. Veritabanı migration’ı veya bağlantı kontrol edilmeli." : "Hesap doğrulaması yanıt verdi fakat yönetici rolü dönmedi. E-posta doğrulaması ve 0023_user_access_and_premium migration’ındaki yetkili e-posta kaydı kontrol edilmeli."}</p><p className="mt-1 break-all text-[11px] text-muted-foreground">Oturum e-postası: {me.data.email}</p></div></div><Button type="button" variant="outline" size="sm" onClick={() => void me.refetch()} disabled={me.isFetching}><RefreshCw className={`mr-2 size-4 ${me.isFetching ? "animate-spin" : ""}`}/>Yönetici yetkisini yeniden kontrol et</Button></section>}
@@ -353,11 +352,6 @@ function AdminControlCenter() {
     if (error) throw error;
     return data ?? [];
   }, staleTime: 60_000 });
-  const transfers = useQuery({ queryKey: ["admin-bank-transfers"], queryFn: async () => {
-    const { data, error } = await supabase.rpc("admin_list_bank_transfers");
-    if (error) throw error;
-    return data ?? [];
-  }, staleTime: 30_000 });
   const activeCampaigns = (campaigns.data ?? []).filter((campaign) => campaign.enabled && Date.parse(campaign.starts_at) <= Date.now() && Date.parse(campaign.ends_at) > Date.now()).length;
   const scheduledCampaigns = (campaigns.data ?? []).filter((campaign) => campaign.enabled && Date.parse(campaign.starts_at) > Date.now()).length;
   const plans = pricing.data ?? [];
@@ -366,17 +360,16 @@ function AdminControlCenter() {
     { label: "Premium erişimi", value: users.data ? String(users.data.filter((user) => user.has_premium).length) : "—", detail: "Son 100 hesap içinde aktif", icon: Gift, href: "#admin-premium" },
     { label: "Kampanyalar", value: campaigns.data ? String(activeCampaigns) : "—", detail: `${scheduledCampaigns} planlandı`, icon: BadgePercent, href: "#admin-campaigns" },
     { label: "Plan fiyatı", value: plans.length ? `${plans.find((plan) => plan.plan_code === "premium_monthly")?.amount ?? "—"} ₺ / ay` : "—", detail: `Yıllık ${plans.find((plan) => plan.plan_code === "premium_annual")?.amount ?? "—"} ₺`, icon: CircleDollarSign, href: "#admin-campaigns" },
-    { label: "Havale incelemesi", value: transfers.data ? String(transfers.data.filter((item) => item.status === "pending_review").length) : "—", detail: `${transfers.data?.filter((item) => item.status === "awaiting_transfer").length ?? "—"} havale bekleniyor`, icon: Landmark, href: "#admin-bank-transfers" },
   ];
-  const refresh = async () => { await Promise.all([users.refetch(), campaigns.refetch(), pricing.refetch(), transfers.refetch()]); };
-  const loading = users.isFetching || campaigns.isFetching || pricing.isFetching || transfers.isFetching;
-  const failed = users.error || campaigns.error || pricing.error || transfers.error;
+  const refresh = async () => { await Promise.all([users.refetch(), campaigns.refetch(), pricing.refetch()]); };
+  const loading = users.isFetching || campaigns.isFetching || pricing.isFetching;
+  const failed = users.error || campaigns.error || pricing.error;
   return <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5" aria-labelledby="admin-control-center-title">
     <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="rounded-xl bg-primary/10 p-2.5 text-primary"><ShieldCheck className="size-5"/></span><div><p className="text-xs font-semibold uppercase tracking-wide text-primary">Yönetim</p><h2 id="admin-control-center-title" className="text-lg font-semibold">Yönetim merkezi</h2><p className="mt-1 text-sm text-muted-foreground">Hesap erişimi, Premium ve kampanyalar için tek noktadan genel bakış.</p></div></div><Button type="button" size="sm" variant="outline" onClick={() => void refresh()} disabled={loading}><RefreshCw className={`mr-2 size-4 ${loading ? "animate-spin" : ""}`}/>Özeti yenile</Button></div>
     {failed && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">Bazı yönetim verileri alınamadı. Veritabanı güncellemelerini ve yönetici oturumunu kontrol edip özeti yenileyin.</p>}
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">{metrics.map(({ label, value, detail, icon: Icon, href }) => <a key={label} href={href} className="group rounded-xl border bg-background/50 p-3 transition-colors hover:border-primary/40 hover:bg-primary/[.035]"><div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{label}</span><Icon className="size-4 text-primary"/></div><p className="mt-2 truncate text-xl font-bold tabular-nums">{value}</p><div className="mt-1 flex items-center justify-between gap-2"><span className="truncate text-[11px] text-muted-foreground">{detail}</span><ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"/></div></a>)}</div>
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5"><a href="#admin-users" className="flex min-h-11 items-center justify-between rounded-xl bg-muted/50 px-3 text-sm font-medium hover:bg-muted">Yetkili hesapları yönet <ArrowUpRight className="size-4 text-muted-foreground"/></a><a href="#admin-premium" className="flex min-h-11 items-center justify-between rounded-xl bg-muted/50 px-3 text-sm font-medium hover:bg-muted">Kullanıcıya Premium ver <ArrowUpRight className="size-4 text-muted-foreground"/></a><a href="#admin-free-features" className="flex min-h-11 items-center justify-between rounded-xl bg-muted/50 px-3 text-sm font-medium hover:bg-muted">Ücretsiz plan özellikleri <ArrowUpRight className="size-4 text-muted-foreground"/></a><a href="#admin-campaigns" className="flex min-h-11 items-center justify-between rounded-xl bg-muted/50 px-3 text-sm font-medium hover:bg-muted">İndirim ve fiyatları düzenle <ArrowUpRight className="size-4 text-muted-foreground"/></a><a href="#admin-bank-transfers" className="flex min-h-11 items-center justify-between rounded-xl bg-muted/50 px-3 text-sm font-medium hover:bg-muted">Havale taleplerini incele <ArrowUpRight className="size-4 text-muted-foreground"/></a></div>
-    <p className="text-[11px] leading-relaxed text-muted-foreground">Hesap sayısı bu özette yalnızca en son 100 kayıtla sınırlıdır. Aktif kampanya indirimi havale tutarına yansır; Premium, havale hesabında doğrulandıktan sonra yönetici onayıyla açılır.</p>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{metrics.map(({ label, value, detail, icon: Icon, href }) => <a key={label} href={href} className="group rounded-xl border bg-background/50 p-3 transition-colors hover:border-primary/40 hover:bg-primary/[.035]"><div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{label}</span><Icon className="size-4 text-primary"/></div><p className="mt-2 truncate text-xl font-bold tabular-nums">{value}</p><div className="mt-1 flex items-center justify-between gap-2"><span className="truncate text-[11px] text-muted-foreground">{detail}</span><ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"/></div></a>)}</div>
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"><a href="#admin-users" className="flex min-h-11 items-center justify-between rounded-xl bg-muted/50 px-3 text-sm font-medium hover:bg-muted">Yetkili hesapları yönet <ArrowUpRight className="size-4 text-muted-foreground"/></a><a href="#admin-premium" className="flex min-h-11 items-center justify-between rounded-xl bg-muted/50 px-3 text-sm font-medium hover:bg-muted">Kullanıcıya Premium ver <ArrowUpRight className="size-4 text-muted-foreground"/></a><a href="#admin-free-features" className="flex min-h-11 items-center justify-between rounded-xl bg-muted/50 px-3 text-sm font-medium hover:bg-muted">Ücretsiz plan özellikleri <ArrowUpRight className="size-4 text-muted-foreground"/></a><a href="#admin-campaigns" className="flex min-h-11 items-center justify-between rounded-xl bg-muted/50 px-3 text-sm font-medium hover:bg-muted">Plan ve kampanyalar <ArrowUpRight className="size-4 text-muted-foreground"/></a></div>
+    <p className="text-[11px] leading-relaxed text-muted-foreground">Hesap sayısı bu özette yalnızca en son 100 kayıtla sınırlıdır. Google Play abonelikleri satın alım token’ı sunucuda doğrulanınca etkinleşir.</p>
   </section>;
 }
 
@@ -384,7 +377,7 @@ const AUTHORIZED_MODULES = [
   ["panel", "Panel"], ["isler", "İşler"], ["cari", "Cari"], ["yevmiye", "Yevmiye"],
   ["ekipman", "Ekipman"], ["doviz", "Döviz"], ["banka", "Banka"], ["borc", "Borç ve taksitler"],
   ["giderler", "Giderler"], ["randevu", "Randevular"], ["rapor", "Raporlar"], ["hesaplayici", "Maliyet"],
-  ["alim", "Alım ve stok"], ["puantaj", "Puantaj"], ["hava", "Hava"], ["muzik", "Müzik"],
+  ["alim", "Alım ve stok"], ["puantaj", "Puantaj"], ["hava", "Hava"],
   ["ayarlar", "Ayarlar"], ["premium", "Premium"],
 ] as const;
 
@@ -478,7 +471,6 @@ function AdminPremiumManager() {
 }
 
 const freeFeatureLabels: Record<string, { label: string; description: string; group: string }> = {
-  muzik: { label: "Müzik bağlantıları", description: "Spotify, YouTube Music, Apple Music ve SoundCloud oynatıcıları", group: "Temel kullanım" },
   panel: { label: "Ana panel", description: "Özetler ve günlük görünüm", group: "Temel kullanım" },
   isler: { label: "İşler", description: "İş oluşturma ve iş akışı", group: "Temel kullanım" },
   cari: { label: "Cari hesaplar", description: "Müşteri kartları ve tahsilat kayıtları", group: "Temel kullanım" },
@@ -486,6 +478,7 @@ const freeFeatureLabels: Record<string, { label: string; description: string; gr
   giderler: { label: "Giderler", description: "Gider kaydı ve listesi", group: "Temel kullanım" },
   ayarlar: { label: "Ayarlar", description: "İşletme ve uygulama ayarları", group: "Temel kullanım" },
   banka: { label: "Banka hareketleri", description: "Elle eklenen hesap hareketleri ve dekontlar", group: "Finans araçları" },
+  banka_pdf_raporu: { label: "Banka · ayrıntılı PDF raporu", description: "Banka hareketlerinden kapsamlı PDF özetini indirme", group: "Banka · ayrıntılı yetkiler" },
   taksitler: { label: "Taksit ve kart planları", description: "Borç, taksit ve kredi kartı planları", group: "Finans araçları" },
   taksit_kart_ekleme: { label: "Taksitler · kredi kartı ekleme", description: "Kredi kartı kaydı oluşturma", group: "Taksitler · ayrıntılı yetkiler" },
   taksit_plan_ekleme: { label: "Taksitler · alışveriş planı", description: "Kart alışverişi ve taksit planı oluşturma", group: "Taksitler · ayrıntılı yetkiler" },
@@ -512,7 +505,6 @@ const freeFeatureLabels: Record<string, { label: string; description: string; gr
   randevu_rota: { label: "Randevu · rota sıralama", description: "Günlük randevuları müşteri koordinatlarına göre yakınlıkla sıralama", group: "Randevu · ayrıntılı yetkiler" },
   puantaj_csv: { label: "Puantaj · CSV dışa aktarma", description: "Seçili puantaj kayıtlarını cihazda CSV dosyasına aktarma", group: "Puantaj · ayrıntılı yetkiler" },
   hesaplayici_gecmis: { label: "Hesaplayıcı · geçmiş ve şablon", description: "Hesapları cihazda saklama, geçmişi yönetme ve iş şablonuna kaydetme", group: "Hesaplayıcı · ayrıntılı yetkiler" },
-  muzik_istatistik: { label: "Müzik · dinleme istatistikleri", description: "Bu cihazda ölçülen dinleme süresi, günlük grafik ve parça sıralaması", group: "Müzik · ayrıntılı yetkiler" },
 };
 type FreeFeatureSetting = { feature_key: string; enabled: boolean; updated_at: string; updated_by_email: string | null };
 function AdminFreeFeatureManager() {
@@ -540,45 +532,6 @@ function AdminFreeFeatureManager() {
       })}</div>)}</div>
       {(() => { const latest = features.data?.filter((item) => item.updated_at).sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0]; return <p className="text-[11px] text-muted-foreground">Değişiklik, özelliği kullanan ücretsiz hesapların erişimini anında etkiler.{latest && <> Son ayar kaydı: {new Date(latest.updated_at).toLocaleString("tr-TR")}{latest.updated_by_email ? ` · ${latest.updated_by_email}` : " · ilk kurulum"}.</>}</p>; })()}
     </>}
-  </section>;
-}
-
-function BankTransferAdmin() {
-  const qc = useQueryClient();
-  const settings = useQuery({ queryKey: ["payment-instructions"], queryFn: async () => {
-    const { data, error } = await supabase.rpc("get_payment_instructions");
-    if (error) throw error;
-    return data?.[0] ?? { bank_name: "", account_name: "", iban: "", instructions: "" };
-  }});
-  const [bankName, setBankName] = useState("");
-  const [accountName, setAccountName] = useState("");
-  const [iban, setIban] = useState("");
-  const [instructions, setInstructions] = useState("");
-  useEffect(() => { if (settings.data) { setBankName(settings.data.bank_name); setAccountName(settings.data.account_name); setIban(settings.data.iban); setInstructions(settings.data.instructions); } }, [settings.data]);
-  const requests = useQuery({ queryKey: ["admin-bank-transfers"], queryFn: async () => {
-    const { data, error } = await supabase.rpc("admin_list_bank_transfers");
-    if (error) throw error;
-    return data ?? [];
-  }});
-  const save = useMutation({ mutationFn: async () => {
-    const { error } = await supabase.rpc("set_payment_instructions", { _bank_name: bankName.trim(), _account_name: accountName.trim(), _iban: iban.replace(/\s/g, "").toUpperCase(), _instructions: instructions.trim() });
-    if (error) throw error;
-  }, onSuccess: async () => { toast.success("Havale bilgileri kaydedildi."); await qc.invalidateQueries({ queryKey: ["payment-instructions"] }); }, onError: (error: Error) => toast.error(error.message || "Havale bilgileri kaydedilemedi.") });
-  const review = useMutation({ mutationFn: async ({ id, approve }: { id: string; approve: boolean }) => {
-    const { error } = await supabase.rpc("admin_review_bank_transfer", { _request_id: id, _approve: approve, _review_note: "" });
-    if (error) throw error;
-  }, onSuccess: async (_, variables) => { toast.success(variables.approve ? "Havale onaylandı, Premium erişim açıldı." : "Havale bildirimi reddedildi."); await Promise.all([qc.invalidateQueries({ queryKey: ["admin-bank-transfers"] }), qc.invalidateQueries({ queryKey: ["admin-usage-summary"] })]); }, onError: (error: Error) => toast.error(error.message || "İşlem tamamlanamadı.") });
-  const tr = (status: string) => status === "pending_review" ? "İncelemede" : status === "awaiting_transfer" ? "Havale bekleniyor" : status === "approved" ? "Onaylandı" : status === "rejected" ? "Reddedildi" : "İptal";
-  return <section id="admin-bank-transfers" className="scroll-mt-24 space-y-4 rounded-2xl border border-primary/20 bg-primary/[.035] p-4">
-    <div className="flex items-center gap-2"><Landmark className="size-5 text-primary"/><div><h2 className="font-semibold">Yönetici · havale ile Premium</h2><p className="text-xs text-muted-foreground">Kullanıcıdan T.C. kimlik numarası alınmaz; Premium yalnızca sen havaleyi doğrulayınca açılır.</p></div></div>
-    <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-      <div className="space-y-1"><Label htmlFor="payment-bank-name">Banka adı</Label><Input id="payment-bank-name" maxLength={80} value={bankName} onChange={(event) => setBankName(event.target.value)} placeholder="Banka adı"/></div>
-      <div className="space-y-1"><Label htmlFor="payment-account-name">Hesap sahibi adı</Label><Input id="payment-account-name" maxLength={100} value={accountName} onChange={(event) => setAccountName(event.target.value)} placeholder="Hesapta görünen ad"/></div>
-      <div className="space-y-1 sm:col-span-2"><Label htmlFor="payment-iban">Alıcı IBAN’ı</Label><IbanInput id="payment-iban" value={iban} onChange={setIban}/></div>
-      <div className="space-y-1 sm:col-span-2"><Label htmlFor="payment-instructions">Ödeme talimatı (isteğe bağlı)</Label><Textarea id="payment-instructions" maxLength={500} value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder="Havale açıklamasına ödeme kodunu eklemelerini iste."/></div>
-      <div className="sm:col-span-2"><Button disabled={save.isPending}>{save.isPending ? "Kaydediliyor…" : "Havale bilgilerini kaydet"}</Button><p className="mt-2 text-[11px] text-muted-foreground">IBAN yalnızca giriş yapmış kullanıcılara ödeme talimatı olarak gösterilir. Bu alana kart veya banka giriş bilgisi yazma.</p></div>
-    </form>
-    <div className="space-y-2 border-t pt-4"><h3 className="font-semibold">Havale bildirimleri</h3>{requests.error && <p role="alert" className="text-sm text-destructive">Ödeme bildirimleri yüklenemedi.</p>}{requests.data?.filter((item) => ["pending_review", "awaiting_transfer"].includes(item.status)).map((item) => <article key={item.id} className="space-y-2 rounded-xl border bg-background p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-semibold">{item.email}</p><p className="mt-0.5 text-xs text-muted-foreground">{item.plan_code === "premium_monthly" ? "Premium · Aylık" : "Premium · Yıllık"} · {formatTL(Number(item.amount))} · {item.transfer_reference}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{tr(item.status)} · {new Date(item.created_at).toLocaleString("tr-TR")}</p></div>{item.status === "pending_review" && <div className="flex gap-2"><Button size="sm" disabled={review.isPending} onClick={() => review.mutate({ id: item.id, approve: true })}>Havaleyi doğrula</Button><Button size="sm" variant="outline" disabled={review.isPending} onClick={() => review.mutate({ id: item.id, approve: false })}>Reddet</Button></div>}</div></article>)}{!requests.isLoading && !requests.data?.some((item) => ["pending_review", "awaiting_transfer"].includes(item.status)) && <p className="rounded-xl border border-dashed p-3 text-center text-xs text-muted-foreground">Bekleyen havale bildirimi yok.</p>}</div>
   </section>;
 }
 
@@ -752,7 +705,6 @@ const launchChecklistGroups = [
   {
     title: "Kod ve kalite",
     items: [
-      ["build", "Üretim derlemesi başarılı", "Vercel’in kullanacağı production build komutunu çalıştırın."],
       ["types", "TypeScript denetimi temiz", "Derlemenin geçmesi tek başına tip hatası olmadığını göstermez."],
       ["tests", "Otomatik testler başarılı", "Özellikle oturum, ekip yetkileri ve finans hesaplarını kontrol edin."],
       ["review", "Değişiklikler gözden geçirildi", "Son değişiklikleri ve bağımlılık güncellemelerini inceleyin."],
@@ -892,7 +844,7 @@ function AccessibilitySettings() {
 
 const mobileNavigationChoices = [
   ["/panel", "Panel"], ["/isler", "İşler"], ["/cari", "Cari"], ["/yevmiye", "Yevmiye"], ["/ekipman", "Ekipman"], ["/doviz", "Döviz"],
-  ["/randevu", "Randevular"], ["/rapor", "Rapor"], ["/banka", "Banka"], ["/giderler", "Giderler"], ["/hava", "Hava"], ["/borc", "Borç"], ["/ayarlar", "Ayarlar"], ["/alim", "Alım & stok"], ["/puantaj", "Puantaj"], ["/hesaplayici", "Maliyet"], ["/muzik", "Müzik"], ["/premium", "Premium"],
+  ["/randevu", "Randevular"], ["/rapor", "Rapor"], ["/banka", "Banka"], ["/giderler", "Giderler"], ["/hava", "Hava"], ["/borc", "Borç"], ["/ayarlar", "Ayarlar"], ["/alim", "Alım & stok"], ["/puantaj", "Puantaj"], ["/hesaplayici", "Maliyet"], ["/premium", "Premium"],
 ] as const;
 const defaultMobileNavigation = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
 function NavigationSettings() {

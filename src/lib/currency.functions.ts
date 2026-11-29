@@ -121,9 +121,9 @@ export const getLiveCurrencyRates = createServerFn({ method: "GET" })
       if (!request) throw new Error("Kur isteği başlatılamadı.");
       return await request;
     }
-    catch (error) {
-      if (cache) return { ...cache.value, isStale: true, warning: error instanceof Error ? `Kur servisine ulaşılamadı; ${cache.value.provider} kaynağından son alınan veri gösteriliyor. ${error.message}` : `Kur servisine ulaşılamadı; ${cache.value.provider} kaynağından son alınan veri gösteriliyor.` };
-      const value = await fetchFrankfurterRates(error instanceof Error ? `FXAPI kullanılamıyor; Frankfurter günlük referans kaynağı gösteriliyor. ${error.message}` : "FXAPI kullanılamıyor; Frankfurter günlük referans kaynağı gösteriliyor.");
+    catch {
+      if (cache) return { ...cache.value, isStale: true, warning: `Kur servisine ulaşılamadı; ${cache.value.provider} kaynağından son alınan veri gösteriliyor.` };
+      const value = await fetchFrankfurterRates("Canlı kur kaynağına ulaşılamadı; Frankfurter günlük referans verisi deneniyor.");
       cache = { expiresAt: Date.now() + value.updateIntervalSeconds * 1000, value };
       return value;
     }

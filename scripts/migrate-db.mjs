@@ -518,6 +518,18 @@ try {
       console.log("[db:migrate] Credit-card subfeature controls are already secured.");
     }
 
+    const [{ bankPdfSubfeatureReady }] = await tx`
+      SELECT pg_get_functiondef(to_regprocedure('public.admin_set_free_feature(text,boolean)')) ILIKE '%banka_pdf_raporu%'
+        AND EXISTS (SELECT 1 FROM public.free_feature_access WHERE feature_key='banka_pdf_raporu')
+        AND EXISTS (SELECT 1 FROM public.free_feature_access WHERE feature_key='banka' AND enabled)
+        AS "bankPdfSubfeatureReady"
+    `;
+    if (!bankPdfSubfeatureReady) {
+      await applyMigration(tx, "0044_bank_pdf_subfeature.sql", "0044_bank_pdf_subfeature");
+    } else {
+      console.log("[db:migrate] Bank PDF subfeature is ready.");
+    }
+
     const [{ selfSignupOwnersReady }] = await tx`
       SELECT pg_get_functiondef(to_regprocedure('public.handle_new_user()')) ILIKE '%@saha.local%'
         AND NOT EXISTS (
@@ -596,6 +608,24 @@ try {
     } else {
       console.log("[db:migrate] Private music listening history is ready.");
     }
+
+    const [{ googlePlayBillingReady }] = await tx`
+      SELECT to_regclass('public.play_purchases') IS NOT NULL
+        AND to_regprocedure('public.record_google_play_purchase(uuid,text,text,text,text,timestamptz)') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='is_pro')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='plan_tier')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='subscription_end')
+        AND NOT has_column_privilege('authenticated','public.profiles','is_pro','UPDATE')
+        AND NOT has_column_privilege('authenticated','public.profiles','plan_tier','UPDATE')
+        AND NOT has_column_privilege('authenticated','public.profiles','subscription_end','UPDATE')
+        AS "googlePlayBillingReady"
+    `;
+    if (!googlePlayBillingReady) {
+      await applyMigration(tx, "0045_google_play_billing.sql", "0045_google_play_billing");
+    } else {
+      console.log("[db:migrate] Google Play purchase verification schema is ready.");
+    }
+
   });
 
   const requiredTables = ["debt_records", "debt_installments", "debt_payments", "debt_payment_promises", "credit_card_records", "business_profiles", "business_profile_audit", "audit_events", "authorized_emails", "plan_entitlements", "admin_plan_grants", "admin_plan_grant_events", "free_feature_access", "plan_pricing", "plan_campaigns", "payment_orders", "payment_settings", "bank_transfer_requests", "app_usage_events"];

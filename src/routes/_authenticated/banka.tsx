@@ -53,6 +53,8 @@ function BankDemo() {
 }
 
 function BankPremium() {
+  const me = useMe();
+  const canExportPdf = Boolean(me.data?.canUseFeature("banka_pdf_raporu"));
   const ownerId = useBankOwnerId();
   const vault = useBankVault(ownerId);
   const queryClient = useQueryClient();
@@ -179,6 +181,7 @@ function BankPremium() {
   const monthLabel = month === "all" ? "Tüm zamanlar" : new Date(`${month}-01T00:00:00`).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
 
   async function downloadReport() {
+    if (!canExportPdf) { toast.error("Ayrıntılı PDF raporu bu hesapta etkin değil."); return; }
     try {
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
@@ -1165,7 +1168,7 @@ function BankPremium() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <p className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="size-3.5"/>PDF bu cihazda oluşturulur, Supabase’e yüklenmez.</p>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setSmsImportOpen((value) => !value)} disabled={accounts.isLoading || Boolean(accounts.error)}><MessageSquareText/>SMS’ten aktar</Button><Button variant="outline" onClick={downloadAccountingCsv} disabled={!displayedRows.length || records.isLoading || accounts.isLoading || Boolean(accounts.error)}><Download/>Görünenleri CSV indir</Button><Button variant="secondary" onClick={() => void downloadReport()} disabled={records.isLoading || accounts.isLoading || Boolean(accounts.error)}><Download/>Detaylı PDF raporunu indir</Button><Button onClick={() => setAdding((value) => !value)} disabled={accounts.isLoading || Boolean(accounts.error)}><Plus/>Hareket ekle</Button></div>
+      <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setSmsImportOpen((value) => !value)} disabled={accounts.isLoading || Boolean(accounts.error)}><MessageSquareText/>SMS’ten aktar</Button><Button variant="outline" onClick={downloadAccountingCsv} disabled={!displayedRows.length || records.isLoading || accounts.isLoading || Boolean(accounts.error)}><Download/>Görünenleri CSV indir</Button>{canExportPdf ? <Button variant="secondary" onClick={() => void downloadReport()} disabled={records.isLoading || accounts.isLoading || Boolean(accounts.error)}><Download/>Detaylı PDF raporunu indir</Button> : <Button asChild variant="secondary"><Link to="/premium"><Download/>PDF raporu · Premium</Link></Button>}<Button onClick={() => setAdding((value) => !value)} disabled={accounts.isLoading || Boolean(accounts.error)}><Plus/>Hareket ekle</Button></div>
         </div>
       </div>
     </section>

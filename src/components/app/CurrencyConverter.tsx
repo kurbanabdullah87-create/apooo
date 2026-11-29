@@ -132,13 +132,13 @@ export function CurrencyConverter() {
             setRateDataType("mid-market referans");
             setError("");
           } else {
-            setError(currentResult.reason instanceof Error ? currentResult.reason.message : "Canlı kur alınamadı.");
+            setError("Kur verisi şu anda alınamıyor. Bağlantıyı kontrol edin; kayıtlı son değer varsa ekranda gösterilir.");
           }
         }
         setPoints(historyResult.status === "fulfilled" ? historyResult.value : []);
-      } catch (cause) {
+      } catch {
         if (!active || controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : "Kur bilgisi şu anda alınamıyor.");
+        setError("Kur bilgisi şu anda alınamıyor. Lütfen bağlantıyı kontrol edip yeniden deneyin.");
       } finally {
         if (active) setLoading(false);
       }

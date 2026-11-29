@@ -91,7 +91,7 @@ export async function fetchPairRate(base: CurrencyCode, quote: CurrencyCode, sig
         base, quote, rate: fallback.rate, date: fallback.date,
         fetchedAt: new Date().toISOString(), refreshIntervalSeconds: 86_400, source: "Frankfurter",
         dataType: "günlük referans harmanı", live: false,
-        warning: error instanceof Error ? `FXAPI kullanılamıyor; Frankfurter günlük referans kuru gösteriliyor. ${error.message}` : "FXAPI kullanılamıyor; Frankfurter günlük referans kuru gösteriliyor.",
+        warning: "Canlı kur kaynağına ulaşılamadı. Frankfurter günlük referans kuru gösteriliyor.",
       };
       writeCache(key, pair);
       return pair;
@@ -99,7 +99,7 @@ export async function fetchPairRate(base: CurrencyCode, quote: CurrencyCode, sig
       if (signal?.aborted) throw fallbackError;
       const cached = readCache<PairRate>(key);
       if (cached) return { ...cached.value, source: "Cihaz önbelleği", live: false, stale: true, warning: "Kur sağlayıcılarına ulaşılamıyor; bu cihazda daha önce alınmış değer gösteriliyor." } satisfies PairRate;
-      throw new Error(fallbackError instanceof Error ? `Kur sağlayıcılarına ulaşılamadı: ${fallbackError.message}` : "Kur sağlayıcılarına ulaşılamadı.");
+      throw new Error("Kur sağlayıcılarına ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin.");
     }
   }
 }

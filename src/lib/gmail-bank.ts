@@ -40,8 +40,8 @@ function loadGoogleIdentity(): Promise<void> {
     script.src = GOOGLE_SCRIPT;
     script.async = true;
     script.defer = true;
-    script.onload = () => window.google?.accounts?.oauth2 ? resolve() : reject(new Error("Google kimlik hizmeti yüklenemedi."));
-    script.onerror = () => reject(new Error("Google kimlik hizmetine ulaşılamadı."));
+    script.onload = () => window.google?.accounts?.oauth2 ? resolve() : reject(new Error("Google kimlik doğrulama bileşeni başlatılamadı. Sayfayı yenileyip yeniden deneyin."));
+    script.onerror = () => reject(new Error("Google kimlik doğrulama hizmetine güvenli bağlantı kurulamadı. İnternet bağlantınızı kontrol edip yeniden deneyin."));
     if (!existing) document.head.append(script);
   }).catch((error: unknown) => {
     googleScriptPromise = undefined;
