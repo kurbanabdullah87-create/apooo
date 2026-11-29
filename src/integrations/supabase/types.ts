@@ -497,6 +497,12 @@ export type Database = {
         Update: { id?: string; team_id?: string; actor_id?: string | null; table_name?: string; record_id?: string; operation?: string; profile_id?: string | null; occurred_at?: string }
         Relationships: []
       }
+      music_listening_logs: {
+        Row: { id: string; user_id: string; video_id: string; title: string; artist_channel: string; thumbnail_url: string; seconds_listened: number; source: string; played_at: string }
+        Insert: { id?: string; user_id: string; video_id?: string; title: string; artist_channel?: string; thumbnail_url?: string; seconds_listened: number; source?: string; played_at?: string }
+        Update: { id?: string; user_id?: string; video_id?: string; title?: string; artist_channel?: string; thumbnail_url?: string; seconds_listened?: number; source?: string; played_at?: string }
+        Relationships: []
+      }
       work_records: {
         Row: {
           created_at: string
@@ -567,6 +573,7 @@ export type Database = {
       set_authorized_email: { Args: { _email: string; _enabled: boolean }; Returns: undefined }
       save_exchange_rate_snapshot: { Args: { _profile_id: string; _usd: number; _eur: number; _gbp: number; _provider_updated_at: string }; Returns: string }
       record_credit_card_installment_payment: { Args: { _purchase_id: string; _installment_no: number; _amount: number; _paid_on: string; _method?: string; _account?: string; _reference?: string; _note?: string }; Returns: string }
+      record_music_listening: { Args: { _video_id: string; _title: string; _artist_channel: string; _thumbnail_url: string; _seconds_listened: number; _source?: string; _played_at?: string }; Returns: string }
       record_debt_payment: { Args: { _debt_id: string; _installment_id: string; _amount: number; _paid_on: string; _note?: string }; Returns: string }
       record_debt_payment_with_receipt: { Args: { _debt_id: string; _installment_id: string; _amount: number; _paid_on: string; _note?: string; _receipt_no?: string }; Returns: string }
       create_debt_payment_promise: { Args: { _debt_id: string; _installment_id: string; _amount: number; _promised_on: string; _note?: string }; Returns: string }

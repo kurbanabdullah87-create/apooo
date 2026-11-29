@@ -584,6 +584,18 @@ try {
     } else {
       console.log("[db:migrate] Email authorization can be granted before account registration.");
     }
+
+    const [{ musicListeningLogsReady }] = await tx`
+      SELECT to_regclass('public.music_listening_logs') IS NOT NULL
+        AND to_regprocedure('public.record_music_listening(text,text,text,text,integer,text,timestamptz)') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='music_listening_logs' AND policyname='users manage own music listening logs')
+        AS "musicListeningLogsReady"
+    `;
+    if (!musicListeningLogsReady) {
+      await applyMigration(tx, "0042_music_listening_logs.sql", "0042_music_listening_logs");
+    } else {
+      console.log("[db:migrate] Private music listening history is ready.");
+    }
   });
 
   const requiredTables = ["debt_records", "debt_installments", "debt_payments", "debt_payment_promises", "credit_card_records", "business_profiles", "business_profile_audit", "audit_events", "authorized_emails", "plan_entitlements", "admin_plan_grants", "admin_plan_grant_events", "free_feature_access", "plan_pricing", "plan_campaigns", "payment_orders", "payment_settings", "bank_transfer_requests", "app_usage_events"];
