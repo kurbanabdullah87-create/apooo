@@ -14,6 +14,7 @@ import { ArrowLeft, Compass, House } from "lucide-react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
+import { PwaUpdateButton } from "@/components/app/PwaUpdateButton";
 import { supabase } from "@/integrations/supabase/client";
 import { initializeOffline } from "@/lib/pwa";
 import { clearQueriesForIdentityChange } from "@/lib/auth-cache";
@@ -81,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/brand-mark-v2.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/brand-mark-v3.svg", type: "image/svg+xml" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/icon-192.png" },
     ],
@@ -136,6 +137,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <Outlet />
+        <PwaUpdateButton />
         <Toaster position="top-center" theme="dark" richColors />
       </LanguageProvider>
     </QueryClientProvider>

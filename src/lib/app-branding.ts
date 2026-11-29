@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 const client = supabase as unknown as SupabaseClient<any>;
 export const appBrandingKey = ["app-branding"] as const;
-export const defaultBrandMark = "/brand-mark-v2.svg";
+export const defaultBrandMark = "/brand-mark-v3.svg";
 
 export function useAppBranding() {
   return useQuery({
