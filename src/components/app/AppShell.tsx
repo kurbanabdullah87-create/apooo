@@ -20,6 +20,7 @@ import { useRecords } from "@/lib/work";
 import { useCustomers } from "@/lib/data";
 import { toast } from "sonner";
 import { useBusinessProfile } from "@/lib/work-profile-context";
+import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
 import { readUserActivity, markUserActivity } from "@/lib/auth-activity";
 import { getRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
 import { useLanguage } from "@/lib/language";
@@ -76,6 +77,8 @@ export function AppShell() {
   const { t } = useLanguage();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const me = useMe();
+  const appBranding = useAppBranding();
+  const appLogo = appBranding.data || defaultBrandMark;
   const accessProbe = useQuery({
     queryKey: ["access-sync", me.data?.id],
     enabled: Boolean(me.data?.id),
@@ -309,7 +312,7 @@ export function AppShell() {
     <div data-embedded-app={embeddedApp ? "true" : undefined} className={cn("relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col overflow-x-clip", embeddedApp && "max-w-none")}>
       <aside className="hidden" aria-label="Ana gezinme">
         <Link to="/panel" className="flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-white/[0.06]">
-          <img src="/brand-mark.svg" alt="" className="size-10 rounded-2xl shadow-lg shadow-primary/20" />
+          <img src={appLogo} alt="" className="size-10 rounded-2xl object-cover shadow-lg shadow-primary/20" onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
           <span className="min-w-0"><span className="block text-sm font-bold leading-tight tracking-tight">Yevmiye &amp; Finans</span><span className="block text-[11px] text-muted-foreground">İş ve finans yönetimi</span></span>
         </Link>
         <div className="mx-3 my-3 h-px bg-white/10" />
@@ -350,7 +353,7 @@ export function AppShell() {
       </aside>
 
       <header className="sticky top-0 z-50 border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur">
-        <div className={cn("flex flex-wrap items-center gap-1.5", !isOnline && "text-destructive", activeJob && "text-primary")}><Link to="/panel" className="mr-1 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/15" aria-label="Panele dön"><img src="/brand-mark.svg" alt="" className="size-full"/></Link><Button variant="ghost"
+        <div className={cn("flex flex-wrap items-center gap-1.5", !isOnline && "text-destructive", activeJob && "text-primary")}><Link to="/panel" className="mr-1 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/15" aria-label="Panele dön"><img src={appLogo} alt="" className="size-full object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/></Link><Button variant="ghost"
           onClick={() => setSearchOpen(true)}
           className="flex h-10 min-w-0 basis-36 flex-1 justify-start gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-white/[0.06] lg:basis-auto"
         >

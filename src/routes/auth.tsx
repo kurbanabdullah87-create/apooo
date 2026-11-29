@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { LanguageSelect, useLanguage } from "@/lib/language";
 import { getRememberMe, setRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
 import { normalizeUsername, USERNAME_RE, usernameToEmail } from "@/lib/username";
+import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -42,6 +43,8 @@ function AppleMark() {
 
 function AuthPage() {
   const { t } = useLanguage();
+  const appBranding = useAppBranding();
+  const appLogo = appBranding.data || defaultBrandMark;
   const navigate = useNavigate();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [resetMode, setResetMode] = useState(false);
@@ -276,7 +279,7 @@ function AuthPage() {
       <div className="relative mx-auto grid min-h-dvh w-full max-w-[1440px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_520px]">
         <aside className="auth-intro relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex xl:px-20 xl:py-12">
           <div className="relative flex items-center gap-3">
-            <img src="/brand-mark.svg" alt="Yevmiye & Finans logosu" className="size-12 rounded-2xl" />
+            <img src={appLogo} alt="Yevmiye & Finans logosu" className="size-12 rounded-2xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
             <div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div>
           </div>
           <div className="relative max-w-xl py-12">
@@ -296,7 +299,7 @@ function AuthPage() {
           <section className="auth-card relative w-full max-w-[440px] overflow-visible rounded-2xl border border-border p-7 sm:p-9">
             <div className="mb-4 flex justify-end"><LanguageSelect/></div>
             <div className="relative mb-7 flex items-center justify-between gap-4 sm:mb-8 lg:hidden">
-              <div className="flex items-center gap-3"><img src="/brand-mark.svg" alt="Yevmiye & Finans logosu" className="size-12 rounded-xl"/><div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>
+              <div className="flex items-center gap-3"><img src={appLogo} alt="Yevmiye & Finans logosu" className="size-12 rounded-xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/><div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>
               <ShieldCheck className="size-5 text-primary" aria-label="Hesap güvenliği"/>
             </div>
 

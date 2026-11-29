@@ -627,6 +627,18 @@ try {
       console.log("[db:migrate] Google Play purchase verification schema is ready.");
     }
 
+    const [{ appBrandingReady }] = await tx`
+      SELECT to_regclass('public.app_branding') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'app-branding' AND public)
+        AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='app_branding' AND policyname='Admins can update app branding')
+        AS "appBrandingReady"
+    `;
+    if (!appBrandingReady) {
+      await applyMigration(tx, "0046_app_branding.sql", "0046_app_branding");
+    } else {
+      console.log("[db:migrate] App branding storage and access are ready.");
+    }
+
   });
 
   const requiredTables = ["debt_records", "debt_installments", "debt_payments", "debt_payment_promises", "credit_card_records", "business_profiles", "business_profile_audit", "audit_events", "authorized_emails", "plan_entitlements", "admin_plan_grants", "admin_plan_grant_events", "free_feature_access", "plan_pricing", "plan_campaigns", "payment_orders", "app_usage_events"];

@@ -1,8 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Save, UserPlus, LogOut, Fingerprint, LockKeyhole, Award, Link2, Loader2, Plus, X, ShieldCheck, CheckCircle2, ArchiveRestore, Star, Trash2, Activity, RefreshCw, Gift, Search, UsersRound, BadgePercent, ArrowUpRight, CircleDollarSign, UserRoundCog, Copy, SlidersHorizontal } from "lucide-react";
+import { Save, UserPlus, LogOut, Fingerprint, LockKeyhole, Award, Link2, Loader2, Plus, X, ShieldCheck, CheckCircle2, ArchiveRestore, Star, Trash2, Activity, RefreshCw, Gift, Search, UsersRound, BadgePercent, ArrowUpRight, CircleDollarSign, UserRoundCog, Copy, SlidersHorizontal, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import { pendingCount, flushQueue } from "@/lib/offline";
 import { IbanInput } from "@/components/app/IbanInput";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { LanguageSelect, useLanguage } from "@/lib/language";
+import { defaultBrandMark, useAppBranding, useSaveAppLogo } from "@/lib/app-branding";
 export const Route = createFileRoute("/_authenticated/ayarlar")({
   head: () => pageHead("Ayarlar", "Ekip, mesaj şablonları ve cihaz güvenliği."),
   component: Settings,
@@ -79,6 +80,7 @@ function Settings() {
         <p className="text-sm text-muted-foreground">{me.data?.isUsta ? "Usta" : "Çırak"}</p>
       </div>
       {me.data?.isAdmin && <AdminControlCenter />}
+      {me.data?.isAdmin && <AdminAppBranding />}
       {me.data?.isAdmin && <AuthorizedAccounts />}
       {me.data?.isAdmin && <AdminPremiumManager />}
       {me.data?.isAdmin && <AdminFreeFeatureManager />}
@@ -334,6 +336,26 @@ function Settings() {
       </Button>
     </div>
   );
+}
+
+function AdminAppBranding() {
+  const input = useRef<HTMLInputElement>(null);
+  const branding = useAppBranding();
+  const saveLogo = useSaveAppLogo();
+  const imageUrl = branding.data || defaultBrandMark;
+  const onFile = async (file?: File) => {
+    if (!file) return;
+    try { await saveLogo.mutateAsync(file); toast.success("Uygulama logosu güncellendi."); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Logo kaydedilemedi. Yeniden deneyin."); }
+    if (input.current) input.current.value = "";
+  };
+  return <section className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-4 sm:p-5">
+    <img src={imageUrl} alt="Uygulama logosu" className="size-16 rounded-2xl border object-cover shadow-lg shadow-primary/10" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/>
+    <div className="min-w-48 flex-1"><h2 className="font-semibold">Uygulama logosu</h2><p className="mt-1 text-sm text-muted-foreground">Yeni logo uygulama menüsünde ve giriş ekranlarında görünür. PNG, JPEG veya WebP · en fazla 2 MB.</p></div>
+    <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Yeni uygulama logosu seç" onChange={(event) => void onFile(event.currentTarget.files?.[0])}/>
+    <Button type="button" variant="outline" disabled={saveLogo.isPending} onClick={() => input.current?.click()}><ImagePlus className="mr-2 size-4"/>{saveLogo.isPending ? "Kaydediliyor…" : "Logoyu değiştir"}</Button>
+    {branding.data && <Button type="button" variant="ghost" disabled={saveLogo.isPending} onClick={async () => { try { await saveLogo.mutateAsync(null); toast.success("Varsayılan uygulama logosu geri yüklendi."); } catch (error) { toast.error(error instanceof Error ? error.message : "Logo sıfırlanamadı."); } }}>Varsayılana dön</Button>}
+  </section>;
 }
 
 function AdminControlCenter() {
