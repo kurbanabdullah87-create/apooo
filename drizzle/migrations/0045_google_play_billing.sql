@@ -76,14 +76,15 @@ $$;
 REVOKE ALL ON FUNCTION public.record_google_play_purchase(uuid,text,text,text,text,timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_google_play_purchase(uuid,text,text,text,text,timestamptz) TO service_role;
 
--- Disable the retired manual-transfer checkout while retaining its old records for audit history.
-REVOKE ALL ON FUNCTION public.get_payment_instructions() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.set_payment_instructions(text,text,text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.start_bank_transfer(text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.submit_bank_transfer(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.list_my_bank_transfers() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.admin_list_bank_transfers() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.admin_review_bank_transfer(uuid,boolean,text) FROM PUBLIC, anon, authenticated;
+-- Remove retired transfer checkout RPCs while retaining prior payment history and settings.
+DROP FUNCTION IF EXISTS public.get_payment_instructions();
+DROP FUNCTION IF EXISTS public.set_payment_instructions(text,text,text,text);
+DROP FUNCTION IF EXISTS public.start_bank_transfer(text);
+DROP FUNCTION IF EXISTS public.submit_bank_transfer(uuid);
+DROP FUNCTION IF EXISTS public.list_my_bank_transfers();
+DROP FUNCTION IF EXISTS public.admin_list_bank_transfers();
+DROP FUNCTION IF EXISTS public.admin_review_bank_transfer(uuid,boolean,text);
+DROP FUNCTION IF EXISTS public.is_valid_turkish_iban(text);
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;
