@@ -564,6 +564,26 @@ try {
       console.log("[db:migrate] Admin role assignment supports invited email addresses.");
     }
 
+    const [{ abdullah586AdminReady }] = await tx`
+      SELECT EXISTS (
+        SELECT 1 FROM public.authorized_emails
+        WHERE email='abdullahkurban586@gmail.com' AND enabled AND is_admin
+      ) AND NOT EXISTS (
+        SELECT 1 FROM auth.users u
+        WHERE lower(u.email)='abdullahkurban586@gmail.com'
+          AND u.email_confirmed_at IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM public.user_roles ur
+            WHERE ur.user_id=u.id AND ur.role='usta'::public.app_role
+          )
+      ) AS "abdullah586AdminReady"
+    `;
+    if (!abdullah586AdminReady) {
+      await applyMigration(tx, "0047_restore_abdullah586_admin_access.sql", "0047_restore_abdullah586_admin_access");
+    } else {
+      console.log("[db:migrate] Abdullah586 administrator access is ready.");
+    }
+
     const [{ authorizedModuleAccessReady }] = await tx`
       SELECT to_regclass('public.authorized_email_module_access') IS NOT NULL
         AND to_regprocedure('public.get_current_module_access()') IS NOT NULL
