@@ -13,6 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as GizlilikRouteImport } from './routes/gizlilik'
+import { Route as GizlilikPolitikasiRouteImport } from './routes/gizlilik-politikasi'
+import { Route as HesapSilmeRouteImport } from './routes/hesap-silme'
+import { Route as KullanimKosullariRouteImport } from './routes/kullanim-kosullari'
 import { Route as KullanimSartlariRouteImport } from './routes/kullanim-sartlari'
 import { Route as SssRouteImport } from './routes/sss'
 import { Route as AuthenticatedAlimRouteImport } from './routes/_authenticated/alim'
@@ -53,6 +56,21 @@ const AuthRoute = AuthRouteImport.update({
 const GizlilikRoute = GizlilikRouteImport.update({
   id: '/gizlilik',
   path: '/gizlilik',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GizlilikPolitikasiRoute = GizlilikPolitikasiRouteImport.update({
+  id: '/gizlilik-politikasi',
+  path: '/gizlilik-politikasi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HesapSilmeRoute = HesapSilmeRouteImport.update({
+  id: '/hesap-silme',
+  path: '/hesap-silme',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KullanimKosullariRoute = KullanimKosullariRouteImport.update({
+  id: '/kullanim-kosullari',
+  path: '/kullanim-kosullari',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KullanimSartlariRoute = KullanimSartlariRouteImport.update({
@@ -171,6 +189,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteWithChildren
   '/gizlilik': typeof GizlilikRoute
+  '/gizlilik-politikasi': typeof GizlilikPolitikasiRoute
+  '/hesap-silme': typeof HesapSilmeRoute
+  '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
   '/sss': typeof SssRoute
   '/alim': typeof AuthenticatedAlimRoute
@@ -198,6 +219,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteWithChildren
   '/gizlilik': typeof GizlilikRoute
+  '/gizlilik-politikasi': typeof GizlilikPolitikasiRoute
+  '/hesap-silme': typeof HesapSilmeRoute
+  '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
   '/sss': typeof SssRoute
   '/alim': typeof AuthenticatedAlimRoute
@@ -227,6 +251,9 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/gizlilik': typeof GizlilikRoute
+  '/gizlilik-politikasi': typeof GizlilikPolitikasiRoute
+  '/hesap-silme': typeof HesapSilmeRoute
+  '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
   '/sss': typeof SssRoute
   '/_authenticated/alim': typeof AuthenticatedAlimRoute
@@ -256,6 +283,9 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/gizlilik'
+    | '/gizlilik-politikasi'
+    | '/hesap-silme'
+    | '/kullanim-kosullari'
     | '/kullanim-sartlari'
     | '/sss'
     | '/alim'
@@ -283,6 +313,9 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/gizlilik'
+    | '/gizlilik-politikasi'
+    | '/hesap-silme'
+    | '/kullanim-kosullari'
     | '/kullanim-sartlari'
     | '/sss'
     | '/alim'
@@ -311,6 +344,9 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/gizlilik'
+    | '/gizlilik-politikasi'
+    | '/hesap-silme'
+    | '/kullanim-kosullari'
     | '/kullanim-sartlari'
     | '/sss'
     | '/_authenticated/alim'
@@ -340,6 +376,9 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRouteWithChildren
   GizlilikRoute: typeof GizlilikRoute
+  GizlilikPolitikasiRoute: typeof GizlilikPolitikasiRoute
+  HesapSilmeRoute: typeof HesapSilmeRoute
+  KullanimKosullariRoute: typeof KullanimKosullariRoute
   KullanimSartlariRoute: typeof KullanimSartlariRoute
   SssRoute: typeof SssRoute
 }
@@ -372,6 +411,27 @@ declare module '@tanstack/react-router' {
       path: '/gizlilik'
       fullPath: '/gizlilik'
       preLoaderRoute: typeof GizlilikRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gizlilik-politikasi': {
+      id: '/gizlilik-politikasi'
+      path: '/gizlilik-politikasi'
+      fullPath: '/gizlilik-politikasi'
+      preLoaderRoute: typeof GizlilikPolitikasiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hesap-silme': {
+      id: '/hesap-silme'
+      path: '/hesap-silme'
+      fullPath: '/hesap-silme'
+      preLoaderRoute: typeof HesapSilmeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kullanim-kosullari': {
+      id: '/kullanim-kosullari'
+      path: '/kullanim-kosullari'
+      fullPath: '/kullanim-kosullari'
+      preLoaderRoute: typeof KullanimKosullariRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/kullanim-sartlari': {
@@ -593,6 +653,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
   GizlilikRoute: GizlilikRoute,
+  GizlilikPolitikasiRoute: GizlilikPolitikasiRoute,
+  HesapSilmeRoute: HesapSilmeRoute,
+  KullanimKosullariRoute: KullanimKosullariRoute,
   KullanimSartlariRoute: KullanimSartlariRoute,
   SssRoute: SssRoute,
 }

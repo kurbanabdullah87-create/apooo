@@ -10,6 +10,7 @@ import { flushQueue, pendingCount } from "@/lib/offline";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { useMe } from "@/hooks/use-me";
+import { clearClientStorage, userCacheKey } from "@/lib/security/appGuard";
 import { GlobalSearch } from "./GlobalSearch";
 import { QuickAdd } from "./QuickAdd";
 import { useAppointmentReminders, useDebtReminders } from "@/lib/reminders";
@@ -254,12 +255,14 @@ export function AppShell() {
   }, [path, activeJob, customers.data]);
 
   useEffect(() => {
-    const pathKey = `saha-usage:${me.data?.id ?? "guest"}`;
+    const userId = me.data?.id ?? "guest";
+    const pathKey = userCacheKey(userId, "usage");
+    const legacyPathKey = `saha-usage:${userId}`;
     let previousPath = path; let enteredAt = Date.now();
     const recordTime = () => {
       const elapsed = Math.max(0, Math.min(4 * 60 * 60_000, Date.now() - enteredAt));
       try {
-        const usage = JSON.parse(localStorage.getItem(pathKey) ?? "{}") as Record<string, number>;
+        const usage = JSON.parse(localStorage.getItem(pathKey) ?? localStorage.getItem(legacyPathKey) ?? "{}") as Record<string, number>;
         usage[previousPath] = (Number(usage[previousPath]) || 0) + elapsed;
         localStorage.setItem(pathKey, JSON.stringify(usage));
       } catch { /* local-only usage analytics are optional */ }
@@ -268,7 +271,7 @@ export function AppShell() {
     recordTime();
     return () => {
       const elapsed = Math.max(0, Math.min(4 * 60 * 60_000, Date.now() - enteredAt));
-      try { const usage = JSON.parse(localStorage.getItem(pathKey) ?? "{}") as Record<string, number>; usage[path] = (Number(usage[path]) || 0) + elapsed; localStorage.setItem(pathKey, JSON.stringify(usage)); } catch { /* optional */ }
+      try { const usage = JSON.parse(localStorage.getItem(pathKey) ?? localStorage.getItem(legacyPathKey) ?? "{}") as Record<string, number>; usage[path] = (Number(usage[path]) || 0) + elapsed; localStorage.setItem(pathKey, JSON.stringify(usage)); } catch { /* optional */ }
     };
   }, [path, me.data?.id]);
 
@@ -289,7 +292,7 @@ export function AppShell() {
       const last = readUserActivity(userId);
       if (last && Date.now() - last >= maxIdle) {
         ending = true;
-        void supabase.auth.signOut({ scope: "local" }).finally(() => toast.info("Güvenlik için oturum kapatıldı. Yeniden giriş yapın."));
+        void supabase.auth.signOut({ scope: "local" }).finally(() => { clearClientStorage(); toast.info("Güvenlik için oturum kapatıldı. Yeniden giriş yapın."); });
         return;
       }
       markUserActivity(userId);

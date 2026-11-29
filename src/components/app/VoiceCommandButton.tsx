@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { sanitizeText } from "@/lib/security/appGuard";
 
 interface RecognitionResult { transcript: string }
 interface RecognitionEvent { resultIndex: number; results: ArrayLike<ArrayLike<RecognitionResult> & { isFinal: boolean }> }
@@ -33,7 +34,7 @@ export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => 
       return;
     }
     if (normalized.startsWith("not ekle ")) {
-      const note = command.slice("not ekle ".length).trim();
+      const note = sanitizeText(command.slice("not ekle ".length));
       if (!note) { toast.error("Not metni boş olamaz."); return; }
       try { localStorage.setItem("panel_note", note); window.dispatchEvent(new Event("saha-panel-note")); toast.success("Not panelde kaydedildi."); }
       catch { toast.error("Not bu cihazda saklanamadı."); }

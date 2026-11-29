@@ -1,9 +1,10 @@
-const CACHE_NAME = "saha-static-v2";
+const CACHE_NAME = "saha-static-v3";
+const OFFLINE_URL = "/offline.html";
 const ASSET_PATH = /^\/assets\/.*-[\w-]+\.(?:js|css|png|svg|woff2?)$/;
 
 self.addEventListener("install", (event) => {
   // Keep an update in the waiting state until the user accepts the in-app prompt.
-  event.waitUntil(caches.open(CACHE_NAME));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(OFFLINE_URL).catch(() => undefined)));
 });
 
 self.addEventListener("message", (event) => {
@@ -45,7 +46,15 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || !ASSET_PATH.test(url.pathname)) return;
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(async () =>
+      (await caches.open(CACHE_NAME)).match(OFFLINE_URL) ?? Response.error(),
+    ));
+    return;
+  }
+  if (!ASSET_PATH.test(url.pathname)) return;
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { pageHead, useSaveRecord } from "@/lib/work";
 import { formatTL } from "@/lib/finance";
 import { useMe } from "@/hooks/use-me";
+import { safeJsonParse, userCacheKey } from "@/lib/security/appGuard";
 
 export const Route = createFileRoute("/_authenticated/hesaplayici")({
   head: () => pageHead("İş Hesaplayıcı", "İş maliyeti, kâr marjı ve KDV tahmini."),
@@ -29,12 +30,14 @@ function JobCalculator() {
   const [vat, setVat] = useState("20");
   const [vatIncluded, setVatIncluded] = useState(false);
   const canUseHistory = Boolean(me.data?.canUseFeature("hesaplayici_gecmis"));
+  const historyKey = userCacheKey(me.data?.id ?? "local", "cost-history");
+  const legacyHistoryKey = `saha.cost-history:${me.data?.id ?? "local"}`;
   const [history, setHistory] = useState<Calculation[]>(() => {
-    try { const saved = JSON.parse(localStorage.getItem(`saha.cost-history:${me.data?.id ?? "local"}`) ?? "[]") as Calculation[]; return Array.isArray(saved) ? saved.slice(0, 10) : []; } catch { return []; }
+    try { const saved = safeJsonParse<Calculation[]>(localStorage.getItem(historyKey) ?? localStorage.getItem(legacyHistoryKey) ?? "[]"); return Array.isArray(saved) ? saved.slice(0, 10) : []; } catch { return []; }
   });
   useEffect(() => {
-    try { const saved = JSON.parse(localStorage.getItem(`saha.cost-history:${me.data?.id ?? "local"}`) ?? "[]") as Calculation[]; setHistory(Array.isArray(saved) ? saved.slice(0, 10) : []); } catch { setHistory([]); }
-  }, [me.data?.id]);
+    try { const saved = safeJsonParse<Calculation[]>(localStorage.getItem(historyKey) ?? localStorage.getItem(legacyHistoryKey) ?? "[]"); setHistory(Array.isArray(saved) ? saved.slice(0, 10) : []); } catch { setHistory([]); }
+  }, [historyKey, legacyHistoryKey]);
   const result = useMemo(() => {
     const materialCost = fieldNumber(materials); const laborCost = fieldNumber(hours) * fieldNumber(hourly); const equipmentCost = fieldNumber(equipment);
     const cost = materialCost + laborCost + equipmentCost; const marginRate = Math.min(89, fieldNumber(margin)) / 100;
@@ -45,7 +48,7 @@ function JobCalculator() {
     if (!canUseHistory) return void toast.error("Hesaplama geçmişi Premium özelliğidir.");
     const row: Calculation = { id: crypto.randomUUID(), date: new Date().toISOString(), name: name.trim() || "İş maliyeti", materials: fieldNumber(materials), labor: fieldNumber(hours) * fieldNumber(hourly), equipment: fieldNumber(equipment), margin: fieldNumber(margin), vat: fieldNumber(vat), cost: result.cost, profit: result.profit, net: result.net, gross: result.gross };
     const next = [row, ...history].slice(0, 10); setHistory(next);
-    try { localStorage.setItem(`saha.cost-history:${me.data?.id ?? "local"}`, JSON.stringify(next)); toast.success("Hesaplama bu cihazda saklandı."); } catch { toast.error("Hesaplama cihazda saklanamadı."); }
+    try { localStorage.setItem(historyKey, JSON.stringify(next)); toast.success("Hesaplama bu cihazda saklandı."); } catch { toast.error("Hesaplama cihazda saklanamadı."); }
   }
   function saveAsTemplate() {
     if (!canUseHistory) return void toast.error("İş şablonları Premium özelliğidir.");
@@ -65,7 +68,7 @@ function JobCalculator() {
       <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={vatIncluded} onChange={(e) => setVatIncluded(e.target.checked)}/>Gösterilen satış fiyatı KDV dahil olsun</label>
     </section>
     <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-primary">Tahmini sonuç</p><h2 className="mt-1 text-xl font-bold">{formatTL(vatIncluded ? result.gross : result.net)}</h2><p className="text-xs text-muted-foreground">{vatIncluded ? "KDV dahil satış fiyatı" : "KDV hariç satış fiyatı"}</p></div><span className="rounded-full bg-emerald-500/10 px-3 py-1 text-sm font-semibold text-emerald-700 dark:text-emerald-300">Kâr {formatTL(result.profit)}</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Maliyet",result.cost],["Kâr",result.profit],["KDV",result.vatAmount],["KDV dahil",result.gross]].map(([label,value])=><div key={String(label)} className="rounded-xl border bg-background p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="num mt-1 break-words text-sm font-bold">{formatTL(Number(value))}</p></div>)}</div><div className="flex flex-wrap gap-2">{canUseHistory && <><Button type="button" variant="outline" onClick={remember}><Save/>Hesaplamayı sakla</Button><Button type="button" onClick={saveAsTemplate} disabled={saveTemplate.isPending}><Save/>{saveTemplate.isPending ? "Kaydediliyor…" : "İş şablonuna kaydet"}</Button></>}</div><p className="text-[11px] text-muted-foreground">{canUseHistory ? "Bu hesaplama tahmin içindir; vergi/fatura ve gerçek satış fiyatı yerine geçmez." : "Hesaplama ücretsiz; geçmiş ve iş şablonuna kaydetme Premium ayrıntısıdır."}</p></section>
-    {canUseHistory && history.length > 0 && <section className="space-y-2 rounded-2xl border bg-card p-4"><div className="flex items-center justify-between"><h2 className="font-semibold">Son 10 hesaplama · bu cihaz</h2><Button variant="ghost" size="sm" onClick={() => { setHistory([]); try { localStorage.removeItem(`saha.cost-history:${me.data?.id ?? "local"}`); } catch { /* optional local storage */ } }}><Trash2/>Temizle</Button></div>{history.map((row)=><div key={row.id} className="flex items-center gap-3 border-t py-2 text-sm"><span className="min-w-0 flex-1 truncate">{row.name}<span className="ml-2 text-xs text-muted-foreground">{new Date(row.date).toLocaleDateString("tr-TR")}</span></span><strong className="num">{formatTL(row.gross)}</strong></div>)}</section>}
+    {canUseHistory && history.length > 0 && <section className="space-y-2 rounded-2xl border bg-card p-4"><div className="flex items-center justify-between"><h2 className="font-semibold">Son 10 hesaplama · bu cihaz</h2><Button variant="ghost" size="sm" onClick={() => { setHistory([]); try { localStorage.removeItem(historyKey); localStorage.removeItem(legacyHistoryKey); } catch { /* optional local storage */ } }}><Trash2/>Temizle</Button></div>{history.map((row)=><div key={row.id} className="flex items-center gap-3 border-t py-2 text-sm"><span className="min-w-0 flex-1 truncate">{row.name}<span className="ml-2 text-xs text-muted-foreground">{new Date(row.date).toLocaleDateString("tr-TR")}</span></span><strong className="num">{formatTL(row.gross)}</strong></div>)}</section>}
   </div>;
 }
 

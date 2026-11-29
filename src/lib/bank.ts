@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { isPositiveAmount, safeJsonParse, sanitizeText } from "@/lib/security/appGuard";
 import type { ImportedBankMovement } from "@/lib/bank-statement";
 
 export type BankDirection = "incoming" | "outgoing";
@@ -147,7 +148,7 @@ async function decryptVault(ownerId: string, passphrase: string, encrypted: Encr
   if (encrypted.version !== 1) throw new Error("Kasa biçimi desteklenmiyor.");
   const key = await deriveKey(passphrase, base64ToBytes(encrypted.salt));
   const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(encrypted.iv), additionalData: vaultAad(ownerId) }, key, base64ToBytes(encrypted.ciphertext));
-  const parsed = JSON.parse(decoder.decode(plaintext)) as BankVault;
+  const parsed = safeJsonParse<BankVault>(decoder.decode(plaintext));
   if (!Array.isArray(parsed.accounts) || !Array.isArray(parsed.transactions)) throw new Error("Kasa verisi doğrulanamadı.");
   if (rememberKey) keyCache.set(ownerId, key);
   return parsed;
@@ -159,7 +160,7 @@ async function readVault(ownerId: string): Promise<BankVault> {
   if (!encrypted || !key) throw new Error("Kişisel kasanın kilidini aç.");
   try {
     const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(encrypted.iv), additionalData: vaultAad(ownerId) }, key, base64ToBytes(encrypted.ciphertext));
-    const parsed = JSON.parse(decoder.decode(plaintext)) as BankVault;
+  const parsed = safeJsonParse<BankVault>(decoder.decode(plaintext));
     if (!Array.isArray(parsed.accounts) || !Array.isArray(parsed.transactions)) throw new Error("Kasa verisi doğrulanamadı.");
     return { ...parsed, documents: Array.isArray(parsed.documents) ? parsed.documents : [] };
   } catch {
@@ -201,7 +202,7 @@ function parseEncryptedBankBackup(value: unknown): EncryptedVaultBackup {
 export async function inspectEncryptedBankBackup(ownerId: string, file: File, passphrase: string) {
   if (file.size > 105 * 1024 * 1024) throw new Error("Şifreli yedek en fazla 100 MB olabilir.");
   let backup: EncryptedVaultBackup;
-  try { backup = parseEncryptedBankBackup(JSON.parse(await file.text()) as unknown); }
+  try { backup = parseEncryptedBankBackup(safeJsonParse(await file.text())); }
   catch (error) { throw new Error(error instanceof Error ? error.message : "Yedek dosyası okunamadı."); }
   const data = await decryptVault(ownerId, passphrase, backup.vault, false);
   if (data.accounts.length > 2_000 || data.transactions.length > 500_000 || (data.documents?.length ?? 0) > 10_000) throw new Error("Yedekteki kayıt sayısı güvenli sınırın üzerinde.");
@@ -641,10 +642,11 @@ export function useAddBankMovement(ownerId: string | null | undefined, accountId
   return useMutation({
     mutationFn: async (input: BankMovementInput) => {
       if (!ownerId) throw new Error("Oturum gerekli");
+      if (!isPositiveAmount(input.amount)) throw new Error("Tutar sıfırdan büyük olmalı.");
       const vault = await readVault(ownerId);
       const account = accountId ? vault.accounts.find((candidate) => candidate.id === accountId) : vault.accounts[0];
       if (!account) throw new Error("Önce kişisel hesap kasasını oluşturup kilidini aç.");
-      vault.transactions.unshift({ id: crypto.randomUUID(), owner_id: ownerId, account_id: account.id, direction: input.direction, amount: input.amount, date: input.date, counterparty: input.counterparty, description: input.description, type: "diger", status: "completed", source: "manual", created_at: new Date().toISOString() });
+      vault.transactions.unshift({ id: crypto.randomUUID(), owner_id: ownerId, account_id: account.id, direction: input.direction, amount: input.amount, date: input.date, counterparty: sanitizeText(input.counterparty).slice(0, 120), description: sanitizeText(input.description).slice(0, 500), type: "diger", status: "completed", source: "manual", created_at: new Date().toISOString() });
       await writeVault(ownerId, vault);
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["bank-movements", ownerId] }); toast.success("Hareket bu cihazdaki şifreli kasaya kaydedildi"); },

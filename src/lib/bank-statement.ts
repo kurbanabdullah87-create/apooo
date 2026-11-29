@@ -1,4 +1,5 @@
 import type { BankDirection } from "@/lib/bank";
+import { isPositiveAmount, isValidTurkishIban, sanitizeText } from "@/lib/security/appGuard";
 
 export interface ImportedBankMovement {
   direction: BankDirection;
@@ -80,8 +81,9 @@ export function extractStatementDetails(text: string) {
     ["İşlem açıklaması", /(?:açıklama|işlem açıklaması|description|not)\s*[:：=-]\s*([^|;]{2,240})/i],
   ];
   for (const [label, pattern] of labeled) {
-    const value = pattern.exec(source)?.[1]?.replace(/\s+/g, " ").trim();
+    const value = sanitizeText(pattern.exec(source)?.[1]?.replace(/\s+/g, " ").trim());
     if (value) fields[label] = value.slice(0, 240);
+    if (label === "Karşı taraf IBAN" && value && !isValidTurkishIban(value)) delete fields[label];
   }
   const typePatterns: Array<[RegExp, string]> = [
     [/\bfast\b/i, "FAST transferi"], [/\beft\b/i, "EFT"], [/\bswift\b/i, "SWIFT"],
@@ -158,14 +160,14 @@ function parseCsv(text: string): ImportedBankMovement[] {
   const rows: ImportedBankMovement[] = [];
   for (const line of lines.slice(1)) {
     const cells = splitCsvLine(line, delimiter);
-    const get = (i: number) => i >= 0 ? cells[i] ?? "" : "";
+    const get = (i: number) => i >= 0 ? sanitizeText(cells[i] ?? "") : "";
     const date = parseDate(get(dateIndex), get(timeIndex));
     if (!date) continue;
     const debit = parseAmount(get(debitIndex));
     const credit = parseAmount(get(creditIndex));
     const signed = parseAmount(get(amountIndex));
     const rawAmount = credit && credit !== 0 ? Math.abs(credit) : debit && debit !== 0 ? -Math.abs(debit) : signed;
-    if (rawAmount === null || rawAmount === 0) continue;
+    if (rawAmount === null || !isPositiveAmount(Math.abs(rawAmount))) continue;
     const description = get(descriptionIndex).slice(0, 500);
     const counterparty = get(counterpartyIndex).slice(0, 120);
     const directionText = normalize(`${get(directionIndex)} ${description}`);
@@ -179,7 +181,8 @@ function parseCsv(text: string): ImportedBankMovement[] {
       if (value) sourceFields[label] = value.slice(0, 240);
     }
     const direction = rawAmount < 0 || (explicitlyOutgoing && !explicitlyIncoming) ? "outgoing" : "incoming";
-    const iban = get(ibanIndex) || /\bTR\d{24}\b/i.exec(line)?.[0] || "";
+    const candidateIban = get(ibanIndex) || /\bTR\d{24}\b/i.exec(line)?.[0] || "";
+    const iban = isValidTurkishIban(candidateIban) ? candidateIban.replace(/[\s-]/g, "").toUpperCase() : "";
     const valueDate = get(valueDateIndex) ? parseDate(get(valueDateIndex)) ?? undefined : undefined;
     rows.push({ direction, amount: Math.abs(rawAmount), date, counterparty, description,
       ...(get(referenceIndex) ? { reference: get(referenceIndex).slice(0, 120) } : {}),
@@ -201,11 +204,11 @@ function parseCsv(text: string): ImportedBankMovement[] {
 function parseOfx(text: string): ImportedBankMovement[] {
   const blocks = text.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>|<STMTTRN>[\s\S]*?(?=<STMTTRN>|<\/BANKTRANLIST>)/gi) ?? [];
   return blocks.flatMap((block) => {
-    const value = (tag: string) => new RegExp(`<${tag}>([^<\\r\\n]+)`, "i").exec(block)?.[1]?.trim() ?? "";
+    const value = (tag: string) => sanitizeText(new RegExp(`<${tag}>([^<\\r\\n]+)`, "i").exec(block)?.[1]?.trim() ?? "");
     const amount = parseAmount(value("TRNAMT"));
     const rawDate = value("DTPOSTED");
     const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2}))?/.exec(rawDate);
-    if (amount === null || !match) return [];
+    if (amount === null || !isPositiveAmount(Math.abs(amount)) || !match) return [];
     const date = `${match[1]}-${match[2]}-${match[3]}${match[4] ? `T${match[4]}:${match[5]}:${match[6]}` : ""}`;
     const description = (value("NAME") || value("MEMO")).slice(0, 500);
     const fitid = value("FITID");
@@ -216,11 +219,11 @@ function parseOfx(text: string): ImportedBankMovement[] {
 
 function parseQif(text: string): ImportedBankMovement[] {
   return text.split(/^\^\s*$/m).flatMap((block) => {
-    const field = (key: string) => new RegExp(`^${key}(.+)$`, "m").exec(block)?.[1]?.trim() ?? "";
+    const field = (key: string) => sanitizeText(new RegExp(`^${key}(.+)$`, "m").exec(block)?.[1]?.trim() ?? "");
     const rawAmount = parseAmount(field("T"));
     const dateRaw = field("D");
     const date = parseDate(dateRaw.replace(/['-]/g, "/"));
-    if (rawAmount === null || !date) return [];
+    if (rawAmount === null || !isPositiveAmount(Math.abs(rawAmount)) || !date) return [];
     const reference = field("N");
     const payee = field("P");
     const memo = field("M");
@@ -300,7 +303,7 @@ export async function parseBankStatementFile(file: File): Promise<ImportedBankMo
     const selected = amounts.length > 1 ? amounts[amounts.length - 2] : amounts[0];
     if (!selected) continue;
     const signed = parseAmount(selected.value);
-    if (signed === null || signed === 0) continue;
+    if (signed === null || !isPositiveAmount(Math.abs(signed))) continue;
     const normalizedLine = normalize(line);
     const direction = signed < 0 || outgoingWords.test(normalizedLine)
       ? "outgoing"
@@ -309,7 +312,7 @@ export async function parseBankStatementFile(file: File): Promise<ImportedBankMo
     const sender = /(?:gönderen|gönderici|alıcı|karşı taraf|lehdar)\s*[:：-]\s*([^|;]+)/i.exec(line)?.[1]?.trim() ?? "";
     let description = line.replace(datePattern, " ");
     for (const amount of amounts) description = description.replace(amount.value, " ");
-    description = description.replace(/\s+/g, " ").trim().slice(0, 500);
+    description = sanitizeText(description.replace(/\s+/g, " ").trim()).slice(0, 500);
     const balance = amounts.length > 1 ? parseAmount(amounts[amounts.length - 1]?.value ?? "") : null;
     const iban = /\bTR\d{24}\b/i.exec(line)?.[0];
     const reference = /(?:referans|dekont|islem no)\s*[:：-]\s*([\w/-]+)/i.exec(line)?.[1];

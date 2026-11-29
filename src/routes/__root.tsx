@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -19,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { initializeOffline } from "@/lib/pwa";
 import { clearQueriesForIdentityChange } from "@/lib/auth-cache";
 import { markUserActivity } from "@/lib/auth-activity";
+import { clearClientStorage, installAppGuards } from "@/lib/security/appGuard";
 import { LanguageProvider } from "@/lib/language";
 
 function NotFoundComponent() {
@@ -110,8 +112,10 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const routeHref = useRouterState({ select: (state) => state.location.href });
 
   useEffect(() => {
+    installAppGuards();
     try {
       document.documentElement.dataset.fieldMode = localStorage.getItem("saha-field-mode") === "sunlight" ? "sunlight" : "standard";
     } catch { /* Device storage can be disabled. */ }
@@ -125,6 +129,7 @@ function RootComponent() {
       const nextUserId = session?.user.id ?? null;
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED" && event !== "TOKEN_REFRESHED") return;
       if (event === "SIGNED_IN" && nextUserId) markUserActivity(nextUserId);
+      if (event === "SIGNED_OUT") clearClientStorage();
       clearQueriesForIdentityChange(queryClient, currentUserId, nextUserId, event);
       currentUserId = nextUserId;
       router.invalidate();
@@ -132,6 +137,17 @@ function RootComponent() {
     });
     return () => data.subscription.unsubscribe();
   }, [router, queryClient]);
+
+  useEffect(() => {
+    history.pushState({ sahaBackTrap: true }, "", window.location.href);
+    const onBack = () => {
+      if (!document.querySelector('[role="dialog"][data-state="open"], [data-vaul-drawer][data-state="open"]')) return;
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      history.pushState({ sahaBackTrap: true }, "", window.location.href);
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, [routeHref]);
 
   return (
     <QueryClientProvider client={queryClient}>

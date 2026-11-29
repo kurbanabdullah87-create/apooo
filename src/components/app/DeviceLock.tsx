@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { verifyPin, verifyBiometric } from "@/lib/device-lock";
 import { supabase } from "@/integrations/supabase/client";
+import { clearClientStorage } from "@/lib/security/appGuard";
 export function DeviceLock({ user }: { user: string }) {
   const [locked, setLocked] = useState(false);
   const [pin, setPin] = useState("");
@@ -92,7 +93,7 @@ export function DeviceLock({ user }: { user: string }) {
             Parmak izi / FaceID
           </Button>
         )}
-        <Button type="button" variant="ghost" onClick={() => void supabase.auth.signOut()}>
+        <Button type="button" variant="ghost" onClick={() => void supabase.auth.signOut({ scope: "local" }).finally(clearClientStorage)}>
           Hesaptan çık
         </Button>
       </form>

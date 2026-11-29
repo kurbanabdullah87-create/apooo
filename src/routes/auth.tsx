@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { InstallButton } from "@/components/app/InstallButton";
 import { TurnstileCaptcha } from "@/components/app/TurnstileCaptcha";
 import { supabase } from "@/integrations/supabase/client";
+import { safeJsonParse } from "@/lib/security/appGuard";
 import { LanguageSelect, useLanguage } from "@/lib/language";
 import { getRememberMe, setRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
 import { normalizeUsername, USERNAME_RE, usernameToEmail } from "@/lib/username";
@@ -70,7 +71,7 @@ function AuthPage() {
     const key = `login-attempts:${email.trim().toLowerCase()}`;
     const read = () => {
       try {
-        const state = JSON.parse(localStorage.getItem(key) || "null") as { failures?: number; until?: number } | null;
+        const state = safeJsonParse<{ failures?: number; until?: number } | null>(localStorage.getItem(key) || "null");
         if (state?.failures && (state.until ?? 0) > 0 && (state.until ?? 0) <= Date.now()) localStorage.removeItem(key);
         setLoginCooldown(state?.failures && (state.until ?? 0) > Date.now() ? Math.ceil(((state.until ?? 0) - Date.now()) / 1000) : 0);
       } catch { setLoginCooldown(0); }
@@ -139,7 +140,7 @@ function AuthPage() {
     const attemptKey = `login-attempts:${address}`;
     if (mode === "login") {
       try {
-        const state = JSON.parse(localStorage.getItem(attemptKey) || "null") as { failures?: number; until?: number } | null;
+        const state = safeJsonParse<{ failures?: number; until?: number } | null>(localStorage.getItem(attemptKey) || "null");
         if (state?.failures && (state.until ?? 0) > Date.now()) return;
       } catch { /* Ignore malformed local state and proceed with server auth. */ }
     }
@@ -219,7 +220,7 @@ function AuthPage() {
         setShowPassword(false);
         if (!rateLimited && /invalid login credentials|invalid_grant|email not confirmed/.test(message)) {
           try {
-            const previous = JSON.parse(localStorage.getItem(attemptKey) || "null") as { failures?: number } | null;
+            const previous = safeJsonParse<{ failures?: number } | null>(localStorage.getItem(attemptKey) || "null");
             const failures = (previous?.failures ?? 0) + 1;
             localStorage.setItem(attemptKey, JSON.stringify({ failures, until: failures >= 5 ? Date.now() + 60_000 : 0 }));
           } catch { /* Server-side rate limiting remains authoritative. */ }

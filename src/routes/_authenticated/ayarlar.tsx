@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { InstallButton } from "@/components/app/InstallButton";
 import { useMe } from "@/hooks/use-me";
+import { clearClientStorage } from "@/lib/security/appGuard";
 import { useRecords, useSaveRecord, pageHead, type Payload } from "@/lib/work";
 import { useCustomers, useExpenses, useTemplates, useUpsert, useTransactions } from "@/lib/data";
 import { createApprentice } from "@/lib/team.functions";
@@ -327,6 +328,7 @@ function Settings() {
         className="w-full"
         onClick={async () => {
           await supabase.auth.signOut();
+          clearClientStorage();
           qc.clear();
           navigate({ to: "/auth" });
         }}

@@ -24,7 +24,8 @@ async function tableExists(tx, name) {
 }
 
 async function applyMigration(tx, file, label) {
-  const sql = await readFile(resolve(root, "drizzle/migrations", file), "utf8");
+  const sqlPath = file.startsWith("supabase/") ? resolve(root, file) : resolve(root, "drizzle/migrations", file);
+  const sql = await readFile(sqlPath, "utf8");
   await tx.unsafe(sql).simple();
   console.log(`[db:migrate] Applied ${label}.`);
 }
@@ -658,6 +659,8 @@ try {
     } else {
       console.log("[db:migrate] App branding storage and access are ready.");
     }
+
+    await applyMigration(tx, "supabase/security_hardening.sql", "supabase/security_hardening");
 
   });
 
