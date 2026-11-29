@@ -36,5 +36,5 @@
   <path d="M82 102V92M90 102V86M98 102V96M106 102V81M80 102h28" stroke="url(#amber)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="64" cy="64" r="11.5" fill="#07151F" filter="url(#shadow)"/>
   <circle cx="64" cy="64" r="10" fill="#F3FCFF"/>
-  <path d="M68.3 60.8c-.9-1-2.1-1.5-3.7-1.5-2.3 0-3.8 1.2-3.8 2.9 0 4.3 7.8 1.7 7.8 6 0 1.8-1.7 3.1-4.2 3.1-1.6 0-3-.5-4-1.5M64.5 57v14" stroke="#137D75" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M68.3 60.8c-.9-1-2.1-1.5-3.7-1.5-2.3 0-3.8 1.2-3.8 2.9 0 1.8 1.5 2.5 4 3.1 2.4.6 3.8 1.4 3.8 3.1 0 1.8-1.6 3-4.1 3-1.7 0-3.1-.5-4.2-1.6" stroke="#137D75" stroke-width="2.4" stroke-linecap="round"/>
 </svg>
