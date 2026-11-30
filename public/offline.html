@@ -2,10 +2,121 @@
 <html lang="tr">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0c1d20">
-    <title>Bağlantı yok · Yevmiye & Finans</title>
-    <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#080d0d;color:#eef7f5;font:16px system-ui,sans-serif}.card{max-width:32rem;margin:1rem;padding:2rem;border:1px solid #293735;border-radius:1.5rem;background:#111918}h1{font-size:1.4rem}p{color:#a8b9b5;line-height:1.6}button{margin-top:1rem;padding:.7rem 1rem;border:0;border-radius:.75rem;background:#37cbb2;color:#04110f;font-weight:700}</style>
+    <title>Çevrimdışı · Yevmiye &amp; Finans</title>
+    <style>
+      :root{color-scheme:dark;font:15px system-ui,sans-serif;background:#080d0d;color:#eef7f5}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:clamp(1rem,4vw,2.5rem)}main{max-width:58rem;margin:auto}.card{border:1px solid #293735;border-radius:1.2rem;background:#111918;padding:1.2rem;margin:1rem 0}.muted{color:#a8b9b5;line-height:1.6}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.75rem}.metric{padding:1rem;border:1px solid #293735;border-radius:.9rem}.metric strong{display:block;font-size:1.4rem;font-variant-numeric:tabular-nums}.row{display:flex;justify-content:space-between;gap:1rem;padding:.8rem 0;border-bottom:1px solid #293735}.row:last-child{border:0}.amount{font-variant-numeric:tabular-nums;white-space:nowrap}button,a{display:inline-flex;align-items:center;justify-content:center;min-height:2.8rem;padding:.7rem 1rem;border:0;border-radius:.75rem;background:#37cbb2;color:#04110f;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;margin:.25rem .4rem .25rem 0}button.secondary{background:#202d2b;color:#eef7f5}h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:0}
+    </style>
   </head>
-  <body><main class="card"><h1>İnternet bağlantısı yok</h1><p>Finansal bilgiler güvenlik için bu cihazda çevrimdışı gösterilmiyor. Bağlantı geldiğinde yeniden deneyin.</p><button onclick="location.reload()">Yeniden dene</button></main></body>
+  <body>
+    <main>
+      <section class="card">
+        <h1>Çevrimdışı kullanım</h1>
+        <p class="muted">İnternet olmadan son eşitlenen müşteri, gelir ve gider kayıtlarını görüntüleyebilirsin. Çevrimdışı eklenen kayıtlar bağlantı gelince uygulamadan eşitlenir. Gösterilen bilgiler cihazdaki son kopyadır.</p>
+        <button id="open-app" class="secondary" type="button">Uygulamayı aç</button>
+        <button id="retry" type="button">Bağlantıyı yeniden dene</button>
+      </section>
+      <section class="card" aria-live="polite">
+        <h2>Bu cihazdaki kayıtlar</h2>
+        <p id="status" class="muted">Cihazdaki oturum ve kayıt önbelleği kontrol ediliyor…</p>
+        <div id="metrics" class="grid"></div>
+      </section>
+      <section class="card">
+        <h2>Son kayıtlar</h2>
+        <div id="records" class="muted">Kayıt yok.</div>
+      </section>
+    </main>
+    <script>
+      (() => {
+        const status = document.getElementById("status");
+        const metrics = document.getElementById("metrics");
+        const records = document.getElementById("records");
+        const money = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
+        const text = (value) => String(value ?? "").replace(/[<>\u0000-\u001f]/g, " ").trim();
+        const getUserId = () => {
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (!key || !/^sb-.+-auth-token$/.test(key)) continue;
+            try {
+              const saved = JSON.parse(localStorage.getItem(key) || "{}");
+              const id = saved.user?.id || saved.currentSession?.user?.id;
+              if (/^[0-9a-f]{8}-[0-9a-f-]{28}$/i.test(id || "")) return id;
+            } catch { /* Ignore malformed auth state. */ }
+          }
+          return null;
+        };
+        const loadRows = (userId, name) => {
+          const prefix = `saha.read.v1:${userId}:${name}`;
+          const unique = new Map();
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (!key?.startsWith(prefix)) continue;
+            try {
+              const rows = JSON.parse(localStorage.getItem(key) || "null");
+              if (!Array.isArray(rows)) continue;
+              for (const row of rows) if (row && typeof row === "object") unique.set(text(row.id) || `${key}:${unique.size}`, row);
+            } catch { /* Ignore malformed cache entries. */ }
+          }
+          return [...unique.values()];
+        };
+        const metric = (label, value) => {
+          const box = document.createElement("div"); box.className = "metric";
+          const strong = document.createElement("strong"); strong.textContent = value;
+          const caption = document.createElement("span"); caption.className = "muted"; caption.textContent = label;
+          box.append(strong, caption); metrics.append(box);
+        };
+        const showPendingCount = async (user) => {
+          try {
+            if (!indexedDB.databases) return;
+            const dbs = await indexedDB.databases();
+            if (!dbs.some((db) => db.name === "keyval-store")) return;
+            const request = indexedDB.open("keyval-store");
+            request.onsuccess = () => {
+              const db = request.result;
+              if (!db.objectStoreNames.contains("keyval")) { db.close(); return; }
+              const read = db.transaction("keyval", "readonly").objectStore("keyval").get("saha-queue");
+              read.onsuccess = () => {
+                const count = Array.isArray(read.result) ? read.result.filter((item) => item.user === user).length : 0;
+                metric("Eşitlenmeyi bekleyen", String(count)); db.close();
+              };
+              read.onerror = () => db.close();
+            };
+          } catch { /* Offline status remains available if IndexedDB is unavailable. */ }
+        };
+        const userId = getUserId();
+        if (!userId) {
+          status.textContent = "Bu cihazda açık bir kullanıcı oturumu bulunamadı. Çevrimdışı kayıtları göstermek için önce çevrimiçiyken giriş yap.";
+          return;
+        }
+        void showPendingCount(userId);
+        const customers = loadRows(userId, "customers");
+        const transactions = loadRows(userId, "transactions");
+        const expenses = loadRows(userId, "expenses");
+        metric("Müşteri", String(customers.length));
+        metric("Gelir kaydı", String(transactions.length));
+        metric("Gider kaydı", String(expenses.length));
+        const total = (rows) => rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+        metric("Önbellekteki gelir", money.format(total(transactions)));
+        metric("Önbellekteki gider", money.format(total(expenses)));
+        const recent = [...transactions.map((row) => ({ ...row, kind: "Gelir" })), ...expenses.map((row) => ({ ...row, kind: "Gider" }))]
+          .sort((a, b) => String(b.occurred_on || b.created_at || "").localeCompare(String(a.occurred_on || a.created_at || "")))
+          .slice(0, 12);
+        records.replaceChildren();
+        if (!recent.length) records.textContent = "Henüz çevrimdışı görüntülenebilen finans kaydı yok. Kayıtları internet varken bir kez aç.";
+        for (const row of recent) {
+          const line = document.createElement("div"); line.className = "row";
+          const label = document.createElement("span"); label.textContent = `${text(row.kind)} · ${text(row.title || row.description || row.customer_name || row.category) || "Kayıt"}`;
+          const value = document.createElement("span"); value.className = "amount"; value.textContent = money.format(Number(row.amount) || 0);
+          line.append(label, value); records.append(line);
+        }
+        status.textContent = "Son eşitlenen kayıtlar cihazdan gösteriliyor. Çevrimdışı değişiklikler, uygulama çevrimiçiyken açıldığında eşitlenir.";
+        document.getElementById("open-app").addEventListener("click", () => {
+          if (navigator.onLine) location.href = "/auth";
+          else status.textContent = "Uygulama oturumunu açmak için internet bağlantısı gerekir. Bu sayfadaki kayıtlar çevrimdışı görüntülenebilir.";
+        });
+        document.getElementById("retry").addEventListener("click", () => location.reload());
+      })();
+    </script>
+  </body>
 </html>

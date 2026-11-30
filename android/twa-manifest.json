@@ -1,0 +1,41 @@
+{
+  "packageId": "com.sahav2full.mobile",
+  "host": "sahav2full.vercel.app",
+  "name": "Yevmiye & Finans",
+  "launcherName": "Yevmiye Finans",
+  "display": "standalone",
+  "themeColor": "#0c1d20",
+  "themeColorDark": "#0c1d20",
+  "navigationColor": "#080d0d",
+  "navigationColorDark": "#080d0d",
+  "navigationDividerColor": "#293735",
+  "navigationDividerColorDark": "#293735",
+  "backgroundColor": "#080d0d",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://sahav2full.vercel.app/icon-512.png",
+  "maskableIconUrl": "https://sahav2full.vercel.app/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionCode": 1,
+  "appVersion": "1.0.0",
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://sahav2full.vercel.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://sahav2full.vercel.app/",
+  "minSdkVersion": 23,
+  "orientation": "any",
+  "fingerprints": [],
+  "additionalTrustedOrigins": []
+}
