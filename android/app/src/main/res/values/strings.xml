@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Yevmiyelerim</string>
+    <string name="title_activity_main">Yevmiyelerim</string>
+    <string name="package_name">com.sahav2.app</string>
+    <string name="custom_url_scheme">com.sahav2.app</string>
+</resources>

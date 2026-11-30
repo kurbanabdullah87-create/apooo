@@ -434,6 +434,14 @@ html[data-privacy-mode="true"] :is(.num, .tabular-nums) {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+html[data-native-shell="true"] {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+html[data-native-shell="true"] :is(button, [role="button"], nav a, header a) { user-select: none; }
+html[data-native-shell="true"] :is(input, textarea, [data-copyable]) { user-select: text; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

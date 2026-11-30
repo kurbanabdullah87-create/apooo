@@ -151,7 +151,7 @@ function AuthPage() {
       try {
         // Keep the callback on the exact origin where PKCE started. Browser
         // storage is origin-scoped, so forcing a Vercel alias here loses the verifier.
-        const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: `${window.location.origin}/auth/reset-password`, captchaToken: captchaToken || undefined });
+        const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: `${window.location.origin}/auth/reset-password`, ...(captchaToken ? { captchaToken } : {}) });
         if (error) throw error;
         setResetEmailSent(true);
       } catch (error) {
@@ -193,7 +193,7 @@ function AuthPage() {
           options: {
             data: { full_name: fullName, display_name: fullName },
             emailRedirectTo: `${window.location.origin}/auth/callback`,
-            captchaToken: captchaToken || undefined,
+            ...(captchaToken ? { captchaToken } : {}),
           },
         });
         if (error) throw error;
@@ -205,7 +205,7 @@ function AuthPage() {
         }
       } else {
         const loginEmail = legacy ? usernameToEmail(normalizeUsername(address)) : address;
-        const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: submittedPassword, options: { captchaToken: captchaToken || undefined } });
+        const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: submittedPassword, options: captchaToken ? { captchaToken } : {} });
         if (error) throw error;
         localStorage.removeItem(attemptKey);
         setPassword("");

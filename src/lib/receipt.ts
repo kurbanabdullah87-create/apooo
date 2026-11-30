@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import type { Customer } from "@/lib/data";
 import { formatDate, formatTL, profitBreakdown, type Tx } from "@/lib/finance";
 
@@ -278,6 +279,11 @@ export async function buildReceipt(opts: {
 }
 
 export async function shareOrDownload(file: File) {
+  if (Capacitor.isNativePlatform()) {
+    const { shareNativeFileOrText } = await import("@/lib/native/androidBridge");
+    await shareNativeFileOrText({ title: file.name, file });
+    return;
+  }
   const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
   if (nav.canShare?.({ files: [file] })) {
     try {

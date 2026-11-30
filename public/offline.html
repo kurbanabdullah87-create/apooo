@@ -28,7 +28,7 @@
       </section>
     </main>
     <script>
-      (() => {
+      void (async () => {
         const status = document.getElementById("status");
         const metrics = document.getElementById("metrics");
         const records = document.getElementById("records");
@@ -46,14 +46,36 @@
           }
           return null;
         };
-        const loadRows = (userId, name) => {
-          const prefix = `saha.read.v1:${userId}:${name}`;
+        const openOfflineDb = () => new Promise((resolve, reject) => {
+          const request = indexedDB.open("keyval-store");
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        const readOfflineValue = async (key) => {
+          const db = await openOfflineDb();
+          if (!db.objectStoreNames.contains("keyval")) { db.close(); return undefined; }
+          return new Promise((resolve, reject) => {
+            const request = db.transaction("keyval", "readonly").objectStore("keyval").get(key);
+            request.onsuccess = () => { resolve(request.result); db.close(); };
+            request.onerror = () => { reject(request.error); db.close(); };
+          });
+        };
+        const decodeCache = async (userId, saved) => {
+          if (!saved || saved.__sahaVault !== 1) return saved;
+          const key = await readOfflineValue(`saha-vault-key:${userId}`);
+          if (!key) return undefined;
+          const bytes = (value) => Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+          const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(saved.iv) }, key, bytes(saved.data));
+          return JSON.parse(new TextDecoder().decode(plaintext));
+        };
+        const loadRows = async (userId, name) => {
+          const prefixes = [`saha_cache_${userId}_read_${name}`, `saha.read.v1:${userId}:${name}`];
           const unique = new Map();
           for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
-            if (!key?.startsWith(prefix)) continue;
+            if (!key || !prefixes.some((prefix) => key.startsWith(prefix))) continue;
             try {
-              const rows = JSON.parse(localStorage.getItem(key) || "null");
+              const rows = await decodeCache(userId, JSON.parse(localStorage.getItem(key) || "null"));
               if (!Array.isArray(rows)) continue;
               for (const row of rows) if (row && typeof row === "object") unique.set(text(row.id) || `${key}:${unique.size}`, row);
             } catch { /* Ignore malformed cache entries. */ }
@@ -68,20 +90,8 @@
         };
         const showPendingCount = async (user) => {
           try {
-            if (!indexedDB.databases) return;
-            const dbs = await indexedDB.databases();
-            if (!dbs.some((db) => db.name === "keyval-store")) return;
-            const request = indexedDB.open("keyval-store");
-            request.onsuccess = () => {
-              const db = request.result;
-              if (!db.objectStoreNames.contains("keyval")) { db.close(); return; }
-              const read = db.transaction("keyval", "readonly").objectStore("keyval").get("saha-queue");
-              read.onsuccess = () => {
-                const count = Array.isArray(read.result) ? read.result.filter((item) => item.user === user).length : 0;
-                metric("Eşitlenmeyi bekleyen", String(count)); db.close();
-              };
-              read.onerror = () => db.close();
-            };
+            const queue = await decodeCache(user, await readOfflineValue(`saha-queue:${user}`));
+            metric("Eşitlenmeyi bekleyen", String(Array.isArray(queue) ? queue.length : 0));
           } catch { /* Offline status remains available if IndexedDB is unavailable. */ }
         };
         const userId = getUserId();
@@ -90,9 +100,7 @@
           return;
         }
         void showPendingCount(userId);
-        const customers = loadRows(userId, "customers");
-        const transactions = loadRows(userId, "transactions");
-        const expenses = loadRows(userId, "expenses");
+        const [customers, transactions, expenses] = await Promise.all([loadRows(userId, "customers"), loadRows(userId, "transactions"), loadRows(userId, "expenses")]);
         metric("Müşteri", String(customers.length));
         metric("Gelir kaydı", String(transactions.length));
         metric("Gider kaydı", String(expenses.length));

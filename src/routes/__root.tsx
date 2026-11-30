@@ -116,6 +116,9 @@ function RootComponent() {
 
   useEffect(() => {
     installAppGuards();
+    void import("@/lib/security/wafGuard").then(({ installFetchFirewall }) => installFetchFirewall());
+    void import("@/lib/security/domShield").then(({ installDomShield }) => installDomShield());
+    void import("@/lib/native/androidBridge").then(({ initNativeAndroid }) => initNativeAndroid());
     try {
       document.documentElement.dataset.fieldMode = localStorage.getItem("saha-field-mode") === "sunlight" ? "sunlight" : "standard";
     } catch { /* Device storage can be disabled. */ }

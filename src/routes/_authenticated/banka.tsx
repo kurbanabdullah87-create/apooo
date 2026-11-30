@@ -114,9 +114,9 @@ function BankPremium() {
     const names = new Map(customers.data.map((customer) => [customer.id, customer.name]));
     const payments = transactions.data.filter((row) => row.kind === "payment").flatMap((row) => {
       const customerName = names.get(row.customer_id);
-      return customerName ? [{ id: row.id, kind: "customer_payment" as const, direction: "incoming" as const, counterparty: customerName, customer_id: row.customer_id, amount: Number(row.amount), date: row.occurred_on, method: row.method, description: row.description }] : [];
+      return customerName ? [{ id: row.id, kind: "customer_payment" as const, direction: "incoming" as const, counterparty: customerName, customer_id: row.customer_id, amount: Number(row.amount), date: row.occurred_on, ...(row.method !== undefined ? { method: row.method } : {}), ...(row.description !== undefined ? { description: row.description } : {}) }] : [];
     });
-    const outgoing = expenses.data.map((row) => ({ id: row.id, kind: "expense" as const, direction: "outgoing" as const, counterparty: row.category, amount: Number(row.amount), date: row.occurred_on, description: row.description }));
+    const outgoing = expenses.data.map((row) => ({ id: row.id, kind: "expense" as const, direction: "outgoing" as const, counterparty: row.category, amount: Number(row.amount), date: row.occurred_on, ...(row.description !== undefined ? { description: row.description } : {}) }));
     void syncFinanceMovementsToBankVault(ownerId, [...payments, ...outgoing]).then((linked) => {
       if (!linked) return;
       void queryClient.invalidateQueries({ queryKey: ["bank-accounts", ownerId] });

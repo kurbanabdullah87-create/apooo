@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDownUp, CircleHelp, Loader2, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CURRENCY_OPTIONS, currencyLabel, fetchPairHistory, fetchPairRate, formatCurrency, supportedCurrencyOptions, type CurrencyCode, type RatePoint } from "@/lib/currency";
+import { CURRENCY_OPTIONS, currencyLabel, fetchPairHistory, fetchPairRate, formatCurrency, supportedCurrencyOptions, type CurrencyCode, type PairRate, type RatePoint } from "@/lib/currency";
 
 const RANGES = [
   { label: "1G", days: 1 },
@@ -95,12 +95,12 @@ export function CurrencyConverter() {
       setError("");
       try {
         const rateStartedAt = performance.now();
-        const rateRequest = (directFrankfurter && cacheFresh && cachedPair
-          ? Promise.resolve({ rate: cachedPair.rate, date: cachedPair.date, fetchedAt: new Date(cachedPair.savedAt).toISOString(), source: "Frankfurter", dataType: "mid-market referans", live: true, stale: false, refreshIntervalSeconds: 900 })
+        const rateRequest: Promise<{ value: PairRate; latency: number }> = (directFrankfurter && cacheFresh && cachedPair
+          ? Promise.resolve({ base, quote, rate: cachedPair.rate, date: cachedPair.date, fetchedAt: new Date(cachedPair.savedAt).toISOString(), source: "Frankfurter", dataType: "mid-market referans", live: true, stale: false, refreshIntervalSeconds: 900 } satisfies PairRate)
           : directFrankfurter
           ? fetchFrankfurterRates(controller.signal).then((values) => {
             const value = values[base];
-            return { rate: value.rate, date: value.date, fetchedAt: new Date(value.savedAt).toISOString(), source: "Frankfurter", dataType: "mid-market referans", live: true, stale: false, refreshIntervalSeconds: 900 };
+            return { base, quote, rate: value.rate, date: value.date, fetchedAt: new Date(value.savedAt).toISOString(), source: "Frankfurter", dataType: "mid-market referans", live: true, stale: false, refreshIntervalSeconds: 900 } satisfies PairRate;
           })
           : fetchPairRate(base, quote, controller.signal)).then((value) => ({ value, latency: Math.max(0, Math.round(performance.now() - rateStartedAt)) }));
         const [currentResult, historyResult] = await Promise.allSettled([

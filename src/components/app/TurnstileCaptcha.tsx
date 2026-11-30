@@ -20,10 +20,10 @@ let scriptPromise: Promise<void> | undefined;
 function loadTurnstile(): Promise<void> {
   if (window.turnstile) return Promise.resolve();
   if (scriptPromise) return scriptPromise;
-  scriptPromise = new Promise((resolve, reject) => {
+  scriptPromise = new Promise<void>((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
     const script = existing ?? document.createElement("script");
-    const onLoad = () => window.turnstile ? resolve() : reject(new Error("Turnstile did not initialize"));
+    const onLoad = () => window.turnstile ? resolve(undefined) : reject(new Error("Turnstile did not initialize"));
     const onError = () => reject(new Error("Turnstile script could not load"));
     script.addEventListener("load", onLoad, { once: true });
     script.addEventListener("error", onError, { once: true });
@@ -38,7 +38,7 @@ function loadTurnstile(): Promise<void> {
     scriptPromise = undefined;
     throw error;
   });
-  return scriptPromise;
+  return scriptPromise!;
 }
 
 export function TurnstileCaptcha({ onToken, resetKey }: { onToken: (token: string) => void; resetKey: number }) {

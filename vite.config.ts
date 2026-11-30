@@ -7,12 +7,14 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
-  build: {
-    sourcemap: false,
-    rolldownOptions: {
-      output: {
-        minify: {
-          compress: { dropConsole: true, dropDebugger: true },
+  vite: {
+    build: {
+      sourcemap: false,
+      rolldownOptions: {
+        output: {
+          minify: {
+            compress: { dropConsole: true, dropDebugger: true },
+          },
         },
       },
     },

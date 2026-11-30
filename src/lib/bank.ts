@@ -480,7 +480,7 @@ async function writeFinanceMovementsToBankVault(ownerId: string, entries: Financ
         type: entry.kind, status: "completed", source: entry.kind, source_record_key: recordKey,
         ...(entry.kind === "customer_payment" ? { source_transaction_id: entry.id } : {}),
         transaction_reason: detail || reason, transaction_type: reason,
-        channel: entry.method || undefined, currency: "TRY", created_at: new Date().toISOString(),
+        ...(entry.method ? { channel: entry.method } : {}), currency: "TRY", created_at: new Date().toISOString(),
         source_fields: { "İlgili kayıt": entry.id, ...(entry.customer_id ? { "Müşteri no": entry.customer_id } : {}), ...(entry.method ? { "Ödeme şekli": entry.method } : {}) },
       });
     }

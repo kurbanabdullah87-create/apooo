@@ -4,6 +4,8 @@ import { Camera, Mic, Square, Pen, Trash2, Save, ScanLine, Download } from "luci
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { hasReceiptDigest, rememberReceiptDigest, validateReceiptImage } from "@/lib/security/fileFirewall";
+import { checkRateLimit } from "@/lib/security/wafGuard";
 import { useMe } from "@/hooks/use-me";
 import type { WorkRecord, Payload } from "@/lib/work";
 import { Input } from "@/components/ui/input";
@@ -269,15 +271,21 @@ export function ReceiptPhotoField({ recordId, value, onChange }: { recordId: str
   }, [value]);
   async function upload(file?: File) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return void toast.error("Fiş için resim dosyası seçin.");
-    if (file.size > 10 * 1024 * 1024) return void toast.error("Fiş fotoğrafı 10 MB'dan küçük olmalı.");
     const teamId = me.data?.profile?.team_id;
     if (!teamId) return void toast.error("Ekip bilgisi alınamadı.");
+    if (!checkRateLimit(`receipt-upload:${teamId}`, 20, 60_000)) return void toast.error("Kısa sürede çok fazla fiş yükleme denemesi yaptınız.");
+    let validated: File;
+    let digest: string;
+    try { ({ file: validated, sha256: digest } = await validateReceiptImage(file)); }
+    catch (error) { return void toast.error(error instanceof Error ? error.message : "Fiş dosyası geçersiz."); }
+    if (!validated.type.startsWith("image/")) return void toast.error("Fiş için resim dosyası seçin.");
+    if (hasReceiptDigest(teamId, digest)) return void toast.error("Bu fiş daha önce yüklenmiş görünüyor.");
     const path = `${teamId}/${recordId}/receipt-${crypto.randomUUID()}`;
     setBusy(true);
     try {
-      const { error } = await supabase.storage.from("saha-media").upload(path, file, { contentType: file.type, upsert: false });
+      const { error } = await supabase.storage.from("saha-media").upload(path, validated, { contentType: validated.type, upsert: false });
       if (error) throw error;
+      rememberReceiptDigest(teamId, digest);
       onChange(path); toast.success("Fiş fotoğrafı güvenli depoya yüklendi.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Fiş yüklenemedi."); }
     finally { setBusy(false); }
