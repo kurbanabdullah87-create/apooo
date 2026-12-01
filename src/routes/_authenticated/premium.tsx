@@ -10,7 +10,7 @@ import { pageHead } from "@/lib/work";
 import { APP_NAME } from "@/config/app";
 
 export const Route = createFileRoute("/_authenticated/premium")({
-  head: () => pageHead("Planlar", "Saha ücretsiz ve Premium planlarını karşılaştırın."),
+  head: () => pageHead("Planlar", "Ücretsiz ve Premium planlarını karşılaştırın."),
   component: PremiumPage,
 });
 

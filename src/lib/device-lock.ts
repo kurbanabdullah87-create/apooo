@@ -1,3 +1,5 @@
+import { APP_NAME } from "@/config/app";
+
 const encoder = new TextEncoder();
 export async function hashPin(pin: string, salt: string) {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(salt + ":" + pin));
@@ -23,8 +25,8 @@ export async function registerBiometric(user: string) {
   const credential = (await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rp: { name: "Yevmiye & Finans", id: location.hostname },
-      user: { id: encoder.encode(user), name: user, displayName: "Yevmiye & Finans" },
+      rp: { name: APP_NAME, id: location.hostname },
+      user: { id: encoder.encode(user), name: user, displayName: APP_NAME },
       pubKeyCredParams: [
         { type: "public-key", alg: -7 },
         { type: "public-key", alg: -257 },
