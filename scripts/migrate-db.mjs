@@ -661,6 +661,7 @@ try {
     }
 
     await applyMigration(tx, "supabase/security_hardening.sql", "supabase/security_hardening");
+    await applyMigration(tx, "0048_hash_chained_audit_events.sql", "0048_hash_chained_audit_events");
 
   });
 
