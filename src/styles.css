@@ -483,3 +483,42 @@ html[data-native-shell="true"] :is(input, textarea, [data-copyable]) { user-sele
   .dashboard-studio > section[aria-label="Günlük özet"] a:not(:first-child) { border-top: 1px solid var(--dashboard-border); }
   .dashboard-studio .dashboard-finance-hero::before { inset-block: 1rem; }
 }
+
+.app-workspace :is(a, button, [role="button"]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.safe-bottom a[aria-current="page"] { border-radius: .85rem; background: color-mix(in oklch, var(--primary) 10%, transparent); }
+.safe-bottom a[aria-current="page"] svg { filter: drop-shadow(0 2px 5px color-mix(in oklch, var(--primary) 35%, transparent)); }
+.dashboard-studio > section[aria-label="Günlük özet"] { gap: .65rem; border-color: transparent; background: transparent; padding: 0; }
+.dashboard-studio > section[aria-label="Günlük özet"] a {
+  min-width: 0;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 1.1rem;
+  background: linear-gradient(145deg, color-mix(in oklch, var(--card) 96%, var(--primary) 4%), var(--card));
+  box-shadow: 0 12px 28px -26px rgb(0 0 0 / .78), inset 0 1px 0 color-mix(in oklch, white 3%, transparent);
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+.dashboard-studio > section[aria-label="Günlük özet"] a + a { border-left: 1px solid var(--dashboard-border); }
+.dashboard-studio > section[aria-label="Günlük özet"] a:hover { transform: translateY(-2px); border-color: color-mix(in oklch, var(--primary) 40%, var(--border)); box-shadow: 0 16px 32px -25px color-mix(in oklch, var(--primary) 34%, transparent); }
+.dashboard-empty-state {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  min-height: 5.5rem;
+  padding: 1rem;
+  border: 1px dashed color-mix(in oklch, var(--border) 75%, var(--primary) 25%);
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at 0% 50%, color-mix(in oklch, var(--primary) 9%, transparent), transparent 65%), color-mix(in oklch, var(--background) 70%, var(--card));
+}
+.dashboard-empty-icon { display: grid; width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; place-items: center; border-radius: .85rem; background: color-mix(in oklch, var(--primary) 13%, transparent); color: var(--primary); }
+@media (max-width: 639px) {
+  .dashboard-studio > section[aria-label="Günlük özet"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-studio > section[aria-label="Günlük özet"] a:first-child { grid-column: 1 / -1; }
+  .dashboard-studio > section[aria-label="Günlük özet"] a + a { border-left: 1px solid var(--dashboard-border); }
+  .dashboard-studio > section[aria-label="Günlük özet"] a:not(:first-child) { border-top: 0; }
+  .dashboard-empty-state { align-items: flex-start; padding: .85rem; }
+}
+@media (hover: none) {
+  .dashboard-studio > section[aria-label="Günlük özet"] a:hover { transform: none; }
+}
