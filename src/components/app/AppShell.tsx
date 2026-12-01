@@ -389,7 +389,7 @@ export function AppShell() {
       </header>
 
       <main
-        className={cn("w-full min-w-0 flex-1 px-4 pb-32 pt-4", toolbarPosition === "left" && "pl-14", toolbarPosition === "right" && "pr-14")}
+        className={cn("app-workspace w-full min-w-0 flex-1 px-4 pb-32 pt-4", toolbarPosition === "left" && "pl-14", toolbarPosition === "right" && "pr-14")}
         onTouchStart={(e) => {
           startY.current = window.scrollY <= 0 ? e.touches[0]?.clientY ?? null : null;
           const x = e.touches[0]?.clientX;

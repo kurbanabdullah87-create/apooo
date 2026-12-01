@@ -26,6 +26,19 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
+const securityHeadersMiddleware = createMiddleware().server(async ({ next }) => {
+  const response = await next();
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=()");
+  headers.set("Content-Security-Policy", "base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
+  if (new URL(getRequest().url).protocol === "https:") headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  const body = [204, 205, 304].includes(response.status) ? null : response.body;
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
+});
+
 // Vercel serves both the stable project domain and its generated production
 // alias. Browser storage is origin-scoped, so keep auth and OAuth callbacks on
 // one canonical origin to make remembered sessions consistent.
@@ -56,5 +69,5 @@ const canonicalHostMiddleware = createMiddleware().server(async ({ next }) => {
 
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [canonicalHostMiddleware, errorMiddleware, csrfMiddleware],
+  requestMiddleware: [securityHeadersMiddleware, canonicalHostMiddleware, errorMiddleware, csrfMiddleware],
 }));

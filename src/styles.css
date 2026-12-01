@@ -447,6 +447,16 @@ html[data-native-shell="true"] :is(input, textarea, [data-copyable]) { user-sele
 }
 
 .dashboard-studio { --dashboard-border: color-mix(in oklch, var(--border) 78%, var(--foreground) 4%); }
+.app-workspace {
+  background-image: radial-gradient(ellipse at 50% -12rem, color-mix(in oklch, var(--primary) 8%, transparent), transparent 38rem);
+}
+.app-workspace :is(section, article, form).border.bg-card {
+  border-color: color-mix(in oklch, var(--border) 82%, var(--primary) 8%);
+  box-shadow: 0 14px 38px -34px rgb(0 0 0 / .72), inset 0 1px 0 color-mix(in oklch, white 2.5%, transparent);
+}
+.app-workspace :is(section, article, form).border.bg-card:focus-within {
+  border-color: color-mix(in oklch, var(--border) 60%, var(--primary) 32%);
+}
 .dashboard-studio > section { border-color: var(--dashboard-border); }
 .dashboard-studio > section[aria-labelledby="home-apps-title"] { padding: 1rem 1.15rem; }
 .dashboard-studio > section[aria-labelledby="home-apps-title"] > div:first-child { margin-bottom: .6rem; }
