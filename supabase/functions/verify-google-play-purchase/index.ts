@@ -11,6 +11,12 @@ const googleScope = "https://www.googleapis.com/auth/androidpublisher";
 const encoder = new TextEncoder();
 let cachedGoogleAccessToken: { token: string; expiresAt: number } | null = null;
 
+async function rateLimitBucket(secret: string, scope: string) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(scope)));
+  return [...signature].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function json(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -73,13 +79,26 @@ Deno.serve(async (request) => {
   const { data: { user }, error: userError } = await userClient.auth.getUser(jwt);
   if (userError || !user) return json({ error: "unauthorized" }, 401);
 
+  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const ip = request.headers.get("cf-connecting-ip")?.trim() || `user-fallback:${user.id}`;
+  const userBucket = await rateLimitBucket(serviceRoleKey, `google-play:user:${user.id}`);
+  const ipBucket = await rateLimitBucket(serviceRoleKey, `google-play:ip:${ip}`);
+  const [userLimit, ipLimit] = await Promise.all([
+    admin.rpc("consume_api_rate_limit", { _bucket_key: userBucket, _max_attempts: 10, _window_seconds: 900 }),
+    admin.rpc("consume_api_rate_limit", { _bucket_key: ipBucket, _max_attempts: 40, _window_seconds: 900 }),
+  ]);
+  if (userLimit.error || ipLimit.error) {
+    console.error("Google Play rate limit check failed", userLimit.error?.code || ipLimit.error?.code);
+    return json({ error: "rate_limit_unavailable" }, 503);
+  }
+  if (userLimit.data !== true || ipLimit.data !== true) return json({ error: "rate_limited" }, 429);
+
   let body: { purchaseToken?: unknown; productId?: unknown };
   try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
   const purchaseToken = typeof body.purchaseToken === "string" ? body.purchaseToken.trim() : "";
   const productId = typeof body.productId === "string" ? body.productId : "";
   if (!purchaseToken || purchaseToken.length > 4096 || !allowedProducts.has(productId)) return json({ error: "invalid_purchase" }, 400);
 
-  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: existing, error: lookupError } = await admin.from("play_purchases").select("user_id").eq("purchase_token", purchaseToken).maybeSingle();
   if (lookupError) {
     console.error("Google Play replay lookup failed", lookupError.code);

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { sanitizePayload } from "@/lib/security/wafGuard";
 import { decryptUserCache, encryptUserCache } from "@/lib/security/cryptoVault";
 import { userCacheKey } from "@/lib/security/appGuard";
+import { z } from "zod";
 
 type Pending = {
   id: string;
@@ -141,6 +142,13 @@ export async function persistWrite(
   action: Pending["action"],
   row: Record<string, unknown>,
 ) {
+  const parsedAction = z.enum(["insert", "update", "delete"]).safeParse(action);
+  const parsedTable = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/).safeParse(table);
+  const parsedRow = z.record(z.string(), z.unknown()).safeParse(row);
+  if (!parsedAction.success || !parsedTable.success || !parsedRow.success) throw new Error("Kayıt biçimi geçersiz.");
+  if ((action === "update" || action === "delete") && (typeof row["id"] !== "string" || row["id"].length > 100)) throw new Error("Güncellenecek kayıt kimliği geçersiz.");
+  try { if (JSON.stringify(row).length > 200_000) throw new Error("Kayıt boyutu izin verilen sınırı aşıyor."); }
+  catch { throw new Error("Kayıt güvenli biçimde doğrulanamadı."); }
   if (typeof window !== "undefined" && window.__NATIVE_SECURITY_STATUS__?.compromised && ["transactions", "expenses", "work_records", "bank_accounts", "credit_installments"].includes(table)) {
     throw new Error("Cihaz güvenlik kontrolü nedeniyle finans kaydı engellendi.");
   }

@@ -13,17 +13,14 @@ BEGIN
       EXISTS (
         SELECT 1 FROM pg_attribute a
         WHERE a.attrelid=c.oid AND a.attname='id' AND a.attnum > 0 AND NOT a.attisdropped
-      ) AS has_id
+      ) AS has_id,
+      EXISTS (
+        SELECT 1 FROM pg_attribute a
+        WHERE a.attrelid=c.oid AND a.attname='owner_id' AND a.attnum > 0 AND NOT a.attisdropped
+      ) AS has_owner_id
     FROM pg_class c
     JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='public' AND c.relkind IN ('r','p')
-      AND (
-        c.relname IN ('profiles','authorized_emails','audit_events','audit_logs')
-        OR EXISTS (
-          SELECT 1 FROM pg_attribute a
-          WHERE a.attrelid=c.oid AND a.attname='user_id' AND a.attnum > 0 AND NOT a.attisdropped
-        )
-      )
   LOOP
     IF NOT target.relrowsecurity THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', target.relname);
@@ -40,6 +37,10 @@ BEGIN
         );
       ELSIF target.relname='profiles' AND target.has_id THEN
         EXECUTE 'CREATE POLICY saha_profile_owner_access ON public.profiles FOR ALL USING (auth.uid() = id) WITH CHECK (auth.uid() = id)';
+      ELSIF target.has_owner_id THEN
+        EXECUTE format('CREATE POLICY saha_owner_access ON public.%I FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id)', target.relname);
+      ELSE
+        EXECUTE format('CREATE POLICY saha_deny_unowned_access ON public.%I FOR ALL USING (false) WITH CHECK (false)', target.relname);
       END IF;
     END IF;
   END LOOP;
@@ -87,3 +88,34 @@ BEGIN
   END IF;
 END;
 $$;
+
+CREATE TABLE IF NOT EXISTS public.api_rate_limits (
+  bucket_key text PRIMARY KEY CHECK (bucket_key ~ '^[0-9a-f]{64}$'),
+  window_started_at timestamptz NOT NULL DEFAULT now(),
+  attempt_count integer NOT NULL CHECK (attempt_count > 0)
+);
+ALTER TABLE public.api_rate_limits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.api_rate_limits FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON public.api_rate_limits FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION public.consume_api_rate_limit(_bucket_key text, _max_attempts integer, _window_seconds integer)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE allowed boolean;
+BEGIN
+  IF _bucket_key !~ '^[0-9a-f]{64}$' OR _max_attempts < 1 OR _max_attempts > 1000 OR _window_seconds < 1 OR _window_seconds > 86400 THEN
+    RAISE EXCEPTION 'invalid_rate_limit_parameters';
+  END IF;
+  INSERT INTO public.api_rate_limits(bucket_key, window_started_at, attempt_count)
+    VALUES (_bucket_key, now(), 1)
+  ON CONFLICT (bucket_key) DO UPDATE SET
+    attempt_count = CASE WHEN public.api_rate_limits.window_started_at <= now() - make_interval(secs => _window_seconds) THEN 1 ELSE public.api_rate_limits.attempt_count + 1 END,
+    window_started_at = CASE WHEN public.api_rate_limits.window_started_at <= now() - make_interval(secs => _window_seconds) THEN now() ELSE public.api_rate_limits.window_started_at END
+  RETURNING attempt_count <= _max_attempts INTO allowed;
+  RETURN allowed;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.consume_api_rate_limit(text, integer, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_api_rate_limit(text, integer, integer) TO service_role;

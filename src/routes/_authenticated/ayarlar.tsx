@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -28,8 +28,37 @@ export const Route = createFileRoute("/_authenticated/ayarlar")({
   head: () => pageHead("Ayarlar", "Ekip, mesaj şablonları ve cihaz güvenliği."),
   component: Settings,
 });
+async function exportPersonalData(payload: Record<string, unknown>, format: "json" | "pdf") {
+  try {
+    const json = JSON.stringify(payload, null, 2);
+    if (json.length > 20_000_000) throw new Error("Dışa aktarma 20 MB sınırını aşıyor. Verileri bölümler halinde indirin.");
+    let blob: Blob;
+    if (format === "json") blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    else {
+      const { jsPDF } = await import("jspdf");
+      const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
+      pdf.setFont("courier", "normal");
+      const lines = pdf.splitTextToSize(json, 185) as string[];
+      let y = 12;
+      for (const line of lines) {
+        if (y > 284) { pdf.addPage(); y = 12; }
+        pdf.text(line, 12, y, { maxWidth: 185 });
+        y += 4;
+      }
+      blob = pdf.output("blob");
+    }
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `yevmiye-verilerim-${new Date().toISOString().slice(0, 10)}.${format}`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    toast.success("Veri dışa aktarma indirildi.");
+  } catch (error) { toast.error(error instanceof Error ? error.message : "Veriler dışa aktarılamadı."); }
+}
 function Settings() {
   const me = useMe();
+  const allWorkData = useQuery({ queryKey: ["privacy-export", me.data?.id], enabled: Boolean(me.data?.id), networkMode: "always", queryFn: async () => { const { data, error } = await supabase.from("work_records").select("*").order("created_at"); if (error) throw error; return data ?? []; } });
   const { t } = useLanguage();
   const settings = useRecords("settings");
   const jobs = useRecords("job");
@@ -91,6 +120,7 @@ function Settings() {
       {me.data?.isAdmin && <PlanCampaignAdmin />}
       {me.data?.email.toLocaleLowerCase("en-US") === "abdullahkurban670@gmail.com" && !me.data.isAdmin && <section role="alert" className="space-y-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-amber-600"/><div><h2 className="font-semibold">Yönetici yetkisi doğrulanamadı</h2><p className="mt-1 text-sm text-muted-foreground">Oturum açık, ancak yönetici araçları için Supabase hesabının e-postası doğrulanmış ve yetki kaydı etkin olmalı. Yönetici hesabı normal giriş bilgileriyle veya hesabın bağlı olduğu Google hesabıyla açılır; ayrı bir yönetici parolası yoktur.</p><p className="mt-2 text-xs text-muted-foreground">{me.data.accessCheckError ? "Yetki doğrulama servisine ulaşılamadı. Veritabanı migration’ı veya bağlantı kontrol edilmeli." : "Hesap doğrulaması yanıt verdi fakat yönetici rolü dönmedi. E-posta doğrulaması ve 0023_user_access_and_premium migration’ındaki yetkili e-posta kaydı kontrol edilmeli."}</p><p className="mt-1 break-all text-[11px] text-muted-foreground">Oturum e-postası: {me.data.email}</p></div></div><Button type="button" variant="outline" size="sm" onClick={() => void me.refetch()} disabled={me.isFetching}><RefreshCw className={`mr-2 size-4 ${me.isFetching ? "animate-spin" : ""}`}/>Yönetici yetkisini yeniden kontrol et</Button></section>}
       <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Plan ve erişim</h2><p className="mt-1 text-sm text-muted-foreground">{me.data?.hasFullAccess ? "Premium erişiminiz açık. Plan, yönetici hediyesi veya süresi burada gösterilir." : "Ücretsiz plan süresizdir; temel saha kayıtlarını kart bilgisi vermeden kullanabilirsiniz."}</p></div>{me.data?.hasFullAccess ? <ul className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2"><li className="rounded-lg bg-background/60 p-2">Banka kasası, işlem kayıtları ve ayrıntılı raporlar</li><li className="rounded-lg bg-background/60 p-2">Taksit, borç/alacak ve kart ödeme planları</li><li className="rounded-lg bg-background/60 p-2">Randevu, ekipman, bakım, stok ve puantaj</li><li className="rounded-lg bg-background/60 p-2">Çoklu işletme profili ve gelişmiş saha araçları</li></ul> : <ul className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2"><li className="rounded-lg bg-background/60 p-2">İş oluşturma, durum/zaman takibi ve teklif taslağı</li><li className="rounded-lg bg-background/60 p-2">Müşteri/cari kartları, borç ve tahsilat</li><li className="rounded-lg bg-background/60 p-2">Yevmiye, mesai, avans ve ödeme kaydı</li><li className="rounded-lg bg-background/60 p-2">Temel giderler, panel özeti ve tek işletme profili</li></ul>}<PlanUpgradeCTA className="mt-3"/></section>
+      <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Kişisel verilerim</h2><p className="text-sm text-muted-foreground">Uygulama kayıtlarınız ve hesabınızın erişebildiği cari/finans verileri RLS korumasıyla okunup bu cihaza indirilir.</p></div><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "json")}>JSON indir</Button><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "pdf")}>PDF indir</Button><Link to="/hesap-silme" className="inline-flex min-h-10 items-center rounded-xl border border-destructive/40 px-4 text-sm font-medium text-destructive hover:bg-destructive/10">Hesabımı ve verilerimi sil</Link></div>{(allWorkData.isError || customers.isError || txs.isError || expenses.isError || templates.isError || settings.isError) && <p role="alert" className="text-xs text-destructive">Bazı kayıtlar yüklenemedi; veri bütünlüğü için dışa aktarma kapatıldı.</p>}</section>
       <InstallButton />
       {me.data?.isUsta && (
         <>

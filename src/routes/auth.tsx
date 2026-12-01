@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Check, Loader2, LockKeyhole, Mail, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { APP_NAME } from "@/config/app";
+import { APP_NAME, PRIVACY_NOTICE_VERSION, TERMS_VERSION } from "@/config/app";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InstallButton } from "@/components/app/InstallButton";
@@ -54,6 +54,8 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const showPasswordRef = useRef(false);
@@ -73,7 +75,7 @@ function AuthPage() {
     const read = () => {
       try {
         const state = safeJsonParse<{ failures?: number; until?: number } | null>(localStorage.getItem(key) || "null");
-        if (state?.failures && (state.until ?? 0) > 0 && (state.until ?? 0) <= Date.now()) localStorage.removeItem(key);
+        if (state?.failures && (state.until ?? 0) > 0 && (state.until ?? 0) <= Date.now()) localStorage.setItem(key, JSON.stringify({ failures: state.failures, until: 0 }));
         setLoginCooldown(state?.failures && (state.until ?? 0) > Date.now() ? Math.ceil(((state.until ?? 0) - Date.now()) / 1000) : 0);
       } catch { setLoginCooldown(0); }
     };
@@ -169,6 +171,7 @@ function AuthPage() {
       if (!/^\S+@\S+\.\S+$/.test(address)) { toast.error("Geçerli bir e-posta adresi girin."); return; }
       if (firstName.trim().length < 2 || lastName.trim().length < 2) { toast.error("Ad ve soyad alanlarını doldurun."); return; }
       if (password.length < 12) { toast.error("Şifren en az 12 karakter olmalı."); return; }
+      if (!acceptedPrivacy || !acceptedTerms) { toast.error("Kayıt için gizlilik bilgilendirmesini ve kullanım şartlarını onaylayın."); return; }
     } else if (legacy) {
       const username = normalizeUsername(address);
       if (!USERNAME_RE.test(username)) { toast.error("Geçerli kullanıcı adını girin."); return; }
@@ -192,7 +195,7 @@ function AuthPage() {
           email: address,
           password: submittedPassword,
           options: {
-            data: { full_name: fullName, display_name: fullName },
+            data: { full_name: fullName, display_name: fullName, privacy_notice_version: PRIVACY_NOTICE_VERSION, privacy_notice_acknowledged: acceptedPrivacy, terms_version: TERMS_VERSION, terms_accepted: acceptedTerms, legal_accepted_at: new Date().toISOString() },
             emailRedirectTo: `${window.location.origin}/auth/callback`,
             ...(captchaToken ? { captchaToken } : {}),
           },
@@ -223,7 +226,8 @@ function AuthPage() {
           try {
             const previous = safeJsonParse<{ failures?: number } | null>(localStorage.getItem(attemptKey) || "null");
             const failures = (previous?.failures ?? 0) + 1;
-            localStorage.setItem(attemptKey, JSON.stringify({ failures, until: failures >= 5 ? Date.now() + 60_000 : 0 }));
+            const backoffMs = failures >= 5 ? Math.min(15 * 60_000, 60_000 * 2 ** Math.floor((failures - 5) / 2)) : 0;
+            localStorage.setItem(attemptKey, JSON.stringify({ failures, until: backoffMs ? Date.now() + backoffMs : 0 }));
           } catch { /* Server-side rate limiting remains authoritative. */ }
         }
         if (rateLimited) {
@@ -331,6 +335,7 @@ function AuthPage() {
                   <div className="space-y-2"><Label htmlFor="email">{t(legacy && mode === "login" && !resetMode ? "Eski kullanıcı adı" : "E-posta adresi")}</Label><div className="relative"><Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input id="email" type={mode === "signup" || resetMode ? "email" : "text"} inputMode={legacy && !resetMode ? "text" : "email"} autoCapitalize="none" autoComplete={mode === "login" ? "username" : "email"} placeholder={legacy && mode === "login" && !resetMode ? t("eski kullanıcı adın") : "adiniz@gmail.com"} maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} required className="h-12 rounded-xl border-white/10 bg-black/20 pl-11 focus-visible:ring-primary/40"/></div></div>
                   {!resetMode && <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="password">{t("Şifre")}</Label>{mode === "signup" && <span className="text-[11px] text-muted-foreground">{t("En az 12 karakter")}</span>}</div><div className="relative"><LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input id="password" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "signup" ? 12 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} required className="h-12 rounded-xl border-white/10 bg-black/20 pl-11 pr-11 focus-visible:ring-primary/40"/><button type="button" aria-label={t(showPassword ? "Şifreyi gizle" : "Şifreyi göster")} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)} className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-white/[0.07] hover:text-foreground">{showPassword ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</button></div></div>}
                   {!resetMode && mode === "login" && !legacy && <button type="button" onClick={() => setResetMode(true)} className="-mt-1 text-left text-xs font-medium text-primary hover:underline">{t("Şifremi unuttum")}</button>}
+                  {!resetMode && mode === "signup" && <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs leading-relaxed"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={acceptedPrivacy} onChange={(event) => setAcceptedPrivacy(event.target.checked)} required/><span><Link to="/gizlilik" className="font-semibold text-primary underline">KVKK aydınlatma metnini</Link> okudum; gerekli veri işleme hakkında bilgilendirildim.</span></label><label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required/><span><Link to="/kullanim-sartlari" className="font-semibold text-primary underline">Kullanım şartlarını</Link> kabul ediyorum.</span></label></div>}
                   {captchaRequired && <TurnstileCaptcha key={`${mode}:${resetMode}:${captchaResetKey}`} resetKey={captchaResetKey} onToken={setCaptchaToken}/>}
                   {!resetMode && <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 text-sm transition-colors ${remember ? "border-primary/30 bg-primary/[0.07]" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.045]"}`}><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)}/><span className="min-w-0 flex-1 font-medium">{t("Beni hatırla")}</span></label>}
                   <Button type="submit" className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-emerald-400 text-base font-semibold text-slate-950 shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || loginCooldown > 0 || (captchaRequired && !captchaToken)}>{busy ? <Loader2 className="animate-spin"/> : <>{t(resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? loginCooldown > 0 ? `Tekrar dene (${loginCooldown} sn)` : "Giriş yap" : "Hesap oluştur")}<ArrowRight/></>}</Button>

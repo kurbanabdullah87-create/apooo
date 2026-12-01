@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { LockKeyhole, Fingerprint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { verifyPin, verifyBiometric } from "@/lib/device-lock";
+import { getPinLockout, verifyPin, verifyBiometric } from "@/lib/device-lock";
 import { APP_NAME } from "@/config/app";
 import { supabase } from "@/integrations/supabase/client";
 import { clearClientStorage } from "@/lib/security/appGuard";
@@ -11,8 +11,7 @@ export function DeviceLock({ user }: { user: string }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [bio, setBio] = useState(false);
-  const [attempts, setAttempts] = useState(0);
-  const [until, setUntil] = useState(0);
+  const [remaining, setRemaining] = useState(0);
   useEffect(() => {
     function enable() {
       setBio(Boolean(localStorage.getItem("saha-biometric:" + user)));
@@ -37,6 +36,12 @@ export function DeviceLock({ user }: { user: string }) {
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [user]);
+  useEffect(() => {
+    const update = () => setRemaining(Math.ceil(getPinLockout(user).remainingMs / 1000));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [user]);
   if (!locked) return null;
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background p-6">
@@ -44,21 +49,18 @@ export function DeviceLock({ user }: { user: string }) {
         className="w-full max-w-xs space-y-5 text-center"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (Date.now() < until) {
-            setError("Bir dakika sonra tekrar deneyin.");
+          if (remaining > 0) {
+            setError(`${remaining} saniye sonra tekrar deneyin.`);
             return;
           }
           if (await verifyPin(user, pin)) {
             setLocked(false);
             setPin("");
-            setAttempts(0);
+            setError("");
           } else {
-            setError("PIN hatalı");
-            setAttempts(attempts + 1);
-            if (attempts >= 4) {
-              setUntil(Date.now() + 60000);
-              setAttempts(0);
-            }
+            const lockout = getPinLockout(user);
+            setRemaining(Math.ceil(lockout.remainingMs / 1000));
+            setError(lockout.remainingMs > 0 ? `${Math.ceil(lockout.remainingMs / 1000)} saniye kilitlendi.` : "PIN hatalı");
           }
         }}
       >
@@ -74,8 +76,8 @@ export function DeviceLock({ user }: { user: string }) {
           autoFocus
         />
         <p className="text-destructive text-sm">{error}</p>
-        <Button type="submit" className="w-full">
-          Kilidi aç
+        <Button type="submit" className="w-full" disabled={remaining > 0}>
+          {remaining > 0 ? `Tekrar dene (${remaining} sn)` : "Kilidi aç"}
         </Button>
         {bio && (
           <Button

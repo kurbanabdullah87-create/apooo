@@ -32,9 +32,9 @@ const securityHeadersMiddleware = createMiddleware().server(async ({ next }) => 
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=()");
-  headers.set("Content-Security-Policy", "base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
-  if (new URL(getRequest().url).protocol === "https:") headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  headers.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), payment=()");
+  headers.set("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://diaefnkygcbpbzrtmank.supabase.co; font-src 'self' data:; connect-src 'self' https://diaefnkygcbpbzrtmank.supabase.co wss://diaefnkygcbpbzrtmank.supabase.co https://api.frankfurter.dev https://api.fxapi.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://gmail.googleapis.com https://www.googleapis.com https://challenges.cloudflare.com; worker-src 'self' blob:; frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com; manifest-src 'self'; media-src 'self' blob: data:; upgrade-insecure-requests");
+  if (new URL(getRequest().url).protocol === "https:") headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
   const body = [204, 205, 304].includes(response.status) ? null : response.body;
   return new Response(body, { status: response.status, statusText: response.statusText, headers });
 });

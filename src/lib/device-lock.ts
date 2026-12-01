@@ -13,9 +13,24 @@ export async function savePin(user: string, pin: string) {
     JSON.stringify({ salt, hash: await hashPin(pin, salt) }),
   );
 }
+const pinLockKey = (user: string) => `saha-pin-lock:${user}`;
+export function getPinLockout(user: string) {
+  try {
+    const state = JSON.parse(localStorage.getItem(pinLockKey(user)) ?? "null") as { failures?: number; until?: number } | null;
+    return { failures: Math.max(0, Number(state?.failures) || 0), remainingMs: Math.max(0, (Number(state?.until) || 0) - Date.now()) };
+  } catch { return { failures: 0, remainingMs: 0 }; }
+}
 export async function verifyPin(user: string, pin: string) {
-  const data = JSON.parse(localStorage.getItem("saha-lock:" + user) ?? "null");
-  return Boolean(data && (await hashPin(pin, data.salt)) === data.hash);
+  const state = getPinLockout(user);
+  if (state.remainingMs > 0) return false;
+  let data: { salt?: unknown; hash?: unknown } | null = null;
+  try { data = JSON.parse(localStorage.getItem("saha-lock:" + user) ?? "null") as typeof data; } catch { /* Treat damaged local state as a failed attempt. */ }
+  const valid = Boolean(data && typeof data.salt === "string" && typeof data.hash === "string" && (await hashPin(pin, data.salt)) === data.hash);
+  if (valid) { localStorage.removeItem(pinLockKey(user)); return true; }
+  const failures = state.failures + 1;
+  const until = failures >= 5 ? Date.now() + Math.min(15 * 60_000, 60_000 * 2 ** Math.floor((failures - 5) / 2)) : 0;
+  localStorage.setItem(pinLockKey(user), JSON.stringify({ failures, until }));
+  return false;
 }
 function bufferFromB64(s: string) {
   return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
