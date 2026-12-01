@@ -17,6 +17,14 @@ export const Route = createFileRoute("/_authenticated/premium")({
 const skuForPlan = { premium_monthly: "saha_pro_aylik", premium_annual: "saha_pro_yillik" } as const;
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.sahav2.app";
 
+function oneMonthFromNow() {
+  const date = new Date();
+  const day = date.getDate();
+  date.setMonth(date.getMonth() + 1);
+  if (date.getDate() < day) date.setDate(0);
+  return date;
+}
+
 function PremiumPage() {
   const me = useMe();
   const queryClient = useQueryClient();
@@ -130,7 +138,7 @@ function PremiumPage() {
         const regularAmount = Number(plan.amount);
         const amount = campaign ? Number((regularAmount * (100 - campaign.discount_percent) / 100).toFixed(2)) : regularAmount;
         const priceLabel = playAvailable
-          ? playProduct ? new Intl.NumberFormat("tr-TR", { style: "currency", currency: playProduct.price.currency }).format(Number(playProduct.price.value)) : playChecked ? "Play fiyatı alınamadı" : "Fiyat yükleniyor…"
+          ? playProduct ? playProduct.freeMonthTrial ? "1 ay ücretsiz" : new Intl.NumberFormat("tr-TR", { style: "currency", currency: playProduct.price.currency }).format(Number(playProduct.price.value)) : playChecked ? "Play fiyatı alınamadı" : "Fiyat yükleniyor…"
           : premium ? formatPrice(amount, plan.currency) : formatPrice(0, plan.currency);
         const isAnnual = plan.plan_code === "premium_annual";
         const priceEquivalent = isAnnual && !playAvailable ? amount / Math.max(1, Number(plan.interval_months)) : null;
@@ -138,16 +146,17 @@ function PremiumPage() {
         return <article key={plan.plan_code} className={`relative flex flex-col overflow-hidden rounded-3xl border p-5 transition duration-200 ${isFeatured ? "border-primary/55 bg-gradient-to-b from-primary/[.09] via-card to-card shadow-xl shadow-primary/[.10] ring-1 ring-primary/20 md:-translate-y-1" : premium ? "border-border bg-card hover:border-primary/35" : "border-border/80 bg-card/60"}`}>
           {(isFeatured || isAnnual) && <span className={`absolute right-4 top-4 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-extrabold tracking-[.1em] ${isFeatured ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}>{isFeatured ? <><Sparkles className="size-3"/>AVANTAJLI</> : "YILLIK"}</span>}
           <p className="text-sm font-bold">{plan.plan_code === "free" ? "Ücretsiz" : plan.plan_code === "premium_monthly" ? "Premium · Aylık" : "Premium · Yıllık"}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{plan.plan_code === "free" ? "Başlamak için gerekenler" : isAnnual ? "Yıl boyunca tüm araçlar" : "Dilediğin süre kullan"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{plan.plan_code === "free" ? "Başlamak için gerekenler" : isAnnual ? "Yıl boyunca tüm araçlar" : playProduct?.freeMonthTrial ? "İlk ay ücretsiz, sonra aylık yenilenir" : "Dilediğin süre kullan"}</p>
           <div className="mt-5 min-h-[4.7rem]"><p className="text-3xl font-extrabold tabular-nums tracking-tight">{priceLabel}</p>
             {premium && <p className="mt-1 text-xs text-muted-foreground">{playAvailable ? `/${isAnnual ? "yıl" : "ay"} · Play Store fiyatı` : `/${isAnnual ? "yıl" : "ay"} · ${plan.interval_months} ay erişim`}</p>}
+            {playAvailable && playProduct?.freeMonthTrial && plan.plan_code === "premium_monthly" && <div className="mt-3 space-y-1.5 rounded-xl border border-primary/20 bg-primary/[.05] p-3 text-xs leading-5"><p className="font-semibold text-foreground">Deneme bitişi: {oneMonthFromNow().toLocaleDateString("tr-TR")}</p><p>Bu tarihte {new Intl.NumberFormat("tr-TR", { style: "currency", currency: playProduct.price.currency }).format(Number(playProduct.price.value))} / ay otomatik tahsil edilir. İptali Google Play aboneliklerinden yapabilirsin.</p><p className="text-muted-foreground">Denemeyi başlatırken Google Play ödeme yöntemi isteyebilir. Kart bilgilerin {APP_NAME} uygulamasına aktarılmaz.</p></div>}
             {isAnnual && !playAvailable && priceEquivalent !== null && <p className="mt-2 text-xs font-medium text-muted-foreground">{formatPrice(priceEquivalent, plan.currency)} / ay karşılığı</p>}
             {campaign && <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold text-amber-300"><Sparkles className="size-3"/>{campaign.title} · %{campaign.discount_percent}{amount < regularAmount && <span className="ml-1 line-through opacity-70">{formatPrice(regularAmount, plan.currency)}</span>}</p>}
             {isAnnual && !playAvailable && yearlySavings > 0 && <p className="mt-2 text-xs font-semibold text-emerald-300">Aylık plana göre {formatPrice(yearlySavings, yearlyPlan!.currency)} daha avantajlı</p>}
           </div>
           <div className="my-4 h-px bg-border/70"/><p className="mb-2 text-[10px] font-bold uppercase tracking-[.12em] text-muted-foreground">Planda olanlar</p><ul className="flex-1 space-y-2.5">{plan.features.map((feature) => <li key={feature} className="flex gap-2 text-xs leading-5 text-muted-foreground"><Check className={`mt-0.5 size-3.5 shrink-0 ${premium ? "text-primary" : "text-emerald-400"}`}/><span>{feature}</span></li>)}</ul>
           {premium ? <div className="mt-5">{me.data?.hasFullAccess ? <div className="flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/[.06] text-xs font-bold text-emerald-300"><CheckCircle2 className="size-4"/>Premium hesabında açık</div> : playAvailable ? <Button className={`h-11 w-full font-semibold ${isFeatured ? "shadow-lg shadow-primary/20" : ""}`} disabled={!playProduct || purchase.isPending} onClick={() => { setErrorMessage(""); setMessage(""); if (sku) purchase.mutate(sku); }}>
-            {purchase.isPending && purchase.variables === sku ? <><LoaderCircle className="animate-spin"/>Google Play açılıyor…</> : <>Google Play ile yükselt</>}
+            {purchase.isPending && purchase.variables === sku ? <><LoaderCircle className="animate-spin"/>Google Play açılıyor…</> : <>{playProduct?.freeMonthTrial && plan.plan_code === "premium_monthly" ? "Ücretsiz denemeyi başlat" : "Google Play ile yükselt"}</>}
           </Button> : <Button asChild className="h-11 w-full" variant={isFeatured ? "default" : "outline"}><a href={PLAY_STORE_URL} target="_blank" rel="noreferrer">Play Store uygulamasını aç<ArrowDown className="size-4 rotate-[-45deg]"/></a></Button>}</div> : <div className="mt-5 flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-400/15 bg-emerald-400/[.05] text-xs font-semibold text-emerald-300"><CheckCircle2 className="size-4"/>Ücretsiz plan</div>}
         </article>;
       })}</div>}

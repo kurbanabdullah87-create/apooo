@@ -9,6 +9,7 @@ export type GooglePlayProduct = {
   title: string;
   description: string;
   price: { currency: string; value: number };
+  freeMonthTrial: boolean;
 };
 type NativeProduct = {
   identifier: string;
@@ -19,7 +20,16 @@ type NativeProduct = {
   description: string;
   price: number;
   currencyCode: string;
+  introductoryPrice?: { price: number; subscriptionPeriod?: { numberOfUnits: number; unitString?: string } } | null;
 };
+
+function hasOneMonthFreeTrial(product: NativeProduct) {
+  const period = product.introductoryPrice?.subscriptionPeriod;
+  return Number(product.introductoryPrice?.price) === 0
+    && period?.unitString === "month"
+    && Number(period.numberOfUnits) === 1
+    && Boolean(product.offerToken);
+}
 
 export async function isGooglePlayBillingAvailable(): Promise<boolean> {
   if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") return false;
@@ -38,16 +48,23 @@ async function nativeProducts(productIds: readonly GooglePlayProductId[]) {
 export async function getGooglePlayProducts(): Promise<GooglePlayProduct[]> {
   if (!await isGooglePlayBillingAvailable()) throw new Error("Google Play ödeme hizmeti bu Android cihazında kullanılamıyor.");
   const products = await nativeProducts(GOOGLE_PLAY_PRODUCTS);
-  return products.flatMap((product) => {
+  const byId = new Map<GooglePlayProductId, GooglePlayProduct>();
+  for (const product of products) {
     const itemId = product.planIdentifier ?? product.identifier;
-    if (!GOOGLE_PLAY_PRODUCTS.includes(itemId as GooglePlayProductId)) return [];
-    return [{
-      itemId: itemId as GooglePlayProductId,
+    if (!GOOGLE_PLAY_PRODUCTS.includes(itemId as GooglePlayProductId)) continue;
+    const id = itemId as GooglePlayProductId;
+    const freeMonthTrial = id === "saha_pro_aylik" && hasOneMonthFreeTrial(product);
+    const existing = byId.get(id);
+    if (existing && (!freeMonthTrial || existing.freeMonthTrial)) continue;
+    byId.set(id, {
+      itemId: id,
       title: product.title,
       description: product.description,
       price: { currency: product.currencyCode, value: Number(product.price) },
-    }];
-  });
+      freeMonthTrial,
+    });
+  }
+  return [...byId.values()];
 }
 
 async function verifyOnServer(purchaseToken: string, productId: GooglePlayProductId) {
@@ -63,7 +80,10 @@ export async function purchasePlayProduct(productId: GooglePlayProductId) {
   if (!GOOGLE_PLAY_PRODUCTS.includes(productId)) throw new Error("Geçersiz Google Play ürünü.");
   if (!await isGooglePlayBillingAvailable()) throw new Error("Google Play satın alımları yalnızca Play Store Android uygulamasında kullanılabilir.");
   const products = await nativeProducts([productId]);
-  const product = products.find((item) => (item.planIdentifier ?? item.identifier) === productId && !item.offerId) ?? products.find((item) => (item.planIdentifier ?? item.identifier) === productId);
+  const product = productId === "saha_pro_aylik"
+    ? products.find((item) => (item.planIdentifier ?? item.identifier) === productId && hasOneMonthFreeTrial(item))
+      ?? products.find((item) => (item.planIdentifier ?? item.identifier) === productId && !item.offerId)
+    : products.find((item) => (item.planIdentifier ?? item.identifier) === productId && !item.offerId);
   if (!product) throw new Error("Abonelik Google Play ürün kataloğunda bulunamadı.");
   const transaction = await NativePurchases.purchaseProduct({
     productIdentifier: productId,
