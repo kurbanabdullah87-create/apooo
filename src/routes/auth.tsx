@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Check, Loader2, LockKeyhole, Mail, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/config/app";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InstallButton } from "@/components/app/InstallButton";
@@ -18,11 +19,11 @@ export const Route = createFileRoute("/auth")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Giriş — Yevmiye & Finans" },
-      { name: "description", content: "Yevmiye & Finans hesabınıza güvenli şekilde giriş yapın." },
+      { title: `Giriş — ${APP_NAME}` },
+      { name: "description", content: `${APP_NAME} hesabınıza güvenli şekilde giriş yapın.` },
       { name: "robots", content: "noindex,nofollow" },
-      { property: "og:title", content: "Giriş — Yevmiye & Finans" },
-      { property: "og:description", content: "Yevmiye & Finans hesabınıza güvenli şekilde giriş yapın." },
+      { property: "og:title", content: `Giriş — ${APP_NAME}` },
+      { property: "og:description", content: `${APP_NAME} hesabınıza güvenli şekilde giriş yapın.` },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -280,15 +281,15 @@ function AuthPage() {
       <div className="relative mx-auto grid min-h-dvh w-full max-w-[1440px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_520px]">
         <aside className="auth-intro relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex xl:px-20 xl:py-12">
           <div className="relative flex items-center gap-3">
-            <img src={appLogo} alt="Yevmiye & Finans logosu" className="size-12 rounded-2xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
+            <img src={appLogo} alt={`${APP_NAME} logosu`} className="size-12 rounded-2xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
             <div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div>
           </div>
           <div className="relative max-w-xl py-12">
-            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Saha operasyonları · Yevmiye &amp; Finans</p>
+            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{APP_NAME} · İş ve finans yönetimi</p>
             <h2 className="font-display text-5xl font-semibold leading-[1.08] tracking-[-0.045em] xl:text-6xl">{t("İşini sahada")}<br/><span className="text-primary">{t("yönet, hesabını gör.")}</span></h2>
             <p className="mt-6 max-w-lg text-base leading-7 text-slate-300">{t("Müşteri, iş, tahsilat ve gider kayıtlarını tek bir çalışma alanında takip et.")}</p>
             <div className="mt-10 grid max-w-lg grid-cols-2 gap-x-8 gap-y-5">
-              <div className="auth-feature-card border-t border-white/[0.12] pt-4"><p className="text-sm font-semibold">{t("Saha işleri")}</p><p className="mt-1 text-sm leading-6 text-slate-400">{t("İş takibi, müşteri geçmişi ve ekip planı")}</p></div>
+              <div className="auth-feature-card border-t border-white/[0.12] pt-4"><p className="text-sm font-semibold">{t("İş yönetimi")}</p><p className="mt-1 text-sm leading-6 text-slate-400">{t("İş takibi, müşteri geçmişi ve ekip planı")}</p></div>
               <div className="auth-feature-card border-t border-white/[0.12] pt-4"><p className="text-sm font-semibold">{t("Günlük hesap")}</p><p className="mt-1 text-sm leading-6 text-slate-400">{t("Tahsilat, gider, banka ve taksitler")}</p></div>
             </div>
             <p className="mt-7 max-w-lg border-t border-white/[0.12] pt-5 text-sm leading-6 text-slate-300">{t("Takvim, müşteri ve hesap kayıtları aynı çalışma alanında.")}</p>
@@ -300,7 +301,7 @@ function AuthPage() {
           <section className="auth-card relative w-full max-w-[440px] overflow-visible rounded-2xl border border-border p-7 sm:p-9">
             <div className="mb-4 flex justify-end"><LanguageSelect/></div>
             <div className="relative mb-7 flex items-center justify-between gap-4 sm:mb-8 lg:hidden">
-              <div className="flex items-center gap-3"><img src={appLogo} alt="Yevmiye & Finans logosu" className="size-12 rounded-xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/><div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>
+              <div className="flex items-center gap-3"><img src={appLogo} alt={`${APP_NAME} logosu`} className="size-12 rounded-xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/><div><p className="text-lg font-bold tracking-tight">{APP_NAME}</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>
               <ShieldCheck className="size-5 text-primary" aria-label="Hesap güvenliği"/>
             </div>
 

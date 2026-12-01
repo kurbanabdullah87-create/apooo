@@ -25,6 +25,7 @@ import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
 import { readUserActivity, markUserActivity } from "@/lib/auth-activity";
 import { getRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
 import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
+import { APP_NAME } from "@/config/app";
 import { useLanguage } from "@/lib/language";
 
 const NAV = [
@@ -243,7 +244,7 @@ export function AppShell() {
 
   useEffect(() => {
     const pageName: Record<string, string> = { "/panel": "Panel", "/isler": "İşler", "/cari": "Cari", "/yevmiye": "Yevmiye", "/ekipman": "Ekipman", "/doviz": "Döviz", "/randevu": "Randevular", "/banka": "Banka" };
-    const base = `${pageName[path] ?? "Panel"} — Yevmiye & Finans`;
+    const base = `${pageName[path] ?? "Panel"} — ${APP_NAME}`;
     if (!activeJob) { document.title = base; return; }
     const tick = () => {
       const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(String(activeJob.payload.started_at))) / 1000));

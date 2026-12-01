@@ -3,6 +3,7 @@ import { LockKeyhole, Fingerprint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { verifyPin, verifyBiometric } from "@/lib/device-lock";
+import { APP_NAME } from "@/config/app";
 import { supabase } from "@/integrations/supabase/client";
 import { clearClientStorage } from "@/lib/security/appGuard";
 export function DeviceLock({ user }: { user: string }) {
@@ -62,7 +63,7 @@ export function DeviceLock({ user }: { user: string }) {
         }}
       >
         <LockKeyhole className="mx-auto size-10 text-primary" />
-        <h2 className="text-2xl font-bold">Yevmiye & Finans kilitli</h2>
+        <h2 className="text-2xl font-bold">{APP_NAME} kilitli</h2>
         <Input
           aria-label="Kilit PIN kodu"
           type="password"

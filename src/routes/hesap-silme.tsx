@@ -3,13 +3,14 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/config/app";
 import { supabase } from "@/integrations/supabase/client";
 import { clearClientStorage } from "@/lib/security/appGuard";
 import { useMe } from "@/hooks/use-me";
 import { deleteMyAccount } from "@/lib/account.functions";
 
 export const Route = createFileRoute("/hesap-silme")({
-  head: () => ({ meta: [{ title: "Hesap silme — Yevmiye & Finans" }] }),
+  head: () => ({ meta: [{ title: `Hesap silme — ${APP_NAME}` }] }),
   component: AccountDeletionPage,
 });
 
@@ -31,7 +32,7 @@ function AccountDeletionPage() {
     <main className="mx-auto flex min-h-dvh max-w-2xl items-center px-4 py-10 text-foreground">
       <section className="w-full space-y-5 rounded-3xl border bg-card p-6 sm:p-9">
         <p className="text-sm font-semibold text-primary">Hesap ve veri silme</p>
-        <h1 className="text-2xl font-bold">Yevmiye & Finans hesabını sil</h1>
+        <h1 className="text-2xl font-bold">{APP_NAME} hesabını sil</h1>
         <p className="text-sm leading-6 text-muted-foreground">Bu işlem hesabı kalıcı olarak siler ve geri alınamaz. Devam etmeden önce dışa aktarmanız gereken kayıtları indirin. Paylaşılan iş kayıtları ve yasal saklama yükümlülükleri veri ilişkilerine göre korunabilir.</p>
         {me.data?.id ? (
           <div className="space-y-3 border-t pt-4">

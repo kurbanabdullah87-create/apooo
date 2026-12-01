@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Plus, Play, Pause, Check, Copy, ChevronDown, Clock, Download, Search, X, CalendarCheck, Activity, Phone, MessageCircle, Share2, FileText, ClipboardCheck, Mail, LayoutGrid, LayoutList, MapPin, Star, Archive, ArchiveRestore, Bookmark, Tags } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/config/app";
 import { FormDrawer } from "@/components/app/forms/FormDrawer";
 import { JobFormBody, MachineInfo } from "@/components/app/JobFormBody";
 import { Input } from "@/components/ui/input";
@@ -332,7 +333,7 @@ function Jobs() {
       const margin = 18;
       let y = 22;
       doc.setFillColor(15, 31, 54); doc.rect(0, 0, 210, 42, "F");
-      doc.setFont("DejaVu", "bold"); doc.setFontSize(19); doc.setTextColor(255, 255, 255); doc.text(isQuote ? "YEVMİYE VE FİNANS · FİYAT TEKLİFİ" : "YEVMİYE VE FİNANS · İŞ RAPORU", margin, y);
+      doc.setFont("DejaVu", "bold"); doc.setFontSize(19); doc.setTextColor(255, 255, 255); doc.text(`${APP_NAME.toLocaleUpperCase("tr-TR")} · ${isQuote ? "FİYAT TEKLİFİ" : "İŞ RAPORU"}`, margin, y);
       y += 10; doc.setFont("DejaVu", "normal"); doc.setFontSize(9); doc.setTextColor(205, 219, 235); doc.text(`Rapor tarihi: ${new Date().toLocaleString("tr-TR")}`, margin, y);
       y = 56;
       const section = (title: string) => { doc.setFont("DejaVu", "bold"); doc.setFontSize(11); doc.setTextColor(15, 31, 54); doc.text(title, margin, y); y += 3; doc.setDrawColor(220, 227, 236); doc.line(margin, y, 192, y); y += 8; };

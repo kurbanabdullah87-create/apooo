@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/config/app";
 interface InstallEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: string }>;
@@ -21,7 +22,7 @@ export function InstallButton() {
     window.addEventListener("appinstalled", installedListener);
     return () => { window.removeEventListener("beforeinstallprompt", listener); window.removeEventListener("appinstalled", installedListener); };
   }, []);
-  if (installed) return <p className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 text-sm font-medium text-emerald-300">✓ Yevmiye & Finans bu cihazda yüklü</p>;
+  if (installed) return <p className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 text-sm font-medium text-emerald-300">✓ {APP_NAME} bu cihazda yüklü</p>;
   return (
     <div className="space-y-2">
       <Button
@@ -47,7 +48,7 @@ export function InstallButton() {
       </Button>
       {help && (
         <p className="rounded-xl border bg-card p-3 text-sm leading-relaxed text-muted-foreground">
-          Android: Chrome menüsü → <strong>Uygulamayı yükle</strong>. iPhone/iPad: Safari’de Paylaş → <strong>Ana Ekrana Ekle</strong> → Ekle. Sonra Yevmiye & Finans simgesine dokun; uygulama tarayıcı çerçevesi olmadan açılır.
+          Android: Chrome menüsü → <strong>Uygulamayı yükle</strong>. iPhone/iPad: Safari’de Paylaş → <strong>Ana Ekrana Ekle</strong> → Ekle. Sonra {APP_NAME} simgesine dokun; uygulama tarayıcı çerçevesi olmadan açılır.
         </p>
       )}
     </div>

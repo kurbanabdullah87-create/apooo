@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { APP_NAME } from "@/config/app";
 import { useMemo, useState } from "react";
 import {
   Pencil,
@@ -68,7 +69,7 @@ function CustomerDetail() {
     try {
       setFile(
         await buildReceipt({
-          business: String(settings.data?.[0]?.payload.business ?? "Yevmiye & Finans"),
+          business: String(settings.data?.[0]?.payload.business ?? APP_NAME),
           profile: settings.data?.[0]?.payload,
           customer: c,
           tx,

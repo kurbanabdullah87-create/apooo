@@ -1,8 +1,9 @@
 import type { CapacitorConfig } from "@capacitor/cli";
+import { APP_NAME } from "./src/config/app";
 
 const config: CapacitorConfig = {
   appId: "com.sahav2.app",
-  appName: "Yevmiyelerim",
+  appName: APP_NAME,
   webDir: "capacitor-web",
   server: {
     url: "https://sahav2full.vercel.app",

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { InstallButton } from "@/components/app/InstallButton";
 import { useMe } from "@/hooks/use-me";
 import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
+import { APP_NAME } from "@/config/app";
 import { clearClientStorage } from "@/lib/security/appGuard";
 import { useRecords, useSaveRecord, pageHead, type Payload } from "@/lib/work";
 import { useCustomers, useExpenses, useTemplates, useUpsert, useTransactions } from "@/lib/data";
@@ -41,7 +42,7 @@ function Settings() {
   const create = useCreateServerFn();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [form, setForm] = useState<Payload>({ business: "Yevmiye & Finans", target: 0 });
+  const [form, setForm] = useState<Payload>({ business: APP_NAME, target: 0 });
   const [pin, setPin] = useState("");
   const [team, setTeam] = useState({ username: "", password: "", name: "" });
   const [busy, setBusy] = useState(false);

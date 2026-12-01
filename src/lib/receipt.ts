@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import type { Customer } from "@/lib/data";
 import { formatDate, formatTL, profitBreakdown, type Tx } from "@/lib/finance";
+import { APP_NAME } from "@/config/app";
 
 let fontCache: { regular: string; bold: string } | null = null;
 
@@ -57,7 +58,7 @@ export async function buildReceipt(opts: {
 }) {
   const { customer, tx, balance } = opts;
   const prof = opts.profile ?? {};
-  const business = String(prof.business ?? opts.business ?? "Yevmiye & Finans");
+  const business = String(prof.business ?? opts.business ?? APP_NAME);
   const { jsPDF } = await import("jspdf");
   if (!fontCache) {
     const [regular, bold] = await Promise.all([toBase64("/fonts/DejaVuSans.ttf"), toBase64("/fonts/DejaVuSans-Bold.ttf")]);

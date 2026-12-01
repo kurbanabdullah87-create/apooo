@@ -3,13 +3,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { HardHat, Loader2, LockKeyhole, ShieldCheck, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/config/app";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth/reset-password")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Şifre yenile — Yevmiye & Finans" }] }),
+  head: () => ({ meta: [{ title: `Şifre yenile — ${APP_NAME}` }] }),
   component: ResetPassword,
 });
 

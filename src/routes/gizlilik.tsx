@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, LockKeyhole, ShieldCheck } from "lucide-react";
+import { APP_NAME } from "@/config/app";
 
 export const Route = createFileRoute("/gizlilik")({
   head: () => ({
     meta: [
-      { title: "Gizlilik ve KVKK Aydınlatma Metni — Yevmiye & Finans" },
-      { name: "description", content: "Yevmiye & Finans uygulamasında kişisel verilerin işlenmesi ve korunmasına ilişkin açıklamalar." },
+      { title: `Gizlilik ve KVKK Aydınlatma Metni — ${APP_NAME}` },
+      { name: "description", content: `${APP_NAME} uygulamasında kişisel verilerin işlenmesi ve korunmasına ilişkin açıklamalar.` },
     ],
   }),
   component: PrivacyPage,
@@ -18,9 +19,9 @@ function PrivacyPage() {
         <nav aria-label="Ekmek kırıntısı" className="text-sm text-muted-foreground"><ol className="flex items-center gap-2"><li><Link to="/" className="hover:text-foreground">Ana sayfa</Link></li><li aria-hidden="true"><ChevronRight className="size-4" /></li><li aria-current="page" className="font-medium text-foreground">Gizlilik ve KVKK</li></ol></nav>
         <header className="mt-8 rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-9">
           <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/15 text-primary"><ShieldCheck className="size-6" /></div>
-          <p className="mt-6 text-sm font-semibold uppercase tracking-[0.18em] text-primary">Yevmiye & Finans · Şeffaflık ve güven</p>
+          <p className="mt-6 text-sm font-semibold uppercase tracking-[0.18em] text-primary">{APP_NAME} · Şeffaflık ve güven</p>
           <h1 className="mt-2 font-display text-3xl font-bold sm:text-4xl">Gizlilik ve KVKK Aydınlatma Metni</h1>
-          <p className="mt-4 max-w-2xl leading-7 text-muted-foreground">Bu metin Yevmiye & Finans uygulamasında hangi bilgilerin işlendiğini, ne amaçla kullanıldığını ve verileriniz üzerindeki haklarınızı açıklar.</p>
+          <p className="mt-4 max-w-2xl leading-7 text-muted-foreground">Bu metin {APP_NAME} uygulamasında hangi bilgilerin işlendiğini, ne amaçla kullanıldığını ve verileriniz üzerindeki haklarınızı açıklar.</p>
           <p className="mt-3 text-xs text-muted-foreground">Son güncelleme: 23 Kasım 2026</p>
         </header>
 
@@ -31,7 +32,7 @@ function PrivacyPage() {
 
         <div className="mt-6 flex gap-3 rounded-2xl border bg-card p-5 text-sm leading-6 text-muted-foreground">
           <LockKeyhole className="mt-0.5 size-5 shrink-0 text-primary" />
-          <p>Yevmiye & Finans sizden banka hesabı parolanızı, kart PIN’inizi veya SMS/uygulama doğrulama kodunuzu istemez. Banka hesabına bağlanılmaz. İsteğe bağlı Gmail taraması yalnızca kullanıcı banka ekranında açıkça onay verip taramayı başlattığında çalışır; Gmail erişim belirteci ve e-posta içeriği tarayıcı belleğinde işlenir, uygulama sunucusuna veya Supabase’e gönderilmez.</p>
+          <p>{APP_NAME} sizden banka hesabı parolanızı, kart PIN’inizi veya SMS/uygulama doğrulama kodunuzu istemez. Banka hesabına bağlanılmaz. İsteğe bağlı Gmail taraması yalnızca kullanıcı banka ekranında açıkça onay verip taramayı başlattığında çalışır; Gmail erişim belirteci ve e-posta içeriği tarayıcı belleğinde işlenir, uygulama sunucusuna veya Supabase’e gönderilmez.</p>
         </div>
 
         <div className="mt-8 space-y-8 leading-7 text-muted-foreground">

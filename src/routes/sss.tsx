@@ -1,22 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ChevronRight, CircleHelp } from "lucide-react";
+import { APP_NAME } from "@/config/app";
 
 const questions = [
-  { q: "Yevmiye & Finans uygulaması ne işe yarar?", a: "Yevmiye & Finans; iş ve müşteri kayıtlarını, cari hesapları, tahsilat ve giderleri, randevuları ve yevmiye kayıtlarını aynı uygulamada düzenlemenize yardımcı olur." },
+  { q: `${APP_NAME} uygulaması ne işe yarar?`, a: `${APP_NAME}; iş ve müşteri kayıtlarını, cari hesapları, tahsilat ve giderleri, randevuları ve yevmiye kayıtlarını aynı uygulamada düzenlemenize yardımcı olur.` },
   { q: "Banka hareketlerim otomatik olarak mı alınır?", a: "Banka hesabına doğrudan bağlantı kurulmaz. İsterseniz Google Gmail hesabınızı bir kez onaylayıp yalnızca hesabınızdan gönderilmiş, konusu hesap hareketi veya hesap ekstresi olan son 1 yıllık e-postaları taratabilirsiniz; diğer e-postalar sorguya dahil edilmez. Gmail erişim izni teknik olarak daha geniş bir okuma yetkisi ister. Eşleşen ileti ve PDF ekleri tarayıcıda geçici işlenir; ham e-posta sunucuya gönderilmez. PDF taranmış görüntüyse OCR yapılmadığından CSV/Excel/OFX ya da metin seçilebilir PDF kullanın. Bulunan kayıtlar önizlemeden sonra yalnızca bu cihazdaki şifreli kasaya kaydedilir." },
   { q: "Kayıtlarımı PDF olarak indirebilir miyim?", a: "Uygulamadaki mevcut rapor ve ekstre ekranlarında sunulan PDF indirme seçeneklerini kullanabilirsiniz. PDF içeriğini indirmeden önce tarih aralığını ve kayıtları kontrol edin." },
   { q: "Ekip üyeleri tüm kayıtları görebilir mi?", a: "Erişim, uygulamadaki ekip rolü ve kayıt yetkilerine bağlıdır. Finansal işlemler gibi bazı işlemler yönetici yetkisi gerektirir. Ekip eklerken yalnızca gerekli erişimi verin." },
-  { q: "Hesabımı nasıl koruyabilirim?", a: "Benzersiz ve güçlü bir parola kullanın, cihazınızı kilitli tutun ve doğrulama kodlarını kimseyle paylaşmayın. Yevmiye & Finans sizden banka parolası, kart PIN’i veya tek kullanımlık banka kodu istemez." },
+  { q: "Hesabımı nasıl koruyabilirim?", a: `Benzersiz ve güçlü bir parola kullanın, cihazınızı kilitli tutun ve doğrulama kodlarını kimseyle paylaşmayın. ${APP_NAME} sizden banka parolası, kart PIN’i veya tek kullanımlık banka kodu istemez.` },
 ];
 
 export const Route = createFileRoute("/sss")({
   head: () => ({
     meta: [
-      { title: "Sık Sorulan Sorular — Yevmiye & Finans" },
-      { name: "description", content: "Yevmiye & Finans uygulamasının iş, cari hesap, finans takibi, banka hareketleri, PDF raporları ve hesap güvenliği özellikleri hakkında yanıtlar." },
+      { title: `Sık Sorulan Sorular — ${APP_NAME}` },
+      { name: "description", content: `${APP_NAME} uygulamasının iş, cari hesap, finans takibi, banka hareketleri, PDF raporları ve hesap güvenliği özellikleri hakkında yanıtlar.` },
       { name: "robots", content: "index,follow" },
-      { property: "og:title", content: "Sık Sorulan Sorular — Yevmiye & Finans" },
-      { property: "og:description", content: "Yevmiye & Finans uygulamasını kullanma ve hesap güvenliği hakkında merak edilenler." },
+      { property: "og:title", content: `Sık Sorulan Sorular — ${APP_NAME}` },
+      { property: "og:description", content: `${APP_NAME} uygulamasını kullanma ve hesap güvenliği hakkında merak edilenler.` },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "https://sahav2full.vercel.app/og-yevmiye-finans.svg" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -38,7 +39,7 @@ function FaqPage() {
           <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/15 text-primary"><CircleHelp className="size-6" /></span>
           <p className="mt-6 text-xs font-bold uppercase tracking-[0.18em] text-primary">Yardım merkezi</p>
           <h1 className="mt-2 font-display text-3xl font-bold sm:text-4xl">Sık sorulan sorular</h1>
-          <p className="mt-4 max-w-2xl leading-7 text-muted-foreground">Yevmiye & Finans uygulamasının kapsamı, hesap hareketleri ve güvenli kullanım hakkında kısa yanıtlar.</p>
+          <p className="mt-4 max-w-2xl leading-7 text-muted-foreground">{APP_NAME} uygulamasının kapsamı, hesap hareketleri ve güvenli kullanım hakkında kısa yanıtlar.</p>
         </header>
         <section aria-label="Sık sorulan sorular" className="mt-6 space-y-3">{questions.map(({ q, a }) => <details key={q} className="group rounded-2xl border bg-card px-5 py-4 open:border-primary/30 open:bg-primary/[0.035]"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold marker:hidden [&::-webkit-details-marker]:hidden">{q}<span aria-hidden="true" className="text-xl text-primary transition group-open:rotate-45">+</span></summary><p className="max-w-2xl pt-3 text-sm leading-7 text-muted-foreground">{a}</p></details>)}</section>
         <div className="mt-8 flex flex-col gap-3 rounded-3xl border bg-card p-5 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm leading-6 text-muted-foreground">Uygulamayı keşfetmek veya hesabınıza girmek için devam edin.</p><Link to="/auth" className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">Giriş yap <ArrowRight className="size-4" /></Link></div>

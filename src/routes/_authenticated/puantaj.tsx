@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { CalendarDays, Clock3, Download, MapPin, Play, Square, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/config/app";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMe } from "@/hooks/use-me";
@@ -109,7 +110,7 @@ function Attendance() {
   }), [members, jobs.data, ownRows, month, now]);
   return <div className="mx-auto max-w-4xl space-y-5 pb-8">
     <header className="rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 p-5 text-white sm:p-7">
-      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-sky-300"><Clock3 className="size-4"/>YEVMİYE VE FİNANS · VARDİYA TAKİBİ</p>
+      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-sky-300"><Clock3 className="size-4"/>{APP_NAME.toLocaleUpperCase("tr-TR")} · VARDİYA TAKİBİ</p>
       <h1 className="mt-2 text-2xl font-bold">Puantaj ve çalışma saatleri</h1>
       <p className="mt-1 text-sm text-slate-300">Giriş/çıkış saatlerini ve vardiya süresini kayıt altına alın.</p>
       <div className="mt-5 flex flex-wrap items-center gap-3">

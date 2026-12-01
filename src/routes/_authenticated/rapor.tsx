@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/config/app";
 import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
 import { canUseExpenseCategory, EXPENSE_LABELS, formatTL, monthKey, monthSummary, receivableAging, todayISO, type ExpenseCategory } from "@/lib/finance";
 import { pageHead, useRecords, elapsedSeconds, payrollEntryAmount } from "@/lib/work";
@@ -169,8 +170,8 @@ function MonthlyReport() {
       const { jsPDF } = await import("jspdf"); const doc = new jsPDF({ unit: "mm", format: "a4" }); let y = 20;
       const fontToBase64 = async (path: string) => { const bytes = new Uint8Array(await (await fetch(path)).arrayBuffer()); let binary = ""; for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(binary); };
       doc.addFileToVFS("DejaVuSans.ttf", await fontToBase64("/fonts/DejaVuSans.ttf")); doc.addFileToVFS("DejaVuSans-Bold.ttf", await fontToBase64("/fonts/DejaVuSans-Bold.ttf")); doc.addFont("DejaVuSans.ttf", "Saha", "normal"); doc.addFont("DejaVuSans-Bold.ttf", "Saha", "bold");
-      doc.setProperties({ title: `Yevmiye & Finans aylık raporu · ${title}`, subject: "Aylık finans ve operasyon özeti", author: "Yevmiye & Finans", creator: "Yevmiye & Finans" });
-      doc.setFont("Saha", "bold"); doc.setFontSize(18); doc.text("YEVMİYE & FİNANS · AYLIK RAPOR", 18, y); y += 9;
+      doc.setProperties({ title: `${APP_NAME} aylık raporu · ${title}`, subject: "Aylık finans ve operasyon özeti", author: APP_NAME, creator: APP_NAME });
+      doc.setFont("Saha", "bold"); doc.setFontSize(18); doc.text(`${APP_NAME.toLocaleUpperCase("tr-TR")} · AYLIK RAPOR`, 18, y); y += 9;
       doc.setFont("Saha", "normal"); doc.setFontSize(11); doc.text(title, 18, y); y += 8;
       doc.setFontSize(9); doc.text(`Usta / işletme profili: ${businessProfile.activeProfile?.name ?? "Profil belirtilmemiş"}`, 18, y); y += 10;
       const section = (label: string) => { if (y > 270) { doc.addPage(); y = 20; } doc.setFont("Saha", "bold"); doc.setFontSize(12); doc.text(label, 18, y); y += 7; doc.setFont("Saha", "normal"); doc.setFontSize(9); };

@@ -1,13 +1,14 @@
 import { customerBalance, formatDate, formatTL, type Tx } from "@/lib/finance";
 import type { Customer } from "@/lib/data";
 import type { Payload } from "@/lib/work";
+import { APP_NAME } from "@/config/app";
 
 const s = (v: unknown) => (v == null ? "" : String(v));
 
 /** WhatsApp için resmi cari hesap ekstresi (kalın yazı için *…* kullanır). */
 export function buildStatementText(opts: { customer: Customer; txs: Tx[]; profile?: Payload | undefined; limit?: number }) {
   const { customer, txs, profile } = opts;
-  const business = s(profile?.business) || "Yevmiye & Finans";
+  const business = s(profile?.business) || APP_NAME;
   const sorted = [...txs].sort((a, b) => b.occurred_on.localeCompare(a.occurred_on));
   const debt = txs.filter((t) => t.kind === "debt").reduce((a, t) => a + t.amount, 0);
   const paid = txs.filter((t) => t.kind === "payment").reduce((a, t) => a + t.amount, 0);
@@ -36,7 +37,7 @@ export function buildStatementText(opts: { customer: Customer; txs: Tx[]; profil
 
 /** Randevudan bir gün önce müşteriye gönderilecek resmi hatırlatma taslağı. */
 export function appointmentReminderText(profile: Payload | undefined, a: Payload) {
-  const business = s(profile?.business) || "Yevmiye & Finans";
+  const business = s(profile?.business) || APP_NAME;
   return [
     `Sayın ${s(a.name)},`,
     "",
