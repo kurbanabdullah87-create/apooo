@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, Download, FileDown, FileText, LockKeyhole, Plus, Search, ShieldCheck, Sparkles, Trash2, WalletCards, KeyRound, MessageSquareText, Mail, Paperclip, RefreshCw, Fingerprint, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { parseBankSms } from "@/lib/bank-sms";
 import { isSupportedBankStatement, parseBankStatement, parseBankStatementFile, type ImportedBankMovement } from "@/lib/bank-statement";
 import { scanBankEmails } from "@/lib/gmail-bank";
 import { useMe } from "@/hooks/use-me";
+import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 
 export const Route = createFileRoute("/_authenticated/banka")({
   head: () => pageHead("Banka hareketleri", "Kişisel hesap hareketleri ve aylık harcama özeti."),
@@ -48,7 +49,7 @@ function BankDemo() {
     <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><LockKeyhole /></div>
     <div><p className="text-xs font-bold uppercase tracking-widest text-primary">DEMO · GERÇEK VERİ YOK</p><h1 className="mt-2 text-2xl font-bold">Banka hesabı hareketleri</h1><p className="mt-2 max-w-xl text-sm text-muted-foreground">Bu önizleme örnek veriler kullanır ve gerçek banka hesabınıza bağlanmaz. Kişisel banka hareketleri yalnızca yetkili veya Premium hesaplarda açılır.</p></div>
     <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-2xl border p-4"><p className="text-xs text-muted-foreground">Örnek gelen</p><strong>₺12.450,00</strong></div><div className="rounded-2xl border p-4"><p className="text-xs text-muted-foreground">Örnek giden</p><strong>₺8.210,00</strong></div><div className="rounded-2xl border p-4"><p className="text-xs text-muted-foreground">Hesap durumu</p><strong>Demo</strong></div></div>
-    <Button asChild><Link to="/premium">Premium planı incele</Link></Button>
+    <PlanUpgradeCTA/>
   </section>;
 }
 
@@ -1168,7 +1169,7 @@ function BankPremium() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <p className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="size-3.5"/>PDF bu cihazda oluşturulur, Supabase’e yüklenmez.</p>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setSmsImportOpen((value) => !value)} disabled={accounts.isLoading || Boolean(accounts.error)}><MessageSquareText/>SMS’ten aktar</Button><Button variant="outline" onClick={downloadAccountingCsv} disabled={!displayedRows.length || records.isLoading || accounts.isLoading || Boolean(accounts.error)}><Download/>Görünenleri CSV indir</Button>{canExportPdf ? <Button variant="secondary" onClick={() => void downloadReport()} disabled={records.isLoading || accounts.isLoading || Boolean(accounts.error)}><Download/>Detaylı PDF raporunu indir</Button> : <Button asChild variant="secondary"><Link to="/premium"><Download/>PDF raporu · Premium</Link></Button>}<Button onClick={() => setAdding((value) => !value)} disabled={accounts.isLoading || Boolean(accounts.error)}><Plus/>Hareket ekle</Button></div>
+      <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setSmsImportOpen((value) => !value)} disabled={accounts.isLoading || Boolean(accounts.error)}><MessageSquareText/>SMS’ten aktar</Button><Button variant="outline" onClick={downloadAccountingCsv} disabled={!displayedRows.length || records.isLoading || accounts.isLoading || Boolean(accounts.error)}><Download/>Görünenleri CSV indir</Button>{canExportPdf ? <Button variant="secondary" onClick={() => void downloadReport()} disabled={records.isLoading || accounts.isLoading || Boolean(accounts.error)}><Download/>Detaylı PDF raporunu indir</Button> : <PlanUpgradeCTA compact/>}<Button onClick={() => setAdding((value) => !value)} disabled={accounts.isLoading || Boolean(accounts.error)}><Plus/>Hareket ekle</Button></div>
         </div>
       </div>
     </section>

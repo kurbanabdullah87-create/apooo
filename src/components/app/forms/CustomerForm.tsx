@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { getPosition } from "@/lib/geo";
 import { FormDrawer } from "./FormDrawer";
 import { useMe } from "@/hooks/use-me";
+import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 
 type DeviceContact = { name?: string[]; tel?: string[]; address?: string[] };
 type DeviceContactsApi = { select: (properties: string[], options?: { multiple?: boolean }) => Promise<DeviceContact[]> };
@@ -93,7 +94,7 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
         <div className="space-y-2"><Label htmlFor="customer-due-days">Ödeme vadesi (gün)</Label><Input id="customer-due-days" type="number" min="0" max="3650" value={f.payment_due_days} onChange={(e) => setF({ ...f, payment_due_days: Number(e.target.value) })}/></div>
       </div>
       <label className="flex min-h-12 items-center gap-3 rounded-xl border px-3"><input type="checkbox" checked={f.is_blocked} onChange={(e) => setF({ ...f, is_blocked: e.target.checked })}/><span className="text-sm font-medium">Müşteri cari kartını bloke et</span></label>
-      </div> : <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground"><LockKeyhole className="size-4 shrink-0 text-amber-600"/>Kredi limiti, vade ve cari bloke Premium ayrıntısıdır. Bu müşteri temel cari işlemlerini kullanabilir.</div>}
+      </div> : <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"><div className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="size-4 shrink-0 text-amber-600"/>Kredi limiti, vade ve cari bloke</div><PlanUpgradeCTA compact/></div>}
       <div className="space-y-2 rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-medium">Kayıtlı konum</p><p className="text-xs text-muted-foreground">{f.latitude != null && f.longitude != null ? `${f.latitude}, ${f.longitude}` : "Henüz konum kaydedilmedi"}</p></div><Button type="button" variant="secondary" size="sm" disabled={locating} onClick={async () => { setLocating(true); try { const p = await getPosition(); setF((v) => ({ ...v, latitude: p.lat, longitude: p.lng })); toast.success("Müşteri konumu kaydedildi"); } catch (e) { toast.error(e instanceof Error ? e.message : "Konum alınamadı"); } finally { setLocating(false); } }}><MapPin/>{locating ? "Bulunuyor…" : "Mevcut konum"}</Button></div></div>
       <div className="space-y-2">
         <Label>Adres</Label>

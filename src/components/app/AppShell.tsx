@@ -24,6 +24,7 @@ import { useBusinessProfile } from "@/lib/work-profile-context";
 import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
 import { readUserActivity, markUserActivity } from "@/lib/auth-activity";
 import { getRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
+import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 import { useLanguage } from "@/lib/language";
 
 const NAV = [
@@ -371,8 +372,8 @@ export function AppShell() {
             { to: "/ekipman", label: "Ekipman", icon: Wrench },
             { to: "/doviz", label: "Döviz", icon: Coins },
             { to: "/giderler", label: "Giderler", icon: Receipt },
-            { to: "/banka", label: canUsePath("/banka") ? "Banka hareketleri" : "Banka · Premium", icon: Landmark },
-            { to: "/borc", label: canUsePath("/borc") ? "Taksitler" : "Taksitler · Premium", icon: HandCoins },
+            { to: "/banka", label: "Banka hareketleri", icon: Landmark },
+            { to: "/borc", label: "Taksitler", icon: HandCoins },
             { to: "/randevu", label: "Randevular", icon: CalendarClock },
             { to: "/hava", label: "Hava durumu", icon: Cloud },
             { to: "/premium", label: "Premium plan", icon: Award },
@@ -438,7 +439,7 @@ export function AppShell() {
             <Landmark className="mx-auto size-8 text-primary" />
             <h2 className="mt-3 text-lg font-semibold">{t("Bu özellik şu an hesabınıza açık değil")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{t("Yönetici ücretsiz plan erişimlerini değiştirebilir. Premium hesabı veya yönetici tarafından ücretsiz erişim verilmiş hesaplar bu bölümü kullanabilir.")}</p>
-            <Button asChild className="mt-4"><Link to="/premium">{t("Planları görüntüle")}</Link></Button>
+            <PlanUpgradeCTA className="mt-4" />
           </div>
         ) : (
           <div key={path} className="min-w-0">

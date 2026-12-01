@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, BellRing, CalendarClock, Check, ChevronDown, ChevronUp, CircleDollarSign, HandCoins, Plus, Trash2, Clock3 } from "lucide-react";
@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { askNotifyPermission, notifySupported } from "@/lib/reminders";
 import { CreditCardInstallments } from "@/components/app/CreditCardInstallments";
 import { useMe } from "@/hooks/use-me";
+import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 
 export const Route = createFileRoute("/_authenticated/borc")({
   head: () => pageHead("Borç & Alacak", "Borçlar, alacaklar ve taksit ödeme planı."),
@@ -49,7 +50,7 @@ const leftAmount = (i: Installment) => Math.max(0, Number(i.amount) - Number(i.p
 function DebtPage() {
   const me = useMe();
   if (me.isLoading) return <div className="rounded-3xl border bg-card p-8 text-center text-muted-foreground">Erişim kontrol ediliyor…</div>;
-  if (!me.data?.canUseFeature("taksitler")) return <section className="space-y-4 rounded-3xl border bg-card p-6 shadow-sm"><p className="text-xs font-bold uppercase tracking-widest text-primary">DEMO · GERÇEK VERİ YOK</p><h1 className="text-2xl font-bold">Taksit ve hatırlatmalar</h1><p className="max-w-xl text-sm text-muted-foreground">Bu önizleme yalnızca örnek içerik gösterir; borç, taksit veya hatırlatma verilerinize erişmez. Bu özellik hesabınıza açılmamış.</p><Button asChild><Link to="/premium">Plan ayrıntılarını görüntüle</Link></Button></section>;
+  if (!me.data?.canUseFeature("taksitler")) return <section className="space-y-4 rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/[.05] to-card p-6 shadow-sm"><p className="text-xs font-bold uppercase tracking-widest text-primary">PLAN ÖZELLİĞİ · ÖRNEK VERİ</p><h1 className="text-2xl font-bold">Taksit ve hatırlatmalar</h1><p className="max-w-xl text-sm text-muted-foreground">Örnek ekranı inceleyebilirsin. Kendi borç, taksit ve hatırlatma kayıtlarını açmak için mevcut planları görüntüle.</p><PlanUpgradeCTA/></section>;
   return <DebtPremium />;
 }
 
