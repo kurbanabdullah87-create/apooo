@@ -1,11 +1,7 @@
-import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabase } from "@/integrations/supabase/client";
 
-export const deleteMyAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.auth.admin.deleteUser(context.userId);
-    if (error) throw new Error("Hesap silinemedi. Lütfen yeniden deneyin.");
-    return { deleted: true };
-  });
+export async function deleteMyAccount(): Promise<{ deleted: true }> {
+  const { data, error } = await supabase.functions.invoke<{ deleted: boolean }>("delete-account", { body: {} });
+  if (error || data?.deleted !== true) throw new Error("Hesap silinemedi. Oturumu ve bağlantıyı kontrol edip yeniden deneyin.");
+  return { deleted: true };
+}

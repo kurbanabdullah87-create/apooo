@@ -32,7 +32,7 @@ function FaqPage() {
 
   return (
     <main className="min-h-dvh bg-background px-4 py-8 pb-12 text-foreground sm:px-6 sm:py-12">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json">{JSON.stringify(faqSchema).replace(/</g, "\\u003c")}</script>
       <div className="mx-auto max-w-3xl">
         <nav aria-label="Ekmek kırıntısı" className="mb-8 text-sm text-muted-foreground"><ol className="flex items-center gap-2"><li><Link to="/" className="hover:text-foreground">Ana sayfa</Link></li><li aria-hidden="true"><ChevronRight className="size-4" /></li><li aria-current="page" className="font-medium text-foreground">Sık sorulanlar</li></ol></nav>
         <header className="rounded-[2rem] border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-10">

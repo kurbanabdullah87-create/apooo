@@ -273,6 +273,7 @@ export type Database = {
         Row: {
           address: string | null
           created_at: string
+          email: string | null
           id: string
           credit_limit: number
           payment_due_days: number
@@ -288,6 +289,7 @@ export type Database = {
         Insert: {
           address?: string | null
           created_at?: string
+          email?: string | null
           id?: string
           credit_limit?: number
           payment_due_days?: number
@@ -303,6 +305,7 @@ export type Database = {
         Update: {
           address?: string | null
           created_at?: string
+          email?: string | null
           id?: string
           credit_limit?: number
           payment_due_days?: number

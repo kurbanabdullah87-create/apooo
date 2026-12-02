@@ -10,6 +10,7 @@ import { useBusinessProfile } from "@/lib/work-profile-context";
 export interface Customer {
   id: string;
   name: string;
+  email: string | null;
   phone: string | null;
   address: string | null;
   rating: number | null;

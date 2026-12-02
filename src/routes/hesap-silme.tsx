@@ -33,7 +33,8 @@ function AccountDeletionPage() {
       <section className="w-full space-y-5 rounded-3xl border bg-card p-6 sm:p-9">
         <p className="text-sm font-semibold text-primary">Hesap ve veri silme</p>
         <h1 className="text-2xl font-bold">{APP_NAME} hesabını sil</h1>
-        <p className="text-sm leading-6 text-muted-foreground">Bu işlem hesabı kalıcı olarak siler ve geri alınamaz. Devam etmeden önce dışa aktarmanız gereken kayıtları indirin. Paylaşılan iş kayıtları ve yasal saklama yükümlülükleri veri ilişkilerine göre korunabilir.</p>
+        <p className="text-sm leading-6 text-muted-foreground">Bu işlem hesabı kalıcı olarak siler ve geri alınamaz. Devam etmeden önce dışa aktarmanız gereken kayıtları indirin. Paylaşılan iş kayıtları ve mevzuat gereği saklanması gereken kayıtlar, uygulanabilir yükümlülükler ölçüsünde tutulabilir.</p>
+        <div className="rounded-2xl border border-primary/20 bg-primary/[.04] p-4 text-sm leading-6 text-muted-foreground"><p className="font-semibold text-foreground">Google Play aboneliğiniz varsa</p><p className="mt-1">Hesabı silmek veya uygulamayı kaldırmak Google Play aboneliğini otomatik iptal etmeyebilir. Yeni dönem ücretlendirmesini önlemek için önce <a className="font-medium text-primary underline" href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noreferrer">Google Play aboneliklerinizi</a> ayrıca iptal edin. İptal ve iade koşulları Google Play tarafından yönetilir.</p></div>
         {me.data?.id ? (
           <div className="space-y-3 border-t pt-4">
             <label htmlFor="delete-confirm" className="block text-sm">Onaylamak için <strong>SİL</strong> yazın.</label>

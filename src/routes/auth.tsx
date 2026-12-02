@@ -14,9 +14,9 @@ import { LanguageSelect, useLanguage } from "@/lib/language";
 import { getRememberMe, setRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
 import { normalizeUsername, USERNAME_RE, usernameToEmail } from "@/lib/username";
 import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
+import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
 
 export const Route = createFileRoute("/auth")({
-  ssr: false,
   head: () => ({
     meta: [
       { title: `Giriş — ${APP_NAME}` },
@@ -29,8 +29,8 @@ export const Route = createFileRoute("/auth")({
     ],
   }),
   beforeLoad: async () => {
-    const { data } = await supabase.auth.getUser();
-    if (data.user) throw redirect({ to: "/panel" });
+    const user = await getAuthenticatedUserWithin();
+    if (user) throw redirect({ to: "/panel" });
   },
   component: AuthPage,
 });
@@ -67,7 +67,7 @@ function AuthPage() {
   const [resetEmailSent, setResetEmailSent] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
-  const captchaRequired = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim());
+  const captchaRequired = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim()) && typeof window !== "undefined" && !["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 
   useEffect(() => {
     if (mode !== "login" || resetMode) return;

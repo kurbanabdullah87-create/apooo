@@ -11,12 +11,13 @@ import { getPosition } from "@/lib/geo";
 import { FormDrawer } from "./FormDrawer";
 import { useMe } from "@/hooks/use-me";
 import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
+import { z } from "zod";
 
 type DeviceContact = { name?: string[]; tel?: string[]; address?: string[] };
 type DeviceContactsApi = { select: (properties: string[], options?: { multiple?: boolean }) => Promise<DeviceContact[]> };
 
 export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; onOpenChange: (o: boolean) => void; customer?: Customer }) {
-  const [f, setF] = useState({ name: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
+  const [f, setF] = useState({ name: "", email: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
   const [locating, setLocating] = useState(false);
   const upsert = useUpsert("customers");
   const me = useMe();
@@ -44,6 +45,7 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
     if (open)
       setF({
         name: customer?.name ?? "",
+        email: customer?.email ?? "",
         phone: customer?.phone ?? "",
         address: customer?.address ?? "",
         notes: customer?.notes ?? "",
@@ -63,11 +65,14 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
       title={customer ? "Müşteriyi düzenle" : "Yeni müşteri"}
       busy={upsert.isPending}
       onSubmit={() => {
-        if (!f.name.trim()) { toast.error("Müşteri adı gerekli"); return; }
+        if (!f.name.trim() || f.name.trim().length > 160) { toast.error("Müşteri adı 1–160 karakter olmalıdır."); return; }
+        const email = f.email.trim() ? z.string().trim().max(254).email().safeParse(f.email) : null;
+        if (email && !email.success) { toast.error("Geçerli bir e-posta adresi girin."); return; }
         upsert.mutate(
           {
             id: customer?.id,
             name: f.name.trim(),
+            email: email?.success ? email.data.toLowerCase() : null,
             phone: f.phone.trim() || null,
             address: f.address.trim() || null,
             notes: f.notes.trim() || null,
@@ -83,6 +88,10 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2"><Label>Ad Soyad / Firma</Label><Button type="button" variant="outline" size="sm" onClick={() => void importContact()}><ContactRound className="size-4"/>Rehberden al</Button></div>
         <Input className="h-12" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+      </div>
+      <div className="space-y-2">
+        <Label>E-posta Adresi (isteğe bağlı)</Label>
+        <Input className="h-12" type="email" inputMode="email" autoComplete="email" maxLength={254} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
       </div>
       <div className="space-y-2">
         <Label>Telefon</Label>

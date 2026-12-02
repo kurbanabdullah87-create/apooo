@@ -11,6 +11,7 @@ import {
   Phone,
   MapPin,
   Copy,
+  Mail,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -133,6 +134,7 @@ function CustomerDetail() {
         <p className="mt-2 text-[10px] text-muted-foreground">Kayıtlı iş fiyatı ve müşteri hesabı açılış süresinden türetilen yaklaşık göstergedir; gelecek gelir garantisi değildir.</p>
       </section>
       <p className="break-words text-sm text-muted-foreground">{c.address}</p>
+      {c.email && <Button asChild variant="outline" size="sm"><a href={`mailto:${c.email}`}><Mail />{c.email}</a></Button>}
       <p className="text-sm">{c.notes}</p>
       <div className="flex flex-wrap gap-2">
         {c.phone && (

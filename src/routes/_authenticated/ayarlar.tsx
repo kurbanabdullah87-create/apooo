@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { Save, UserPlus, LogOut, Fingerprint, LockKeyhole, Award, Link2, Loader2, Plus, X, ShieldCheck, CheckCircle2, ArchiveRestore, Star, Trash2, Activity, RefreshCw, Gift, Search, UsersRound, BadgePercent, ArrowUpRight, CircleDollarSign, UserRoundCog, Copy, SlidersHorizontal, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,6 +23,7 @@ import { IbanInput } from "@/components/app/IbanInput";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { LanguageSelect, useLanguage } from "@/lib/language";
 import { defaultBrandMark, useAppBranding, useSaveAppLogo } from "@/lib/app-branding";
+import { paymentThanksEnabled, setPaymentThanksEnabled } from "@/lib/payment-thanks";
 export const Route = createFileRoute("/_authenticated/ayarlar")({
   head: () => pageHead("Ayarlar", "Ekip, mesaj şablonları ve cihaz güvenliği."),
   component: Settings,
@@ -68,7 +68,7 @@ function Settings() {
   const templates = useTemplates();
   const updateTemplate = useUpsert("message_templates");
   const save = useSaveRecord("settings");
-  const create = useCreateServerFn();
+  const create = createApprentice;
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [form, setForm] = useState<Payload>({ business: APP_NAME, target: 0 });
@@ -79,6 +79,8 @@ function Settings() {
   const [count, setCount] = useState(0);
   const [fieldMode, setFieldMode] = useState(() => { try { return localStorage.getItem("saha-field-mode") === "sunlight"; } catch { return false; } });
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem("saha-theme") ?? "ocean"; } catch { return "ocean"; } });
+  const [autoPaymentThanks, setAutoPaymentThanks] = useState(true);
+  useEffect(() => { if (me.data?.id) setAutoPaymentThanks(paymentThanksEnabled(me.data.id)); }, [me.data?.id]);
   const settingsRecord = settings.data?.find((row) => row.payload.key !== "navigation-preferences");
   useEffect(() => {
     if (settingsRecord) setForm(settingsRecord.payload);
@@ -121,6 +123,7 @@ function Settings() {
       {me.data?.email.toLocaleLowerCase("en-US") === "abdullahkurban670@gmail.com" && !me.data.isAdmin && <section role="alert" className="space-y-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-amber-600"/><div><h2 className="font-semibold">Yönetici yetkisi doğrulanamadı</h2><p className="mt-1 text-sm text-muted-foreground">Oturum açık, ancak yönetici araçları için Supabase hesabının e-postası doğrulanmış ve yetki kaydı etkin olmalı. Yönetici hesabı normal giriş bilgileriyle veya hesabın bağlı olduğu Google hesabıyla açılır; ayrı bir yönetici parolası yoktur.</p><p className="mt-2 text-xs text-muted-foreground">{me.data.accessCheckError ? "Yetki doğrulama servisine ulaşılamadı. Veritabanı migration’ı veya bağlantı kontrol edilmeli." : "Hesap doğrulaması yanıt verdi fakat yönetici rolü dönmedi. E-posta doğrulaması ve 0023_user_access_and_premium migration’ındaki yetkili e-posta kaydı kontrol edilmeli."}</p><p className="mt-1 break-all text-[11px] text-muted-foreground">Oturum e-postası: {me.data.email}</p></div></div><Button type="button" variant="outline" size="sm" onClick={() => void me.refetch()} disabled={me.isFetching}><RefreshCw className={`mr-2 size-4 ${me.isFetching ? "animate-spin" : ""}`}/>Yönetici yetkisini yeniden kontrol et</Button></section>}
       <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Plan ve erişim</h2><p className="mt-1 text-sm text-muted-foreground">{me.data?.hasFullAccess ? "Premium erişiminiz açık. Plan, yönetici hediyesi veya süresi burada gösterilir." : "Ücretsiz plan süresizdir; temel saha kayıtlarını kart bilgisi vermeden kullanabilirsiniz."}</p></div>{me.data?.hasFullAccess ? <ul className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2"><li className="rounded-lg bg-background/60 p-2">Banka kasası, işlem kayıtları ve ayrıntılı raporlar</li><li className="rounded-lg bg-background/60 p-2">Taksit, borç/alacak ve kart ödeme planları</li><li className="rounded-lg bg-background/60 p-2">Randevu, ekipman, bakım, stok ve puantaj</li><li className="rounded-lg bg-background/60 p-2">Çoklu işletme profili ve gelişmiş saha araçları</li></ul> : <ul className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2"><li className="rounded-lg bg-background/60 p-2">İş oluşturma, durum/zaman takibi ve teklif taslağı</li><li className="rounded-lg bg-background/60 p-2">Müşteri/cari kartları, borç ve tahsilat</li><li className="rounded-lg bg-background/60 p-2">Yevmiye, mesai, avans ve ödeme kaydı</li><li className="rounded-lg bg-background/60 p-2">Temel giderler, panel özeti ve tek işletme profili</li></ul>}<PlanUpgradeCTA className="mt-3"/></section>
       <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Kişisel verilerim</h2><p className="text-sm text-muted-foreground">Uygulama kayıtlarınız ve hesabınızın erişebildiği cari/finans verileri RLS korumasıyla okunup bu cihaza indirilir.</p></div><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "json")}>JSON indir</Button><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "pdf")}>PDF indir</Button><Link to="/hesap-silme" className="inline-flex min-h-10 items-center rounded-xl border border-destructive/40 px-4 text-sm font-medium text-destructive hover:bg-destructive/10">Hesabımı ve verilerimi sil</Link></div>{(allWorkData.isError || customers.isError || txs.isError || expenses.isError || templates.isError || settings.isError) && <p role="alert" className="text-xs text-destructive">Bazı kayıtlar yüklenemedi; veri bütünlüğü için dışa aktarma kapatıldı.</p>}</section>
+      <section className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Ödeme alınca müşteriye teşekkür e-postası</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Müşteri kartında e-posta varsa tahsilat kaydedildikten sonra gönderilir. Gönderim sunucu ayarları eksikse tahsilatınız etkilenmez.</p></div><input aria-label="Ödeme alınca otomatik teşekkür maili gönder" type="checkbox" checked={autoPaymentThanks} onChange={(event) => { const enabled = event.target.checked; setAutoPaymentThanks(enabled); if (me.data?.id) setPaymentThanksEnabled(me.data.id, enabled); }} /></section>
       <InstallButton />
       {me.data?.isUsta && (
         <>
@@ -213,7 +216,7 @@ function Settings() {
                 id="member-p"
                 type="password"
                 autoComplete="new-password"
-                minLength={6}
+                minLength={12}
                 value={team.password}
                 onChange={(e) => setTeam({ ...team, password: e.target.value })}
                 required
@@ -703,9 +706,6 @@ function PlanCampaignAdmin() {
   </section>;
 }
 
-function useCreateServerFn() {
-  return useServerFn(createApprentice);
-}
 function DataHealth({ customers, expenses }: {
   customers: NonNullable<ReturnType<typeof useCustomers>["data"]>;
   expenses: NonNullable<ReturnType<typeof useExpenses>["data"]>;

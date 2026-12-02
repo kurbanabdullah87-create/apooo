@@ -7,6 +7,9 @@ import { useCustomers, useUpsert } from "@/lib/data";
 import { formatTL, profitBreakdown, todayISO, type TxKind } from "@/lib/finance";
 import { cn } from "@/lib/utils";
 import { FormDrawer } from "./FormDrawer";
+import { useMe } from "@/hooks/use-me";
+import { sendPaymentThanksIfEnabled } from "@/lib/payment-thanks";
+import { z } from "zod";
 
 export function TransactionForm({
   open,
@@ -21,6 +24,7 @@ export function TransactionForm({
 }) {
   const customers = useCustomers();
   const upsert = useUpsert("transactions");
+  const me = useMe();
   const [kind, setKind] = useState<TxKind>(defaultKind);
   const [cid, setCid] = useState(customerId ?? "");
   const [amount, setAmount] = useState("");
@@ -55,10 +59,13 @@ export function TransactionForm({
       busy={upsert.isPending}
       onSubmit={() => {
         if (!cid) { toast.error("Müşteri seçin"); return; }
-        if (!(n > 0)) { toast.error("Geçerli bir tutar girin"); return; }
+        const paymentInput = z.object({ amount: z.number().finite().positive().max(1_000_000_000_000), description: z.string().max(500) }).safeParse({ amount: n, description });
+        if (!paymentInput.success) { toast.error("Tutar pozitif olmalı; açıklama en fazla 500 karakter olabilir."); return; }
         if (m < 0) { toast.error("Malzeme tutarı negatif olamaz"); return; }
+        const transactionId = crypto.randomUUID();
         upsert.mutate(
           {
+            id: transactionId,
             customer_id: cid,
             kind,
             amount: n,
@@ -71,6 +78,7 @@ export function TransactionForm({
           { onSuccess: () => {
             onOpenChange(false);
             if (kind === "payment") toast.info("Tahsilat kaydedildi. Şifreli Banka defterine, kasayı açtığında otomatik eklenecek.");
+            if (kind === "payment" && me.data?.id) void sendPaymentThanksIfEnabled(me.data.id, transactionId);
           } },
         );
       }}

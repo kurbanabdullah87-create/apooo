@@ -24,6 +24,8 @@ export const getRouter = () => {
     context: { queryClient },
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
+    defaultPendingMinMs: 0,
+    defaultPendingComponent: () => <main className="grid min-h-dvh place-items-center bg-background text-sm text-muted-foreground">Yevmiyelerim açılıyor…</main>,
   });
 
   return router;

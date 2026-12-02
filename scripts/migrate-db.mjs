@@ -661,6 +661,19 @@ try {
     }
 
     await applyMigration(tx, "supabase/security_hardening.sql", "supabase/security_hardening");
+    const [{ paymentEmailIndexesReady }] = await tx`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='customers' AND column_name='email'
+      ) AND to_regprocedure('public.consume_api_rate_limit(text,integer,integer)') IS NOT NULL
+        AND to_regclass('public.idx_transactions_customer_occurred') IS NOT NULL
+        AS "paymentEmailIndexesReady"
+    `;
+    if (!paymentEmailIndexesReady) {
+      await applyMigration(tx, "supabase/migrations/202612020001_payment_email_indexes.sql", "payment email and query indexes");
+    } else {
+      console.log("[db:migrate] Customer email, payment email rate limits and query indexes are ready.");
+    }
     await applyMigration(tx, "0048_hash_chained_audit_events.sql", "0048_hash_chained_audit_events");
 
   });
