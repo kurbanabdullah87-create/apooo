@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { DebouncedSearchInput } from "@/components/ui/debounced-search-input";
 import { ChevronRight, UserPlus, Search, TrendingUp, TrendingDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SwipeRow } from "@/components/app/SwipeRow";
@@ -8,6 +9,7 @@ import { useCustomers, useTransactions, useUndoableDelete } from "@/lib/data";
 import { customerBalance, formatTL, overdueAmount } from "@/lib/finance";
 import { pageHead, useRecords } from "@/lib/work";
 import { useMe } from "@/hooks/use-me";
+import type { Tx } from "@/lib/finance";
 
 export const Route = createFileRoute("/_authenticated/cari/")({
   head: () => pageHead("Cari Hesaplar", "Müşteri bakiyeleri ve hesap ekstreleri."),
@@ -18,6 +20,8 @@ function CariList() {
   const customers = useCustomers();
   const txs = useTransactions();
   const jobs = useRecords("job");
+  const transactionRows = txs.data;
+  const jobRows = jobs.data;
   const me = useMe();
   const del = useUndoableDelete("customers");
   const [open, setOpen] = useState(false);
@@ -41,21 +45,33 @@ function CariList() {
     } catch { /* optional cross-route quick action */ }
   }, []);
 
-  const rows = useMemo(
-    () =>
-      (customers.data ?? [])
+  const rows = useMemo(() => {
+      const transactionsByCustomer = new Map<string, Tx[]>();
+      for (const tx of transactionRows ?? []) {
+        const bucket = transactionsByCustomer.get(tx.customer_id) ?? [];
+        bucket.push(tx);
+        transactionsByCustomer.set(tx.customer_id, bucket);
+      }
+      const jobsByCustomer = new Map<string, { count: number; lastActivity: string }>();
+      for (const job of jobRows ?? []) {
+        const customerId = String(job.payload.customer_id ?? "");
+        if (!customerId || job.payload.status === "İptal") continue;
+        const activity = String(job.payload.completed_at ?? job.payload.date ?? job.created_at).slice(0, 10);
+        const current = jobsByCustomer.get(customerId);
+        jobsByCustomer.set(customerId, { count: (current?.count ?? 0) + 1, lastActivity: !current || activity > current.lastActivity ? activity : current.lastActivity });
+      }
+      return (customers.data ?? [])
         .filter(c => !q || c.name.toLocaleLowerCase("tr-TR").includes(q.toLocaleLowerCase("tr-TR")))
         .map((c) => {
-        const ct = (txs.data ?? []).filter((t) => t.customer_id === c.id);
-        const customerJobs = (jobs.data ?? []).filter((job) => job.payload.customer_id === c.id && job.payload.status !== "İptal");
-        const lastActivity = customerJobs.map((job) => String(job.payload.completed_at ?? job.payload.date ?? job.created_at).slice(0, 10)).sort().at(-1) ?? c.created_at.slice(0, 10);
+        const ct = transactionsByCustomer.get(c.id) ?? [];
+        const customerJobs = jobsByCustomer.get(c.id);
+        const lastActivity = customerJobs?.lastActivity ?? c.created_at.slice(0, 10);
         const silentDays = Math.max(0, Math.floor((Date.now() - new Date(`${lastActivity}T12:00:00`).getTime()) / 86_400_000));
         const lifetimeCollected = ct.filter((tx) => tx.kind === "payment").reduce((sum, tx) => sum + Number(tx.amount), 0);
-        const segment = silentDays >= 90 ? "Kayıp riski" : silentDays >= 60 ? "Geri kazanım" : customerJobs.length >= 3 && lifetimeCollected > 0 ? "Sadık" : "Yeni / gelişen";
+        const segment = silentDays >= 90 ? "Kayıp riski" : silentDays >= 60 ? "Geri kazanım" : (customerJobs?.count ?? 0) >= 3 && lifetimeCollected > 0 ? "Sadık" : "Yeni / gelişen";
         return { c, balance: customerBalance(ct), overdue: me.data?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(ct, new Date(), c.payment_due_days ?? 15) : 0, silentDays, segment };
-      }),
-    [customers.data, txs.data, jobs.data, me.data],
-  );
+      });
+    }, [customers.data, transactionRows, jobRows, me.data, q]);
   const total = rows.reduce((s, r) => s + Math.max(0, r.balance), 0);
   const changeView = (next: typeof view) => { setView(next); try { localStorage.setItem("saha-customer-view", next); } catch { /* preference is optional */ } };
 
@@ -79,9 +95,9 @@ function CariList() {
       {/* Arama */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-        <input
+        <DebouncedSearchInput
           value={q}
-          onChange={e => setQ(e.target.value)}
+          onValueChange={setQ}
           placeholder="Müşteri ara..."
           className="w-full h-10 pl-9 pr-3 rounded-xl border bg-secondary text-sm outline-none"
         />

@@ -1,5 +1,6 @@
+import { getAppLocale } from "@/lib/locale";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Plus, Play, Pause, Check, Copy, ChevronDown, Clock, Download, Search, X, CalendarCheck, Activity, Phone, MessageCircle, Share2, FileText, ClipboardCheck, Mail, LayoutGrid, LayoutList, MapPin, Star, Archive, ArchiveRestore, Bookmark, Tags } from "lucide-react";
@@ -9,6 +10,7 @@ import { APP_NAME } from "@/config/app";
 import { FormDrawer } from "@/components/app/forms/FormDrawer";
 import { JobFormBody, MachineInfo } from "@/components/app/JobFormBody";
 import { Input } from "@/components/ui/input";
+import { DebouncedSearchInput } from "@/components/ui/debounced-search-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { MediaTools } from "@/components/app/MediaTools";
@@ -164,9 +166,32 @@ function Jobs() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  useEffect(() => { const timer = window.setTimeout(() => setDebouncedQuery(searchQuery), 300); return () => window.clearTimeout(timer); }, [searchQuery]);
+  useEffect(() => { const timer = window.setTimeout(() => setDebouncedQuery(searchQuery), 50); return () => window.clearTimeout(timer); }, [searchQuery]);
 
   const members = useMembers();
+  const customerById = useMemo(() => new Map((customers.data ?? []).map((row) => [row.id, row])), [customers.data]);
+  const equipmentById = useMemo(() => new Map((equipment.data ?? []).map((row) => [row.id, row])), [equipment.data]);
+  const memberById = useMemo(() => new Map(members.map((row) => [row.id, row])), [members]);
+  const jobById = useMemo(() => new Map((jobs.data ?? []).map((row) => [row.id, row])), [jobs.data]);
+  const expenseTotals = useMemo(() => {
+    const byJob = new Map<string, number>();
+    let overhead = 0;
+    for (const expense of expenses.data ?? []) {
+      if (expense.job_record_id) byJob.set(expense.job_record_id, (byJob.get(expense.job_record_id) ?? 0) + Number(expense.amount ?? 0));
+      else overhead += Number(expense.amount ?? 0);
+    }
+    return { byJob, overhead };
+  }, [expenses.data]);
+  const payrollTotals = useMemo(() => {
+    const totals = new Map<string, { hours: number; amount: number }>();
+    for (const entry of payrollRows.data ?? []) {
+      const current = totals.get(entry.owner_id) ?? { hours: 0, amount: 0 };
+      current.hours += Number(entry.payload.days ?? 0) * Number(entry.payload.standard_hours ?? 8) + Number(entry.payload.overtime_hours ?? 0);
+      current.amount += payrollEntryAmount(entry.payload);
+      totals.set(entry.owner_id, current);
+    }
+    return totals;
+  }, [payrollRows.data]);
 
   const edit = useCallback((j?: WorkRecord, p?: Payload) => {
     setEditing(j);
@@ -283,7 +308,7 @@ function Jobs() {
   /** İşi tamamlar (cariden bağımsız). Süreyi makine sayacına ekleme işini veritabanı tetikleyicisi bir kez yapar. */
   async function complete(j: WorkRecord, seconds: number) {
     const p = j.payload;
-    const prerequisite = (jobs.data ?? []).find((candidate) => candidate.id === String(p.depends_on_job_id ?? ""));
+    const prerequisite = jobById.get(String(p.depends_on_job_id ?? ""));
     if (prerequisite && prerequisite.payload.status !== "Tamamlandı") {
       toast.error(`Önce “${String(prerequisite.payload.title)}” işinin tamamlanması gerekiyor.`);
       return;
@@ -316,7 +341,7 @@ function Jobs() {
     try {
       const [{ jsPDF }, customer] = await Promise.all([
         import("jspdf"),
-        Promise.resolve(customers.data?.find((item) => item.id === job.payload.customer_id)),
+        Promise.resolve(customerById.get(String(job.payload.customer_id ?? ""))),
       ]);
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
       const loadFont = async (path: string) => {
@@ -334,7 +359,7 @@ function Jobs() {
       let y = 22;
       doc.setFillColor(15, 31, 54); doc.rect(0, 0, 210, 42, "F");
       doc.setFont("DejaVu", "bold"); doc.setFontSize(19); doc.setTextColor(255, 255, 255); doc.text(`${APP_NAME.toLocaleUpperCase("tr-TR")} · ${isQuote ? "FİYAT TEKLİFİ" : "İŞ RAPORU"}`, margin, y);
-      y += 10; doc.setFont("DejaVu", "normal"); doc.setFontSize(9); doc.setTextColor(205, 219, 235); doc.text(`Rapor tarihi: ${new Date().toLocaleString("tr-TR")}`, margin, y);
+      y += 10; doc.setFont("DejaVu", "normal"); doc.setFontSize(9); doc.setTextColor(205, 219, 235); doc.text(`Rapor tarihi: ${new Date().toLocaleString(getAppLocale())}`, margin, y);
       y = 56;
       const section = (title: string) => { doc.setFont("DejaVu", "bold"); doc.setFontSize(11); doc.setTextColor(15, 31, 54); doc.text(title, margin, y); y += 3; doc.setDrawColor(220, 227, 236); doc.line(margin, y, 192, y); y += 8; };
       const field = (label: string, value: unknown) => {
@@ -416,41 +441,48 @@ function Jobs() {
     );
   }
 
-  const dateRange = (() => {
+  const dateRange = useMemo(() => {
     const today = todayISO();
     if (quickRange === "today") return [today, today] as const;
     if (quickRange === "week") { const monday = new Date(`${today}T12:00:00`); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7)); const start = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, "0")}-${String(monday.getDate()).padStart(2, "0")}`; return [start, today] as const; }
     if (quickRange === "month") return [today.slice(0, 7) + "-01", today] as const;
     return null;
-  })();
-  const dateRows = (jobs.data ?? []).filter((job) => {
+  }, [quickRange]);
+  const dateRows = useMemo(() => (jobs.data ?? []).filter((job) => {
     const rowDate = String(job.payload.date ?? "");
     if (dateRange) return rowDate >= dateRange[0] && rowDate <= dateRange[1];
     return !date || rowDate === date;
-  });
-  const visibleDateRows = dateRows.filter((job) => (job.payload.archived === true) === showArchived);
-  const statusCounts = Object.fromEntries(["Tümü", ...STATUSES].map((status) => [
+  }), [jobs.data, dateRange, date]);
+  const visibleDateRows = useMemo(() => dateRows.filter((job) => (job.payload.archived === true) === showArchived), [dateRows, showArchived]);
+  const statusCounts = useMemo(() => Object.fromEntries(["Tümü", ...STATUSES].map((status) => [
     status,
     status === "Tümü" ? visibleDateRows.length : visibleDateRows.filter((job) => String(job.payload.status ?? "Bekliyor") === status).length,
-  ])) as Record<string, number>;
+  ])) as Record<string, number>, [visibleDateRows]);
   const normalizedQuery = debouncedQuery.trim().toLocaleLowerCase("tr-TR");
-  const queryRows = visibleDateRows.filter((job) => {
-    const customer = customers.data?.find((item) => item.id === job.payload.customer_id);
-    const amount = Number(job.payload.price ?? 0) || hourlyCharge(elapsedSeconds(job.payload, now), Number(job.payload.hourly_rate ?? 0));
+  const searchClock = minimumAmount ? now : 0;
+  const queryRows = useMemo(() => visibleDateRows.filter((job) => {
+    const customer = customerById.get(String(job.payload.customer_id ?? ""));
     if (customerFilter && job.payload.customer_id !== customerFilter) return false;
-    if (minimumAmount && amount < Number(minimumAmount)) return false;
+    if (minimumAmount) {
+      const amount = Number(job.payload.price ?? 0) || hourlyCharge(elapsedSeconds(job.payload, searchClock), Number(job.payload.hourly_rate ?? 0));
+      if (amount < Number(minimumAmount)) return false;
+    }
     if (!normalizedQuery) return true;
-    const machine = equipment.data?.find((item) => item.id === job.payload.equipment_id);
-    const assigned = members.find((item) => item.id === job.owner_id);
+    const machine = equipmentById.get(String(job.payload.equipment_id ?? ""));
+    const assigned = memberById.get(job.owner_id);
     const searchable = [job.payload.title, customer?.name, customer?.phone, job.payload.address, customer?.address, job.payload.notes, job.payload.label_tags, machine?.payload.name, assigned?.username]
       .map((value) => String(value ?? "").toLocaleLowerCase("tr-TR"));
     return searchable.some((value) => value.includes(normalizedQuery));
-  }).sort((a, b) => jobPriorityScore(b.payload) - jobPriorityScore(a.payload) || String(a.payload.time ?? "").localeCompare(String(b.payload.time ?? "")));
-  const rows = queryRows.filter((job) => filter === "Tümü" || String(job.payload.status ?? "Bekliyor") === filter);
+  }).sort((a, b) => jobPriorityScore(b.payload) - jobPriorityScore(a.payload) || String(a.payload.time ?? "").localeCompare(String(b.payload.time ?? ""))), [visibleDateRows, customerById, equipmentById, memberById, customerFilter, minimumAmount, searchClock, normalizedQuery]);
+  const rows = useMemo(() => queryRows.filter((job) => filter === "Tümü" || String(job.payload.status ?? "Bekliyor") === filter), [queryRows, filter]);
   const displayRows = viewMode === "kanban" ? queryRows : rows;
   const activeFilterCount = Number(Boolean(normalizedQuery)) + Number(filter !== "Tümü") + Number(Boolean(dateRange)) + Number(Boolean(customerFilter)) + Number(Boolean(minimumAmount));
-  const capacityRows = (jobs.data ?? []).filter((job) => job.payload.date === date && job.payload.status !== "Tamamlandı" && job.payload.status !== "İptal");
-  const capacity = members.map((member) => ({ member, count: capacityRows.filter((job) => job.owner_id === member.id).length })).filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
+  const capacityRows = useMemo(() => (jobs.data ?? []).filter((job) => job.payload.date === date && job.payload.status !== "Tamamlandı" && job.payload.status !== "İptal"), [jobs.data, date]);
+  const capacity = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const job of capacityRows) counts.set(job.owner_id, (counts.get(job.owner_id) ?? 0) + 1);
+    return members.map((member) => ({ member, count: counts.get(member.id) ?? 0 })).filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
+  }, [members, capacityRows]);
   const runningCount = dateRows.filter((job) => Boolean(job.payload.started_at) && job.payload.status !== "Tamamlandı").length;
   const completedCount = dateRows.filter((job) => job.payload.status === "Tamamlandı").length;
   const dateOffset = (days: number) => {
@@ -465,7 +497,7 @@ function Jobs() {
         <h1 className="text-2xl font-bold">İşler</h1>
         {me.data?.isUsta && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => edit(undefined, { status: "Teklif" })}><FileText className="size-4"/>Teklif hazırla</Button><Button variant="outline" onClick={() => { setEmailPanel((open) => !open); setEmailRequests([]); }}><Mail className="size-4"/>E-postadan talep</Button><Button onClick={() => edit()}><Plus/>İş ekle</Button></div>}
       </div>
-      {emailPanel && <section className="space-y-3 rounded-2xl border border-primary/20 bg-card p-4"><div><h2 className="font-semibold">Gmail’den iş talebi taslakları</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Son 90 günde konu satırında servis, bakım, arıza, onarım veya teklif geçen en fazla 30 ileti aranır. Gmail izni teknik olarak iletileri okuyabilir; içerik yalnızca tarayıcı belleğinde geçici işlenir ve aşağıdaki düğmeye basmadıkça iş kaydı oluşturulmaz.</p></div><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={emailConsent} onChange={(event) => { setEmailConsent(event.target.checked); if (!event.target.checked) setEmailRequests([]); }}/><span>Bu Gmail taramasını başlatmama ve bulunan ileti metnini taslakta göstermeme izin veriyorum.</span></label><div className="flex flex-wrap gap-2"><Button onClick={() => void scanRequestsFromGmail()} disabled={!emailConsent || emailBusy}>{emailBusy ? "Gmail taranıyor…" : "Google ile izin ver ve tara"}</Button>{emailRequests.length > 0 && <Button variant="ghost" onClick={() => setEmailRequests([])}>Sonuçları temizle</Button>}</div>{emailRequests.map((request) => <article key={request.id} className="space-y-2 rounded-xl border bg-background p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-medium">{request.subject}</h3><p className="text-xs text-muted-foreground">{request.sender}{request.receivedAt ? ` · ${new Date(request.receivedAt).toLocaleString("tr-TR")}` : ""}</p></div><Button size="sm" variant="secondary" onClick={() => { edit(undefined, { title: request.subject, notes: [`E-posta göndereni: ${request.sender}`, request.excerpt].filter(Boolean).join("\n"), status: "Teklif", date: todayISO() }); setEmailPanel(false); setEmailRequests([]); }}>Taslağa aktar</Button></div><p className="max-h-24 overflow-auto whitespace-normal text-xs text-muted-foreground">{request.excerpt || "İleti gövdesi boş."}</p></article>)}</section>}
+      {emailPanel && <section className="space-y-3 rounded-2xl border border-primary/20 bg-card p-4"><div><h2 className="font-semibold">Gmail’den iş talebi taslakları</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Son 90 günde konu satırında servis, bakım, arıza, onarım veya teklif geçen en fazla 30 ileti aranır. Gmail izni teknik olarak iletileri okuyabilir; içerik yalnızca tarayıcı belleğinde geçici işlenir ve aşağıdaki düğmeye basmadıkça iş kaydı oluşturulmaz.</p></div><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={emailConsent} onChange={(event) => { setEmailConsent(event.target.checked); if (!event.target.checked) setEmailRequests([]); }}/><span>Bu Gmail taramasını başlatmama ve bulunan ileti metnini taslakta göstermeme izin veriyorum.</span></label><div className="flex flex-wrap gap-2"><Button onClick={() => void scanRequestsFromGmail()} disabled={!emailConsent || emailBusy}>{emailBusy ? "Gmail taranıyor…" : "Google ile izin ver ve tara"}</Button>{emailRequests.length > 0 && <Button variant="ghost" onClick={() => setEmailRequests([])}>Sonuçları temizle</Button>}</div>{emailRequests.map((request) => <article key={request.id} className="space-y-2 rounded-xl border bg-background p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-medium">{request.subject}</h3><p className="text-xs text-muted-foreground">{request.sender}{request.receivedAt ? ` · ${new Date(request.receivedAt).toLocaleString(getAppLocale())}` : ""}</p></div><Button size="sm" variant="secondary" onClick={() => { edit(undefined, { title: request.subject, notes: [`E-posta göndereni: ${request.sender}`, request.excerpt].filter(Boolean).join("\n"), status: "Teklif", date: todayISO() }); setEmailPanel(false); setEmailRequests([]); }}>Taslağa aktar</Button></div><p className="max-h-24 overflow-auto whitespace-normal text-xs text-muted-foreground">{request.excerpt || "İleti gövdesi boş."}</p></article>)}</section>}
       <div className="flex flex-wrap items-center gap-2">
         <input
           aria-label="İş günü"
@@ -491,7 +523,7 @@ function Jobs() {
       </div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/>
-        <Input aria-label="İşlerde ara" className="h-11 pl-9 pr-10" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="İş, müşteri, telefon, adres veya ekipman ara"/>
+        <DebouncedSearchInput aria-label="İşlerde ara" className="h-11 pl-9 pr-10" value={searchQuery} onValueChange={setSearchQuery} delay={250} placeholder="İş, müşteri, telefon, adres veya ekipman ara"/>
         {searchQuery && <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 size-9 -translate-y-1/2" aria-label="Aramayı temizle" onClick={() => setSearchQuery("")}><X className="size-4"/></Button>}
       </div>
       <div className="grid gap-2 sm:grid-cols-[1fr_10rem_auto]">
@@ -513,7 +545,7 @@ function Jobs() {
         <Button type="button" size="sm" variant={showArchived ? "secondary" : "outline"} onClick={() => setShowArchived((value) => !value)}><Archive className="size-4"/>{showArchived ? "Arşiv" : "Aktif işler"}</Button>
         <Button type="button" size="sm" variant="outline" onClick={downloadFilteredJobsCsv} disabled={rows.length === 0}><Download className="size-4"/>CSV ({rows.length})</Button>
       </section>
-      {recentJobIds.length > 0 && <section className="flex flex-wrap items-center gap-2 text-xs"><span className="text-muted-foreground">Son açılanlar:</span>{recentJobIds.map((id) => { const job = (jobs.data ?? []).find((item) => item.id === id); return job ? <Button key={id} type="button" variant="ghost" size="sm" className="h-7 max-w-48 truncate" onClick={() => { setShowArchived(job.payload.archived === true); setDate(""); setQuickRange(""); setFilter("Tümü"); setSearchQuery(""); setCustomerFilter(""); setMinimumAmount(""); setExpanded(id); }}>{String(job.payload.title ?? "İş")}</Button> : null; })}</section>}
+      {recentJobIds.length > 0 && <section className="flex flex-wrap items-center gap-2 text-xs"><span className="text-muted-foreground">Son açılanlar:</span>{recentJobIds.map((id) => { const job = jobById.get(id); return job ? <Button key={id} type="button" variant="ghost" size="sm" className="h-7 max-w-48 truncate" onClick={() => { setShowArchived(job.payload.archived === true); setDate(""); setQuickRange(""); setFilter("Tümü"); setSearchQuery(""); setCustomerFilter(""); setMinimumAmount(""); setExpanded(id); }}>{String(job.payload.title ?? "İş")}</Button> : null; })}</section>}
       {rows.some((job) => job.payload.followed === true) && <section className="flex flex-wrap items-center gap-2 text-xs"><Star className="size-4 fill-amber-400 text-amber-500"/><span className="text-muted-foreground">Takipte:</span>{rows.filter((job) => job.payload.followed === true).map((job) => <Button key={job.id} type="button" variant="ghost" size="sm" className="h-7" onClick={() => setExpanded(job.id)}>{String(job.payload.title ?? "İş")}</Button>)}</section>}
       {(activeFilterCount > 0 || customerFilter || minimumAmount) && <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>{activeFilterCount} filtre aktif</span><Button type="button" variant="link" size="sm" className="h-7 px-1" onClick={() => { setSearchQuery(""); setDebouncedQuery(""); setFilter("Tümü"); setCustomerFilter(""); setMinimumAmount(""); setQuickRange(""); setDate(""); }}>Filtreleri temizle</Button></div>}
       {viewMode === "list" && <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="İş durumu filtresi">
@@ -547,7 +579,7 @@ function Jobs() {
               const columnRows = queryRows.filter((job) => String(job.payload.status ?? "Bekliyor") === column);
               return <section key={column} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (!me.data?.isUsta) return; const id = event.dataTransfer.getData("text/plain"); const job = queryRows.find((row) => row.id === id); if (!job || job.payload.status === column || job.payload.billed) return; if (column === "Tamamlandı") { void complete(job, elapsedSeconds(job.payload, now)); return; } const prerequisite = queryRows.find((row) => row.id === String(job.payload.depends_on_job_id ?? "")); if (column === "Devam Ediyor" && prerequisite && prerequisite.payload.status !== "Tamamlandı") { toast.error(`Önce “${String(prerequisite.payload.title)}” işini tamamlayın.`); return; } void change(job, { ...job.payload, status: column }); }} className="min-h-64 rounded-2xl border bg-secondary/40 p-3">
                 <header className="mb-3 flex items-center justify-between"><h2 className="font-semibold">{column}</h2><span className="rounded-full bg-background px-2 py-0.5 text-xs">{columnRows.length}</span></header>
-                <div className="max-h-[65vh] space-y-2 overflow-y-auto">{columnRows.map((job) => { const customer = customers.data?.find((row) => row.id === job.payload.customer_id); const addr = String(job.payload.address ?? customer?.address ?? ""); const seconds = elapsedSeconds(job.payload, now); const amount = Number(job.payload.price ?? 0) || hourlyCharge(seconds, Number(job.payload.hourly_rate ?? 0)); return <article key={job.id} draggable={Boolean(me.data?.isUsta && !job.payload.billed)} onDragStart={(event) => event.dataTransfer.setData("text/plain", job.id)} className={`space-y-2 rounded-xl border bg-card p-3 shadow-sm ${job.payload.started_at ? "border-l-4 border-l-primary" : ""} ${column === "Tamamlandı" ? "opacity-75" : ""}`}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="truncate text-sm font-semibold">{customer?.name || String(job.payload.title ?? "İş")}</h3><p className="line-clamp-2 text-xs text-muted-foreground">{String(job.payload.title ?? "")}</p></div><span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${column === "Tamamlandı" ? "bg-emerald-500/10 text-emerald-700" : column === "Devam Ediyor" ? "bg-primary/10 text-primary" : "bg-amber-500/10 text-amber-700"}`}>{column}</span></div>{addr && <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground"><MapPin className="size-3 shrink-0"/>{addr}</p>}<div className="flex items-center justify-between text-xs"><span className="num text-muted-foreground">{Math.floor(seconds / 3600)}:{String(Math.floor(seconds / 60) % 60).padStart(2, "0")}</span><span className="num font-semibold">{formatTL(amount)}</span></div><div className="flex gap-1"><Button size="sm" variant="ghost" className="h-8 flex-1" onClick={() => { setViewMode("list"); setExpanded(job.id); }}>Aç</Button>{me.data?.isUsta && <select aria-label={`${String(job.payload.title)} durumunu seç`} className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-1 text-xs" value={column} disabled={Boolean(job.payload.billed)} onChange={(event) => { if (event.target.value === "Tamamlandı") void complete(job, seconds); else void change(job, { ...job.payload, status: event.target.value }); }}><option>Bekliyor</option><option>Devam Ediyor</option><option>Tamamlandı</option></select>}</div></article>; })}</div>
+                <div className="max-h-[65vh] space-y-2 overflow-y-auto">{columnRows.map((job) => { const customer = customerById.get(String(job.payload.customer_id ?? "")); const addr = String(job.payload.address ?? customer?.address ?? ""); const seconds = elapsedSeconds(job.payload, now); const amount = Number(job.payload.price ?? 0) || hourlyCharge(seconds, Number(job.payload.hourly_rate ?? 0)); return <article key={job.id} draggable={Boolean(me.data?.isUsta && !job.payload.billed)} onDragStart={(event) => event.dataTransfer.setData("text/plain", job.id)} className={`space-y-2 rounded-xl border bg-card p-3 shadow-sm ${job.payload.started_at ? "border-l-4 border-l-primary" : ""} ${column === "Tamamlandı" ? "opacity-75" : ""}`}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="truncate text-sm font-semibold">{customer?.name || String(job.payload.title ?? "İş")}</h3><p className="line-clamp-2 text-xs text-muted-foreground">{String(job.payload.title ?? "")}</p></div><span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${column === "Tamamlandı" ? "bg-emerald-500/10 text-emerald-700" : column === "Devam Ediyor" ? "bg-primary/10 text-primary" : "bg-amber-500/10 text-amber-700"}`}>{column}</span></div>{addr && <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground"><MapPin className="size-3 shrink-0"/>{addr}</p>}<div className="flex items-center justify-between text-xs"><span className="num text-muted-foreground">{Math.floor(seconds / 3600)}:{String(Math.floor(seconds / 60) % 60).padStart(2, "0")}</span><span className="num font-semibold">{formatTL(amount)}</span></div><div className="flex gap-1"><Button size="sm" variant="ghost" className="h-8 flex-1" onClick={() => { setViewMode("list"); setExpanded(job.id); }}>Aç</Button>{me.data?.isUsta && <select aria-label={`${String(job.payload.title)} durumunu seç`} className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-1 text-xs" value={column} disabled={Boolean(job.payload.billed)} onChange={(event) => { if (event.target.value === "Tamamlandı") void complete(job, seconds); else void change(job, { ...job.payload, status: event.target.value }); }}><option>Bekliyor</option><option>Devam Ediyor</option><option>Tamamlandı</option></select>}</div></article>; })}</div>
               </section>;
             })}
           </div></div>
@@ -559,21 +591,21 @@ function Jobs() {
           const p = j.payload;
           const seconds = elapsedSeconds(p, now);
           const score = jobPriorityScore(p);
-          const customer = customers.data?.find((c) => c.id === p.customer_id);
+          const customer = customerById.get(String(p.customer_id ?? ""));
           const address = String(p.address || customer?.address || "");
-          const prerequisite = (jobs.data ?? []).find((candidate) => candidate.id === String(p.depends_on_job_id ?? ""));
+          const prerequisite = jobById.get(String(p.depends_on_job_id ?? ""));
           const plannedSeconds = Math.max(0, Number(p.planned_hours ?? 0)) * 3600;
           const promiseDate = String(p.promised_date ?? "");
           const promiseDaysLeft = promiseDate ? Math.ceil((Date.parse(`${promiseDate}T12:00:00`) - Date.parse(`${todayISO()}T12:00:00`)) / 86400000) : null;
           const jobRevenue = Number(p.price ?? 0) || hourlyCharge(seconds, Number(p.hourly_rate ?? 0));
           const netJobRevenue = Number(p.vat_rate ?? 0) > 0 ? jobRevenue / (1 + Number(p.vat_rate) / 100) : jobRevenue;
-          const directExpense = (expenses.data ?? []).filter((expense) => expense.job_record_id === j.id).reduce((sum, expense) => sum + Number(expense.amount ?? 0), 0);
+          const directExpense = expenseTotals.byJob.get(j.id) ?? 0;
           const jobHours = seconds / 3600;
-          const assignedPayroll = (payrollRows.data ?? []).filter((entry) => entry.owner_id === j.owner_id);
-          const assignedHours = assignedPayroll.reduce((sum, entry) => sum + Number(entry.payload.days ?? 0) * Number(entry.payload.standard_hours ?? 8) + Number(entry.payload.overtime_hours ?? 0), 0);
-          const hourlyLaborCost = assignedHours > 0 ? assignedPayroll.reduce((sum, entry) => sum + payrollEntryAmount(entry.payload), 0) / assignedHours : 0;
+          const assignedPayroll = payrollTotals.get(j.owner_id) ?? { hours: 0, amount: 0 };
+          const assignedHours = assignedPayroll.hours;
+          const hourlyLaborCost = assignedHours > 0 ? assignedPayroll.amount / assignedHours : 0;
           const laborCost = Number(p.estimated_labor_cost ?? 0) || hourlyLaborCost * jobHours;
-          const overheadShare = (expenses.data ?? []).filter((expense) => !expense.job_record_id).reduce((sum, expense) => sum + Number(expense.amount ?? 0), 0) / Math.max(1, (jobs.data ?? []).length);
+          const overheadShare = expenseTotals.overhead / Math.max(1, (jobs.data ?? []).length);
           const materialCost = Number(p.material_cost ?? 0);
           const totalJobCost = materialCost + directExpense + laborCost + overheadShare;
           const jobProfit = netJobRevenue - totalJobCost;
@@ -702,8 +734,8 @@ function Jobs() {
                   <p className="text-sm break-words">{p.notes}</p>
                   {p.archive_reason && <p className="rounded-lg bg-secondary p-2 text-xs">Arşiv nedeni: {String(p.archive_reason)}</p>}
                   {p.cancel_reason && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-2 text-xs">İptal nedeni: {String(p.cancel_reason)}</p>}
-                  {(() => { try { const history: unknown = JSON.parse(String(p.status_history_json ?? "[]")); return Array.isArray(history) && history.length > 0 ? <section className="rounded-xl border bg-background p-3"><h3 className="mb-2 text-sm font-semibold">Durum geçmişi</h3><ol className="space-y-1 text-xs text-muted-foreground">{history.slice(-8).reverse().map((entry, index) => { const item = entry as { from?: string; to?: string; at?: string }; return <li key={`${item.at ?? "history"}-${index}`}>{item.from} → {item.to} · {item.at ? new Date(item.at).toLocaleString("tr-TR") : ""}</li>; })}</ol></section> : null; } catch { return null; } })()}
-                  {(() => { try { const history: unknown = JSON.parse(String(p.edit_history_json ?? "[]")); return Array.isArray(history) && history.length > 0 ? <details className="rounded-xl border bg-background p-3"><summary className="cursor-pointer text-sm font-semibold">Düzenleme geçmişi ({history.length})</summary><ol className="mt-2 space-y-2 text-xs text-muted-foreground">{history.slice(-8).reverse().map((entry, index) => { const item = entry as { at?: string; actor?: string; fields?: string[] }; return <li key={`${item.at ?? "edit"}-${index}`}>{item.at ? new Date(item.at).toLocaleString("tr-TR") : "Tarih yok"} · {item.fields?.join(", ")}{item.actor ? ` · kullanıcı ${item.actor.slice(0, 8)}` : ""}</li>; })}</ol></details> : null; } catch { return null; } })()}
+                  {(() => { try { const history: unknown = JSON.parse(String(p.status_history_json ?? "[]")); return Array.isArray(history) && history.length > 0 ? <section className="rounded-xl border bg-background p-3"><h3 className="mb-2 text-sm font-semibold">Durum geçmişi</h3><ol className="space-y-1 text-xs text-muted-foreground">{history.slice(-8).reverse().map((entry, index) => { const item = entry as { from?: string; to?: string; at?: string }; return <li key={`${item.at ?? "history"}-${index}`}>{item.from} → {item.to} · {item.at ? new Date(item.at).toLocaleString(getAppLocale()) : ""}</li>; })}</ol></section> : null; } catch { return null; } })()}
+                  {(() => { try { const history: unknown = JSON.parse(String(p.edit_history_json ?? "[]")); return Array.isArray(history) && history.length > 0 ? <details className="rounded-xl border bg-background p-3"><summary className="cursor-pointer text-sm font-semibold">Düzenleme geçmişi ({history.length})</summary><ol className="mt-2 space-y-2 text-xs text-muted-foreground">{history.slice(-8).reverse().map((entry, index) => { const item = entry as { at?: string; actor?: string; fields?: string[] }; return <li key={`${item.at ?? "edit"}-${index}`}>{item.at ? new Date(item.at).toLocaleString(getAppLocale()) : "Tarih yok"} · {item.fields?.join(", ")}{item.actor ? ` · kullanıcı ${item.actor.slice(0, 8)}` : ""}</li>; })}</ol></details> : null; } catch { return null; } })()}
                   <section className="space-y-3 rounded-xl border bg-background p-3"><div><h3 className="text-sm font-semibold">İş kârlılık analizi</h3><p className="text-[11px] text-muted-foreground">KDV hariç gelir − kayıtlı malzeme − bu işe bağlı gider − atanmış çalışanın ortalama kayıtlı saat maliyeti − ortalama gider payı.</p></div><div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">{[["Gelir",netJobRevenue], ["Malzeme",materialCost], ["İşe bağlı gider",directExpense], ["İşçilik",laborCost], ["Gider payı",overheadShare], ["Net katkı",jobProfit]].map(([label,value])=><div key={String(label)} className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">{label}</p><p className={`num mt-1 font-semibold ${String(label)==="Net katkı" ? Number(value)<0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-300" : ""}`}>{formatTL(Number(value))}</p></div>)}</div><div className="flex items-center justify-between gap-2">{jobMargin == null ? <p className="text-xs text-muted-foreground">Kârlılık için iş fiyatı girilmelidir.</p> : <p className={`text-sm font-bold ${jobMargin<20?"text-destructive":"text-emerald-700 dark:text-emerald-300"}`}>Kâr marjı %{jobMargin.toFixed(1)}{jobMargin<20?" · Bu iş zarar riski taşıyor":""}</p>}</div><div className="h-40"><ResponsiveContainer width="100%" height="100%"><BarChart data={[{name:"Tutar", Gelir:netJobRevenue, Maliyet:totalJobCost, Net:Math.max(0,jobProfit)}]}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="name"/><YAxis width={45} tickFormatter={(value:number)=>value>=1000?`${Math.round(value/1000)}b`:String(value)}/><Tooltip formatter={(value:number)=>formatTL(value)}/><Bar dataKey="Gelir" fill="#10b981" radius={[5,5,0,0]}/><Bar dataKey="Maliyet" fill="#f43f5e" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div>{!hourlyLaborCost && !Number(p.estimated_labor_cost ?? 0) && <p className="text-[10px] text-amber-700 dark:text-amber-300">Bu çalışan için yevmiye maliyeti kaydı bulunamadı; işçilik maliyeti sıfır tahmin edildi. Eksik veride kâr olduğundan yüksek görünebilir.</p>}</section>
                   {checklistFor(p).length > 0 && <section className="space-y-2 rounded-xl border bg-background p-3"><h3 className="flex items-center gap-2 text-sm font-semibold"><ClipboardCheck className="size-4 text-primary"/>İş kontrol listesi</h3>{checklistFor(p).map((item, itemIndex) => <label key={`${j.id}-${itemIndex}`} className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={item.done} disabled={!me.data?.isUsta || Boolean(p.billed)} onChange={(event) => { const updated = checklistFor(p).map((task, index) => index === itemIndex ? { ...task, done: event.target.checked } : task); void change(j, { ...p, checklist_json: JSON.stringify(updated) }); }}/><span className={item.done ? "text-muted-foreground line-through" : ""}>{item.label}</span></label>)}{p.checklist_required === true && checklistFor(p).some((item) => !item.done) && <p className="text-xs text-amber-700 dark:text-amber-300">Bütün adımlar işaretlenmeden iş kapatılamaz.</p>}</section>}
                   {me.data?.isUsta && (

@@ -1,9 +1,11 @@
+import { getAppLocale } from "@/lib/locale";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, Download, FileDown, FileText, LockKeyhole, Plus, Search, ShieldCheck, Sparkles, Trash2, WalletCards, KeyRound, MessageSquareText, Mail, Paperclip, RefreshCw, Fingerprint, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { APP_NAME } from "@/config/app";
 import { Input } from "@/components/ui/input";
+import { DebouncedSearchInput } from "@/components/ui/debounced-search-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatTL, monthKey, todayISO } from "@/lib/finance";
@@ -180,14 +182,14 @@ function BankPremium() {
   const averageExpense = outgoingRows.length ? outgoing / outgoingRows.length : 0;
   const statementDuplicateCandidates = useMemo(() => activeAccount ? countPotentialBankMovementDuplicates(records.data ?? [], statementRows, activeAccount.id) : 0, [activeAccount, records.data, statementRows]);
   const gmailDuplicateCandidates = useMemo(() => activeAccount ? countPotentialBankMovementDuplicates(records.data ?? [], gmailRows, activeAccount.id) : 0, [activeAccount, records.data, gmailRows]);
-  const monthLabel = month === "all" ? "Tüm zamanlar" : new Date(`${month}-01T00:00:00`).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+  const monthLabel = month === "all" ? "Tüm zamanlar" : new Date(`${month}-01T00:00:00`).toLocaleDateString(getAppLocale(), { month: "long", year: "numeric" });
 
   async function downloadReport() {
     if (!canExportPdf) { toast.error("Ayrıntılı PDF raporu bu hesapta etkin değil."); return; }
     try {
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
-      const generatedAt = new Date().toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" });
+      const generatedAt = new Date().toLocaleString(getAppLocale(), { dateStyle: "medium", timeStyle: "short" });
       const fontToBase64 = async (path: string) => {
         const bytes = new Uint8Array(await (await fetch(path)).arrayBuffer());
         let binary = "";
@@ -483,8 +485,8 @@ function BankPremium() {
         }
         const labelDate = new Date(`${period}${month === "all" ? "-01" : ""}T00:00:00`);
         const label = Number.isNaN(labelDate.getTime()) ? period : month === "all"
-          ? labelDate.toLocaleDateString("tr-TR", { month: "short", year: "2-digit" })
-          : labelDate.toLocaleDateString("tr-TR", { day: "2-digit", month: "short" });
+          ? labelDate.toLocaleDateString(getAppLocale(), { month: "short", year: "2-digit" })
+          : labelDate.toLocaleDateString(getAppLocale(), { day: "2-digit", month: "short" });
         doc.setFont("Saha", "normal");
         doc.setFontSize(6.5);
         doc.setTextColor(...muted);
@@ -590,8 +592,8 @@ function BankPremium() {
         const isIncoming = row.direction === "incoming";
         const accent = isIncoming ? [5, 150, 105] as const : [225, 29, 72] as const;
         const dateValue = new Date(row.date);
-        const dateLabel = Number.isNaN(dateValue.getTime()) ? row.date : dateValue.toLocaleDateString("tr-TR", { day: "2-digit", month: "long", year: "numeric" });
-        const timeLabel = row.date.length > 10 && !Number.isNaN(dateValue.getTime()) ? dateValue.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "Saat belirtilmemiş";
+        const dateLabel = Number.isNaN(dateValue.getTime()) ? row.date : dateValue.toLocaleDateString(getAppLocale(), { day: "2-digit", month: "long", year: "numeric" });
+        const timeLabel = row.date.length > 10 && !Number.isNaN(dateValue.getTime()) ? dateValue.toLocaleTimeString(getAppLocale(), { hour: "2-digit", minute: "2-digit" }) : "Saat belirtilmemiş";
         const counterparty = row.counterparty.trim() || (row.source === "open_banking" ? "Karşı taraf banka verisinde yok" : "Taraf belirtilmedi");
         doc.setFont("Saha", "bold");
         doc.setFontSize(9);
@@ -685,7 +687,7 @@ function BankPremium() {
       const stamp = new Date(row.date);
       return [
         Number.isNaN(stamp.getTime()) ? row.date.slice(0, 10) : stamp.toLocaleDateString("sv-SE"),
-        Number.isNaN(stamp.getTime()) ? "" : stamp.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+        Number.isNaN(stamp.getTime()) ? "" : stamp.toLocaleTimeString(getAppLocale(), { hour: "2-digit", minute: "2-digit" }),
         row.value_date ?? "", activeAccount?.account_name ?? "", row.bank_name ?? activeAccount?.bank_name ?? "", row.source_document_name ?? "",
         row.direction === "incoming" ? "Gelen" : "Giden",
         classifyBankMovement(row), row.transaction_type ?? "", row.channel ?? "", row.location ?? "", row.counterparty,
@@ -1199,7 +1201,7 @@ function BankPremium() {
         {["Market alışverişi", "Para transferi", "Fatura / kamu ödemesi", "ATM / nakit çekim", "Akaryakıt", "Kart alışverişi", "Diğer / açıklama yetersiz"].map((category) => <option key={category} value={category}>{category}</option>)}
       </select>
     </div>
-    <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input aria-label="Hareketlerde ara" placeholder="Kişi veya açıklamada ara" value={search} onChange={(e) => setSearch(e.target.value)} className="h-11 rounded-xl pl-9"/></div>
+    <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><DebouncedSearchInput aria-label="Hareketlerde ara" placeholder="Kişi veya açıklamada ara" value={search} onValueChange={setSearch} className="h-11 rounded-xl pl-9"/></div>
     {displayedRows.map((row) => <article key={row.id} className="flex items-start justify-between gap-3 rounded-2xl border bg-card p-4 shadow-sm">
       <div className="flex min-w-0 gap-3"><div className={"mt-0.5 rounded-xl p-2 " + (row.direction === "incoming" ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600")}>{row.direction === "incoming" ? <ArrowDownLeft className="size-4"/> : <ArrowUpRight className="size-4"/>}</div><div className="min-w-0"><p className="truncate font-medium">{row.counterparty || (row.source === "open_banking" ? "Karşı taraf banka verisinde yok" : row.direction === "incoming" ? "Gelen para" : "Çıkan para")}</p><p className="mt-1 text-xs text-muted-foreground">{formatDate(row.date)} · {row.direction === "incoming" ? "Kimden" : "Kime"}{row.status && row.status !== "completed" ? ` · ${row.status}` : ""}{row.source === "open_banking" ? " · Bankadan eşitlendi" : row.source === "email_attachment" ? " · Ekstre dosyasından" : row.source === "email_auto" ? " · Gmail taraması" : ""}</p>{row.description && <p className="mt-2 break-words text-sm text-muted-foreground">{row.description}</p>}{row.reference && <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">Ref: {row.reference}</p>}</div></div>
       <div className="flex shrink-0 items-start gap-1"><span className={"num pt-1 text-right text-sm font-semibold " + (row.direction === "incoming" ? "text-emerald-600" : "text-rose-600")}>{row.direction === "incoming" ? "+" : "−"}{formatTL(row.amount)}</span><Button variant="ghost" size="icon" aria-label="Hareket ayrıntılarını aç" title="Hareket ayrıntıları" onClick={() => setSelectedMovementId(row.id)}><Eye className="size-4"/></Button><Button variant="ghost" size="icon" aria-label={`${APP_NAME} hareket belgesini indir`} title={`${APP_NAME} belgesi (resmi banka dekontu değildir)`} onClick={() => void downloadSahaReceipt(row)}><FileDown className="size-4"/></Button><Button variant="ghost" size="icon" aria-label="Hareketi kalıcı sil" title="Kalıcı sil" disabled={remove.isPending} onClick={() => remove.mutate(row.id)}><Trash2 className="size-4"/></Button></div>

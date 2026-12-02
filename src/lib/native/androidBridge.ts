@@ -1,4 +1,5 @@
 import { App } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
@@ -35,6 +36,23 @@ export async function initNativeAndroid() {
   await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined);
   await StatusBar.setBackgroundColor({ color: "#0c1d20" }).catch(() => undefined);
   await SplashScreen.hide().catch(() => undefined);
+
+  let lastAuthDeepLink = "";
+  const handleAuthDeepLink = (value: string) => {
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "com.sahav2.app:" || url.hostname !== "auth") return;
+      if (url.pathname !== "/callback" && url.pathname !== "/reset-password") return;
+      if (lastAuthDeepLink === value) return;
+      lastAuthDeepLink = value;
+      void Browser.close().catch(() => undefined);
+      const localUrl = new URL(`${url.pathname === "/callback" ? "/auth/callback" : "/auth/reset-password"}${url.search}${url.hash}`, window.location.origin);
+      window.location.replace(localUrl.toString());
+    } catch { /* Ignore malformed or unrelated app links. */ }
+  };
+  await App.addListener("appUrlOpen", ({ url }) => handleAuthDeepLink(url));
+  const launchUrl = await App.getLaunchUrl().catch(() => undefined);
+  if (launchUrl?.url) handleAuthDeepLink(launchUrl.url);
 
   let lastBackPress = 0;
   await App.addListener("backButton", ({ canGoBack }) => {

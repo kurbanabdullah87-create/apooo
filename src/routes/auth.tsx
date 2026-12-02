@@ -1,4 +1,6 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { Capacitor } from "@capacitor/core";
+import { Browser } from "@capacitor/browser";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Check, Loader2, LockKeyhole, Mail, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
@@ -15,6 +17,7 @@ import { getRememberMe, setRememberMe } from "@/integrations/supabase/remembered
 import { normalizeUsername, USERNAME_RE, usernameToEmail } from "@/lib/username";
 import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
 import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
+import { authRedirectTo } from "@/lib/auth-redirect";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -60,6 +63,8 @@ function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const showPasswordRef = useRef(false);
   showPasswordRef.current = showPassword;
+  const emailRef = useRef(email);
+  emailRef.current = email;
   const [loginCooldown, setLoginCooldown] = useState(0);
   const [remember, setRemember] = useState(getRememberMe);
   const [busy, setBusy] = useState(false);
@@ -67,12 +72,12 @@ function AuthPage() {
   const [resetEmailSent, setResetEmailSent] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
-  const captchaRequired = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim()) && typeof window !== "undefined" && !["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+  const captchaRequired = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim()) && !Capacitor.isNativePlatform() && typeof window !== "undefined" && !["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 
   useEffect(() => {
     if (mode !== "login" || resetMode) return;
-    const key = `login-attempts:${email.trim().toLowerCase()}`;
     const read = () => {
+      const key = `login-attempts:${emailRef.current.trim().toLowerCase()}`;
       try {
         const state = safeJsonParse<{ failures?: number; until?: number } | null>(localStorage.getItem(key) || "null");
         if (state?.failures && (state.until ?? 0) > 0 && (state.until ?? 0) <= Date.now()) localStorage.setItem(key, JSON.stringify({ failures: state.failures, until: 0 }));
@@ -82,7 +87,7 @@ function AuthPage() {
     read();
     const timer = window.setInterval(read, 1000);
     return () => window.clearInterval(timer);
-  }, [email, mode, resetMode]);
+  }, [mode, resetMode]);
 
   useEffect(() => {
     if (mode !== "login" || resetMode) return;
@@ -154,7 +159,7 @@ function AuthPage() {
       try {
         // Keep the callback on the exact origin where PKCE started. Browser
         // storage is origin-scoped, so forcing a Vercel alias here loses the verifier.
-        const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: `${window.location.origin}/auth/reset-password`, ...(captchaToken ? { captchaToken } : {}) });
+        const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: authRedirectTo("/auth/reset-password"), ...(captchaToken ? { captchaToken } : {}) });
         if (error) throw error;
         setResetEmailSent(true);
       } catch (error) {
@@ -196,7 +201,7 @@ function AuthPage() {
           password: submittedPassword,
           options: {
             data: { full_name: fullName, display_name: fullName, privacy_notice_version: PRIVACY_NOTICE_VERSION, privacy_notice_acknowledged: acceptedPrivacy, terms_version: TERMS_VERSION, terms_accepted: acceptedTerms, legal_accepted_at: new Date().toISOString() },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            emailRedirectTo: authRedirectTo("/auth/callback"),
             ...(captchaToken ? { captchaToken } : {}),
           },
         });
@@ -256,14 +261,15 @@ function AuthPage() {
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: authRedirectTo("/auth/callback"),
           skipBrowserRedirect: true,
           ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : { scopes: "email name" }),
         },
       });
       if (error) throw error;
       if (!data.url) throw new Error("oauth_redirect_missing");
-      window.location.assign(data.url);
+      if (Capacitor.isNativePlatform()) await Browser.open({ url: data.url });
+      else window.location.assign(data.url);
       // Fallback for browsers that block the redirect without firing focus or
       // visibility events. The timeout naturally disappears on full navigation.
       window.setTimeout(() => setBusy(false), 15_000);
@@ -321,9 +327,9 @@ function AuthPage() {
                 <div className="relative mb-6"><h1 className="font-display text-3xl font-bold tracking-tight sm:text-[2rem]">{t(resetMode ? "Şifreni yenile" : mode === "login" ? "Hesabına giriş yap" : "Hesap oluştur")}</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">{t(resetMode ? "E-postana gelen bağlantıyı açıp yeni şifreni belirle." : mode === "login" ? "İşlerine ve kayıtlarına kaldığın yerden devam et." : "İşletme hesabını oluştur, kayıtlarını tek yerde tut.")}</p></div>
                 {resetMode && resetEmailSent && <div role="status" className="mb-4 rounded-2xl border border-primary/25 bg-primary/[0.07] p-4 text-sm"><p className="font-semibold text-foreground">E-posta kutunu kontrol et</p><p className="mt-1 leading-relaxed text-muted-foreground">Eğer bu adres kayıtlıysa şifre yenileme bağlantısını gönderdik. Gelen Kutusu’nda görünmezse Spam klasörüne bak. Bağlantıyı aynı cihaz ve tarayıcıda aç; yeni parola bu uygulamada açılan ekranda sorulacak.</p><button type="button" className="mt-3 text-xs font-semibold text-primary underline-offset-4 hover:underline" onClick={() => setResetEmailSent(false)}>E-posta adresini değiştir veya yeniden iste</button></div>}
 
-                {!resetMode && <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {!resetMode && <div className={`grid grid-cols-1 gap-2.5 ${Capacitor.isNativePlatform() ? "" : "sm:grid-cols-2"}`}>
                   <Button type="button" variant="outline" className="h-12 w-full min-w-0 rounded-xl border-white/10 bg-white/[0.045] text-[13px] leading-tight transition hover:border-white/20 hover:bg-white/[0.08] sm:text-sm" onClick={() => void continueWith("google")} disabled={busy}><GoogleMark/><span>Google ile devam et</span></Button>
-                  <Button type="button" variant="outline" className="h-12 w-full min-w-0 rounded-xl border-white/10 bg-white/[0.045] text-[13px] leading-tight transition hover:border-white/20 hover:bg-white/[0.08] sm:text-sm" onClick={() => void continueWith("apple")} disabled={busy}><AppleMark/><span>Apple ile devam et</span></Button>
+                  {!Capacitor.isNativePlatform() && <Button type="button" variant="outline" className="h-12 w-full min-w-0 rounded-xl border-white/10 bg-white/[0.045] text-[13px] leading-tight transition hover:border-white/20 hover:bg-white/[0.08] sm:text-sm" onClick={() => void continueWith("apple")} disabled={busy}><AppleMark/><span>Apple ile devam et</span></Button>}
                 </div>}
                 {!resetMode && <div className="my-6 flex items-center gap-3"><span className="h-px flex-1 bg-white/10"/><span className="text-[11px] font-medium text-muted-foreground">veya e-posta ile</span><span className="h-px flex-1 bg-white/10"/></div>}
 
@@ -345,7 +351,7 @@ function AuthPage() {
                 {resetMode ? <button type="button" onClick={() => { setResetMode(false); setResetEmailSent(false); }} className="mt-4 w-full text-center text-sm font-medium text-primary hover:underline">Giriş ekranına dön</button> : <>
                   {mode === "login" && <button type="button" onClick={() => setLegacy((value) => !value)} className="mt-4 w-full text-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t(legacy ? "E-posta ile girişe dön" : "Eski kullanıcı adıyla açılmış hesabım var")}</button>}
                   <div className="mt-7 border-t border-white/[0.08] pt-5 text-center"><span className="text-sm text-muted-foreground">{t(mode === "login" ? "İlk kez mi kullanıyorsun?" : "Zaten hesabın var mı?")}</span><button type="button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setLegacy(false); setResetMode(false); setPassword(""); }} className="ml-1.5 text-sm font-semibold text-primary hover:underline">{t(mode === "login" ? "Hesap oluştur" : "Giriş yap")}</button></div>
-                  <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">{t("Google ve Apple girişi, kendi sağlayıcı ekranlarında tamamlanır.")}</p>
+                  {!Capacitor.isNativePlatform() && <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">{t("Google ve Apple girişi, kendi sağlayıcı ekranlarında tamamlanır.")}</p>}
                   <nav aria-label="Yasal bilgiler" className="mt-5 flex justify-center gap-4 border-t border-white/[0.08] pt-4 text-xs text-muted-foreground">
                     <Link to="/gizlilik" className="underline-offset-4 hover:text-foreground hover:underline">Gizlilik ve KVKK</Link>
                     <Link to="/kullanim-sartlari" className="underline-offset-4 hover:text-foreground hover:underline">Kullanım şartları</Link>

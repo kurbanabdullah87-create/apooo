@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -5,6 +6,7 @@ import { toast } from "sonner";
 import { Archive, Bell, CalendarDays, ChevronLeft, ChevronRight, ContactRound, Download, MessageCircle, Phone, Play, Plus, Search, Trash2, Undo2, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DebouncedSearchInput } from "@/components/ui/debounced-search-input";
 import { Label } from "@/components/ui/label";
 import { APP_NAME } from "@/config/app";
 import { FormDrawer } from "@/components/app/forms/FormDrawer";
@@ -250,15 +252,17 @@ function Appointments() {
       try {
         const address = String(p.address ?? "").trim() || null;
         await upsertCustomer.mutateAsync({ id, name: String(p.name).trim(), phone: phone || null, address, notes: "Randevu oluşturulurken otomatik açılan cari kart.", rating: null, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null, longitude: null });
-        selectedCustomer = { id, name: String(p.name).trim(), phone: phone || null, address, rating: null, notes: "Randevu oluşturulurken otomatik açılan cari kart.", credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null, longitude: null, created_at: new Date().toISOString() };
+        selectedCustomer = { id, name: String(p.name).trim(), phone: phone || null, email: null, address, rating: null, notes: "Randevu oluşturulurken otomatik açılan cari kart.", credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null, longitude: null, created_at: new Date().toISOString() };
       } catch (error) {
         toast.error(error instanceof Error ? `Cari kartı oluşturulamadı: ${error.message}` : "Cari kartı oluşturulamadı; randevu kaydedilmedi.");
         return;
       }
     }
-    const appointment = { ...edit, payload: { ...p, customer_id: selectedCustomer.id, phone: String(p.phone || selectedCustomer.phone || "") } };
-    const customerTxs = (transactions.data ?? []).filter((tx) => tx.customer_id === selectedCustomer?.id);
-    const credit = selectedCustomer && me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(selectedCustomer, customerTxs) : null;
+    const customer = selectedCustomer;
+    if (!customer) { toast.error("Cari kaydı bulunamadı; randevu kaydedilmedi."); return; }
+    const appointment = { ...edit, payload: { ...p, customer_id: customer.id, phone: String(p.phone || customer.phone || "") } };
+    const customerTxs = (transactions.data ?? []).filter((tx) => tx.customer_id === customer.id);
+    const credit = me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(customer, customerTxs) : null;
     if (credit?.blocked && !String(p.override_reason ?? "").trim()) return void toast.error("Cari kilitli. Tahsilat alın veya yönetici istisna gerekçesini yazın.");
     const clash = (recs.data ?? []).find(
       (r) => r.id !== edit.id && !r.payload.archived && r.payload.status === "Bekliyor" && r.payload.date === p.date && r.payload.time === p.time,
@@ -393,7 +397,7 @@ function Appointments() {
 
       <div className="relative">
         <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
-        <Input aria-label="İsme göre ara" placeholder="İsme göre ara…" className="h-11 pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
+        <DebouncedSearchInput aria-label="İsme göre ara" placeholder="İsme göre ara…" className="h-11 pl-9" value={q} onValueChange={setQ} />
       </div>
 
       <div className="grid grid-cols-3 gap-2">
@@ -410,7 +414,7 @@ function Appointments() {
       {me.data?.isUsta && me.data.canUseFeature("randevu_rota") && <Button type="button" variant="outline" className="w-full" onClick={() => void optimizeDayRoute()} disabled={recs.isLoading || view === "archive"}><Navigation/>Seçili günün rotasını sırala · en yakın konum önce</Button>}
 
       {view === "month" && <section className="space-y-3 rounded-2xl border bg-card p-3 sm:p-4">
-        <div className="flex items-center justify-between"><Button variant="secondary" size="icon" aria-label="Önceki ay" onClick={() => { const d = new Date(`${calendarMonth}-01T12:00:00`); d.setMonth(d.getMonth() - 1); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); }}><ChevronLeft/></Button><h2 className="font-semibold capitalize">{calendarStart.toLocaleDateString("tr-TR", { month: "long", year: "numeric" })}</h2><Button variant="secondary" size="icon" aria-label="Sonraki ay" onClick={() => { const d = new Date(`${calendarMonth}-01T12:00:00`); d.setMonth(d.getMonth() + 1); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); }}><ChevronRight/></Button></div>
+        <div className="flex items-center justify-between"><Button variant="secondary" size="icon" aria-label="Önceki ay" onClick={() => { const d = new Date(`${calendarMonth}-01T12:00:00`); d.setMonth(d.getMonth() - 1); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); }}><ChevronLeft/></Button><h2 className="font-semibold capitalize">{calendarStart.toLocaleDateString(getAppLocale(), { month: "long", year: "numeric" })}</h2><Button variant="secondary" size="icon" aria-label="Sonraki ay" onClick={() => { const d = new Date(`${calendarMonth}-01T12:00:00`); d.setMonth(d.getMonth() + 1); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); }}><ChevronRight/></Button></div>
         <div className="grid grid-cols-7 gap-1">{["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa"].map((x) => <span key={x} className="py-1 text-center text-[10px] font-semibold text-muted-foreground">{x}</span>)}{Array.from({ length: calendarOffset }, (_, i) => <span key={`blank-${i}`}/>)}{Array.from({ length: calendarDays }, (_, i) => { const date = `${calendarMonth}-${String(i + 1).padStart(2, "0")}`; const count = (recs.data ?? []).filter((r) => !r.payload.archived && r.payload.date === date).length; return <button type="button" key={date} onClick={() => { setDay(date); setView("day"); }} className={`min-h-14 rounded-xl border p-1 text-left text-xs transition hover:border-violet-500 ${date === today ? "border-violet-500 bg-violet-500/10" : "border-border"}`}><span className="font-semibold">{i + 1}</span>{count > 0 && <span className="mt-1 block truncate rounded-md bg-violet-500/15 px-1 text-[9px] font-semibold text-violet-700 dark:text-violet-300">{count} randevu</span>}</button>; })}</div>
         <p className="text-xs text-muted-foreground">Bir güne dokunarak o günün randevularını açın.</p>
       </section>}
