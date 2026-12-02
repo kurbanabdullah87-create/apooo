@@ -3,7 +3,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { sanitizePayload } from "@/lib/security/wafGuard";
 import { decryptUserCache, encryptUserCache } from "@/lib/security/cryptoVault";
-import { userCacheKey } from "@/lib/security/appGuard";
 import { z } from "zod";
 
 type Pending = {
@@ -22,10 +21,9 @@ async function userId() {
   if (!data.session) throw new Error("Oturum gerekli");
   return data.session.user.id;
 }
-async function saveCache<T>(user: string, cacheKey: string, localKey: string, value: T) {
+async function saveCache<T>(user: string, cacheKey: string, value: T) {
   const encrypted = await encryptUserCache(user, sanitizePayload(value));
   await set(cacheKey, encrypted);
-  try { localStorage.setItem(localKey, JSON.stringify(encrypted)); } catch { /* The IndexedDB copy remains available. */ }
 }
 async function readQueueFor(user: string) {
   if (!queueMigration) queueMigration = (async () => {
@@ -54,54 +52,27 @@ export async function cachedRead<T>(
   const uid = await userId();
   const cache = "cache:" + uid + ":" + key;
   const revisionKey = `cache-write:${uid}:${key}`;
-  const localKey = userCacheKey(uid, `read_${key}`);
-  const legacyLocalKey = `saha.read.v1:${uid}:${key}`;
-  let localSaved: T | undefined;
-  try {
-    const raw = localStorage.getItem(localKey) ?? localStorage.getItem(legacyLocalKey);
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw);
-      localSaved = await decryptUserCache<T>(uid, parsed);
-      if (localSaved !== undefined) {
-        await saveCache(uid, cache, localKey, localSaved);
-        try { localStorage.removeItem(legacyLocalKey); } catch { /* Legacy copies are optional. */ }
-      }
-    }
-  } catch { /* Ignore unavailable or invalid local cache. */ }
-  if (localSaved !== undefined) {
-    if (typeof navigator === "undefined" || navigator.onLine) {
-      void (async () => {
-        const revision = await get<string>(revisionKey);
-        const data = await read();
-        if ((await get<string>(revisionKey)) !== revision) return;
-        await saveCache(uid, cache, localKey, data);
-        onRefresh?.(data, localSaved as T);
-      })().catch(() => { /* Keep the last known data visible when a background refresh fails. */ });
-    }
-    return localSaved;
-  }
   const rawSaved = await get<unknown>(cache);
   const saved = await decryptUserCache<T>(uid, rawSaved);
-  if (saved !== undefined && !(rawSaved && typeof rawSaved === "object" && (rawSaved as { __sahaVault?: number }).__sahaVault === 1)) await saveCache(uid, cache, localKey, saved);
+  if (saved !== undefined && !(rawSaved && typeof rawSaved === "object" && (rawSaved as { __sahaVault?: number }).__sahaVault === 1)) await saveCache(uid, cache, saved);
   const online = typeof navigator === "undefined" || navigator.onLine;
-  const warm = localSaved ?? saved;
-  if (warm !== undefined) {
+  if (saved !== undefined) {
     if (online) {
       const revision = await get<string>(revisionKey);
       void read().then(async (data) => {
         if ((await get<string>(revisionKey)) !== revision) return;
-        await saveCache(uid, cache, localKey, data);
-        onRefresh?.(data, warm);
+        await saveCache(uid, cache, data);
+        onRefresh?.(data, saved);
       }).catch(() => {
         // Keep the last known data visible when a background refresh fails.
       });
     }
-    return warm;
+    return saved;
   }
   try {
     if (!online) throw new Error("offline");
     const data = await read();
-    await saveCache(uid, cache, localKey, data);
+    await saveCache(uid, cache, data);
     return data;
   } catch (e) {
     if (online) throw e;
@@ -136,14 +107,13 @@ async function updateCachedRows(user: string, item: Pending) {
   const key = item.table === "work_records" ? `work:${String(item.row["kind"])}${suffix}` : item.table + suffix;
   const cache = `cache:${user}:${key}`;
   await set(`cache-write:${user}:${key}`, crypto.randomUUID());
-  const localKey = userCacheKey(user, `read_${key}`);
   const rows = await decryptUserCache<Record<string, unknown>[]>(user, await get<unknown>(cache));
   if (!rows) return;
   const existing = rows.find((row) => row["id"] === item.row["id"]);
   const next = item.action === "delete"
     ? rows.filter((row) => row["id"] !== item.row["id"])
     : [{ ...existing, ...item.row, created_at: existing?.["created_at"] ?? new Date().toISOString() }, ...rows.filter((row) => row["id"] !== item.row["id"])]
-  await saveCache(user, cache, localKey, next);
+  await saveCache(user, cache, next);
 }
 export async function persistWrite(
   table: string,
@@ -197,7 +167,9 @@ export async function flushQueue() {
       queueChain = change.catch(() => {});
       await change;
     }
-    window.dispatchEvent(new Event("saha-synced"));
+    if (pending.length > 0) {
+      window.dispatchEvent(new CustomEvent("saha-synced", { detail: [...new Set(pending.map((item) => item.table))] }));
+    }
   } catch (e) {
     toast.error("Bekleyen kayıtlar gönderilemedi; kayıtlar cihazda korunuyor.");
   } finally {

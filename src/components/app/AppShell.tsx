@@ -67,6 +67,18 @@ const ROUTE_MODULES: Record<string, string> = {
 };
 const moduleForPath = (path: string) => Object.entries(ROUTE_MODULES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 
+function ActiveJobClock({ startedAt }: { startedAt: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
+  const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((part) => String(part).padStart(2, "0")).join(":");
+  return <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary sm:inline-flex" role="timer"><span className="size-1.5 animate-pulse rounded-full bg-primary"/>{time}</span>;
+}
+
 export function AppShell() {
   const { t } = useLanguage();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -98,7 +110,6 @@ export function AppShell() {
   const [refreshing, setRefreshing] = useState(false);
   const [queuedWrites, setQueuedWrites] = useState(0);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
-  const [clockNow, setClockNow] = useState(() => Date.now());
   const [searchSeed, setSearchSeed] = useState("");
   const [showOpenJobs, setShowOpenJobs] = useState(false);
   const [embeddedApp] = useState(() => {
@@ -123,8 +134,6 @@ export function AppShell() {
   const customers = useCustomers();
   const openToday = (jobs.data ?? []).filter((job) => job.payload.date === new Date().toLocaleDateString("sv-SE") && job.payload.status !== "Tamamlandı" && job.payload.status !== "İptal");
   const activeJob = (jobs.data ?? []).filter((job) => Boolean(job.payload.started_at) && job.payload.status !== "Tamamlandı").sort((a, b) => String(b.payload.started_at).localeCompare(String(a.payload.started_at)))[0];
-  const activeJobId = activeJob?.id;
-  const activeJobStartedAt = String(activeJob?.payload.started_at ?? "");
 
   useEffect(() => {
     const preference = settings.data?.find((row) => row.payload.key === "navigation-preferences")?.payload;
@@ -158,12 +167,6 @@ export function AppShell() {
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (themeColor) themeColor.content = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#4fd1b5";
   }, [path]);
-  useEffect(() => {
-    if (!activeJobStartedAt) return;
-    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [activeJobId, activeJobStartedAt]);
-
   const isUsta = me.data?.isUsta ?? false;
   useEffect(() => {
     const snapshot = accessProbe.data;
@@ -181,7 +184,17 @@ export function AppShell() {
   useDebtReminders(isUsta && me.data?.canUseFeature("taksitler") === true, () => void navigate({ to: "/borc" }));
   useEffect(() => {
     const sync = () => void flushQueue();
-    const refresh = () => void qc.invalidateQueries();
+    const refresh = (event: Event) => {
+      const tables = new Set((event as CustomEvent<string[]>).detail ?? []);
+      const queryKeys = [
+        ...(tables.has("customers") ? [["customers"]] : []),
+        ...(tables.has("transactions") ? [["transactions"]] : []),
+        ...(tables.has("expenses") ? [["expenses"]] : []),
+        ...(tables.has("work_records") ? [["work"]] : []),
+        ...(tables.has("message_templates") ? [["templates"]] : []),
+      ];
+      for (const queryKey of queryKeys) void qc.invalidateQueries({ queryKey });
+    };
     window.addEventListener("online", sync);
     window.addEventListener("saha-synced", refresh);
     if (me.data?.id) sync();
@@ -348,7 +361,7 @@ export function AppShell() {
         >
           <Search className="size-4" /><span className="truncate">{t("Ara: müşteri, iş, tutar…")}</span><kbd className="ml-auto hidden rounded-md border border-white/10 bg-black/10 px-1.5 py-0.5 text-[10px] font-medium lg:inline-block">Ctrl K</kbd>
         </Button><div className={cn("flex items-center gap-1", toolbarPosition === "top" && "ml-auto flex-wrap", toolbarPosition === "bottom" && "fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[55] -translate-x-1/2 rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur lg:bottom-4", toolbarPosition === "left" && "fixed left-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur", toolbarPosition === "right" && "fixed right-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur")}>
-        {activeJob && <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary sm:inline-flex" role="status"><span className="size-1.5 animate-pulse rounded-full bg-primary"/> {(() => { const seconds = Math.max(0, Math.floor((clockNow - Date.parse(String(activeJob.payload.started_at))) / 1000)); return `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`; })()}</span>}{isUsta&&<VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/>}{isUsta&&<NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><Button asChild variant="ghost" size="icon" title="Ayarlar" className="rounded-xl hover:bg-white/[0.07]"><Link to="/ayarlar"><Settings/></Link></Button><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Diğer bölümler" aria-label="Diğer bölümler"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" side={toolbarPosition === "bottom" ? "top" : toolbarPosition === "left" ? "right" : toolbarPosition === "right" ? "left" : "bottom"} collisionPadding={12} className="z-[60] max-h-[min(70dvh,32rem)] overflow-y-auto">{[
+        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta&&<VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/>}{isUsta&&<NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><Button asChild variant="ghost" size="icon" title="Ayarlar" className="rounded-xl hover:bg-white/[0.07]"><Link to="/ayarlar"><Settings/></Link></Button><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Diğer bölümler" aria-label="Diğer bölümler"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" side={toolbarPosition === "bottom" ? "top" : toolbarPosition === "left" ? "right" : toolbarPosition === "right" ? "left" : "bottom"} collisionPadding={12} className="z-[60] max-h-[min(70dvh,32rem)] overflow-y-auto">{[
           ...(isUsta ? [
             { to: "/alim", label: "Alım ve stok", icon: ShoppingCart },
             { to: "/rapor", label: "Raporlar", icon: ClipboardList },
@@ -417,7 +430,7 @@ export function AppShell() {
             <p className="mt-2 text-sm text-muted-foreground">{t("Bu bölüm hesabınız için yönetici tarafından kapatılmış. Erişim gerekiyorsa lütfen yetkili ile iletişime geçin.")}</p>
           </div>
         ) : (
-          <div key={path} className="min-w-0">
+          <div className="min-w-0">
             <Outlet />
           </div>
         )}

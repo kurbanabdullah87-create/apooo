@@ -26,6 +26,7 @@ function CariList() {
   const del = useUndoableDelete("customers");
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [visibleLimit, setVisibleLimit] = useState(50);
   const [view, setView] = useState<"list" | "grid2" | "grid3" | "compact">(() => {
     try { const saved = localStorage.getItem("saha-customer-view"); return saved === "grid2" || saved === "grid3" || saved === "compact" ? saved : "list"; } catch { return "list"; }
   });
@@ -44,6 +45,8 @@ function CariList() {
       setOpen(true);
     } catch { /* optional cross-route quick action */ }
   }, []);
+
+  useEffect(() => setVisibleLimit(50), [q, view]);
 
   const rows = useMemo(() => {
       const transactionsByCustomer = new Map<string, Tx[]>();
@@ -119,7 +122,7 @@ function CariList() {
         <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Henüz müşteri yok. Sağ alttaki + ile ekleyin.</div>
       ) : (
         <div className={view === "grid2" ? "grid grid-cols-1 gap-2 sm:grid-cols-2" : view === "grid3" ? "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" : "space-y-2"}>
-          {rows.map(({ c, balance, overdue, silentDays, segment }) => (
+          {rows.slice(0, visibleLimit).map(({ c, balance, overdue, silentDays, segment }) => (
             <SwipeRow key={c.id} onDelete={() => del(c.id, `${c.name} silindi`)}>
               <Link to="/cari/$id" params={{ id: c.id }} className={`group flex h-full transition hover:border-primary/35 hover:bg-primary/[0.025] ${view === "grid2" || view === "grid3" ? "min-h-48 flex-col items-center justify-center gap-2 rounded-2xl border bg-card p-4 text-center hover:-translate-y-0.5 hover:shadow-md" : view === "compact" ? "min-h-10 items-center gap-2 px-3 py-1.5" : "items-center gap-3 p-4"}`}>
                 <CustomerAvatar name={c.name} className={view === "grid2" || view === "grid3" ? "size-14 text-lg" : view === "compact" ? "size-7 text-[10px]" : "size-10"}/>
@@ -139,6 +142,7 @@ function CariList() {
           <p className="pt-1 text-center text-xs text-muted-foreground">Silmek için sola kaydırın</p>
         </div>
       )}
+      {visibleLimit < rows.length && <Button type="button" variant="outline" className="w-full" onClick={() => setVisibleLimit((current) => current + 50)}>Daha fazla müşteri yükle ({rows.length - visibleLimit} kaldı)</Button>}
       <CustomerForm open={open} onOpenChange={setOpen} />
     </div>
   );
