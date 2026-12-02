@@ -23,7 +23,7 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
   const [locating, setLocating] = useState(false);
   const upsert = useUpsert("customers");
   const me = useMe();
-  const canUseCreditControls = Boolean(me.data?.canUseFeature("cari") && me.data.canUseFeature("cari_kredi_kontrolu"));
+  const canUseCreditControls = true;
 
   async function importContact() {
     const contacts = (navigator as Navigator & { contacts?: DeviceContactsApi }).contacts;

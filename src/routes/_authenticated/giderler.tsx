@@ -32,10 +32,10 @@ function Expenses() {
   const [budgets, setBudgets] = useState<Record<string, number>>({});
   const [yearTotals, setYearTotals] = useState<Record<string, number>>({});
   const [budgetBusy, setBudgetBusy] = useState(false);
-  const canUseBudget = Boolean(me.data?.canUseFeature("giderler") && me.data.canUseFeature("gider_butce"));
-  const canUseReceipts = Boolean(me.data?.canUseFeature("giderler") && me.data.canUseFeature("gider_fis"));
-  const canUseJobLinks = Boolean(me.data?.canUseFeature("giderler") && me.data.canUseFeature("gider_is_baglantisi"));
-  const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => false));
+  const canUseBudget = true;
+  const canUseReceipts = true;
+  const canUseJobLinks = true;
+  const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => true));
   useEffect(() => {
     const raw = budgetRecord?.payload.monthly_budgets;
     const yearly = budgetRecord?.payload.yearly_budgets;
@@ -44,7 +44,7 @@ function Expenses() {
   }, [budgetRecord]);
 
   const rows = useMemo(() => (exps.data ?? []).filter((e) => e.occurred_on.startsWith(month)), [exps.data, month]);
-  const categories = useMemo(() => (Object.entries(EXPENSE_LABELS) as [ExpenseCategory, string][]).filter(([category]) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => false))), [me.data]);
+  const categories = useMemo(() => (Object.entries(EXPENSE_LABELS) as [ExpenseCategory, string][]).filter(([category]) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => true))), [me.data]);
   const spentByCategory = useMemo(() => Object.fromEntries(categories.map(([category]) => [category, rows.filter((row) => row.category === category).reduce((sum, row) => sum + Number(row.amount), 0)])) as Record<ExpenseCategory, number>, [categories, rows]);
   const monthTotal = rows.reduce((sum, row) => sum + Number(row.amount), 0);
   const monthBudgetTotal = categories.reduce((sum, [category]) => sum + (Number(budgets[`${month}:${category}`]) || 0), 0);

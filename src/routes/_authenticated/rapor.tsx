@@ -31,7 +31,7 @@ function MonthlyReport() {
   const bankAccounts = useBankAccounts(bankOwner, bankVault.unlocked);
   const bankMovements = useBankMovements(bankOwner, bankVault.unlocked ? "all" : null, bankVault.unlocked);
   const data = useMemo(() => {
-    const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => false));
+    const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => true));
     const canUseJobLinks = Boolean(me.data?.canUseFeature("gider_is_baglantisi"));
     const txs = (transactions.data ?? []).filter((row) => monthKey(row.occurred_on) === month);
     const exps = (expenses.data ?? []).filter((row) => monthKey(row.occurred_on) === month);
@@ -50,7 +50,7 @@ function MonthlyReport() {
     const expenseCategoryKeys = Object.keys(EXPENSE_LABELS) as ExpenseCategory[];
     const expenseCategories = [
       ...expenseCategoryKeys.filter(canUseCategory).map((key) => ({ name: EXPENSE_LABELS[key], value: exps.filter((row) => row.category === key).reduce((sum, row) => sum + row.amount, 0) })),
-      { name: "Premium kategorileri", value: exps.filter((row) => !canUseCategory(row.category)).reduce((sum, row) => sum + Number(row.amount), 0) },
+      { name: "Diğer giderler", value: exps.filter((row) => !canUseCategory(row.category)).reduce((sum, row) => sum + Number(row.amount), 0) },
     ].filter((row) => row.value > 0);
     const topCustomers = (customers.data ?? []).map((customer) => ({ customer, income: txs.filter((row) => row.customer_id === customer.id && row.kind === "payment").reduce((sum, row) => sum + row.amount, 0) })).filter((row) => row.income > 0).sort((a, b) => b.income - a.income).slice(0, 5);
     const repeatWork = (customers.data ?? []).map((customer) => {
@@ -110,7 +110,7 @@ function MonthlyReport() {
       const mean = (keys: string[]) => keys.reduce((total, key) => total + (expenses.data ?? []).filter((row) => !canUseCategory(row.category) && monthKey(row.occurred_on) === key).reduce((sum, row) => sum + Number(row.amount), 0), 0) / Math.max(1, keys.length);
       const old = mean(trendMonths.slice(-6, -3).map((row) => row.key));
       const recent = mean(trendMonths.slice(-3).map((row) => row.key));
-      return recent > 0 ? [{ name: "Premium kategorileri", change: old > 0 ? (recent - old) / old * 100 : 0, recent }] : [];
+      return recent > 0 ? [{ name: "Diğer giderler", change: old > 0 ? (recent - old) / old * 100 : 0, recent }] : [];
     })();
     expenseTrend.push(...premiumExpenseTrend);
     expenseTrend.sort((a, b) => b.change - a.change);

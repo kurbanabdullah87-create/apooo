@@ -184,10 +184,10 @@ function Panel() {
     const t = txs.data ?? [];
     const e = exps.data ?? [];
     const expenseCategories = Object.keys(EXPENSE_LABELS) as ExpenseCategory[];
-    const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, meData?.canUseFeature ?? (() => false));
+    const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, meData?.canUseFeature ?? (() => true));
     const byCat = [
       ...expenseCategories.filter(canUseCategory).map((c) => ({ name: EXPENSE_LABELS[c], value: e.filter((x) => x.category === c && monthKey(x.occurred_on) === month).reduce((a, x) => a + x.amount, 0) })),
-      { name: "Premium kategorileri", value: e.filter((x) => !canUseCategory(x.category) && monthKey(x.occurred_on) === month).reduce((sum, row) => sum + row.amount, 0) },
+      { name: "Diğer giderler", value: e.filter((x) => !canUseCategory(x.category) && monthKey(x.occurred_on) === month).reduce((sum, row) => sum + row.amount, 0) },
     ].filter((x) => x.value > 0);
     const bars = [-5, -4, -3, -2, -1, 0].map((d) => {
       const m = shiftMonth(month, d);

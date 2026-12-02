@@ -22,7 +22,7 @@ export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: 
   const operator = /^(müşteri|musteri|durum|tutar|tarih|iş|is|ekipman):/i.exec(needle)?.[1]?.toLocaleLowerCase("tr-TR");
   const value = operator ? needle.slice(needle.indexOf(":") + 1).trim() : needle;
   const matches = useCallback((text: unknown) => String(text ?? "").toLocaleLowerCase("tr-TR").includes(value), [value]);
-  const canUseCategory = useCallback((category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => false)), [me.data]);
+  const canUseCategory = useCallback((category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => true)), [me.data]);
   const amountPredicate = useCallback((amount: number) => {
     const m = /^(>=|<=|>|<|=)?\s*(\d+(?:[.,]\d+)?)$/.exec(value);
     if (!m) return matches(amount);

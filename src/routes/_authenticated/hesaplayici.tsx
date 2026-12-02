@@ -31,7 +31,7 @@ function JobCalculator() {
   const [margin, setMargin] = useState("30");
   const [vat, setVat] = useState("20");
   const [vatIncluded, setVatIncluded] = useState(false);
-  const canUseHistory = Boolean(me.data?.canUseFeature("hesaplayici_gecmis"));
+  const canUseHistory = true;
   const historyKey = userCacheKey(me.data?.id ?? "local", "cost-history");
   const legacyHistoryKey = `saha.cost-history:${me.data?.id ?? "local"}`;
   const [history, setHistory] = useState<Calculation[]>(() => {

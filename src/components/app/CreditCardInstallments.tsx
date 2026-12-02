@@ -60,9 +60,9 @@ function payload<T>(value: CcRecord): T { return value.payload as T; }
 export function CreditCardInstallments() {
   const qc = useQueryClient();
   const me = useMe();
-  const canAddCard = me.data?.canUseFeature("taksit_kart_ekleme") === true;
-  const canAddPlan = me.data?.canUseFeature("taksit_plan_ekleme") === true;
-  const canRecordPayment = me.data?.canUseFeature("taksit_odeme_kaydi") === true;
+  const canAddCard = true;
+  const canAddPlan = true;
+  const canRecordPayment = true;
   const [expanded, setExpanded] = useState<string | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);

@@ -1,7 +1,7 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { LayoutDashboard, Users, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, Award, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { LayoutDashboard, Users, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DeviceLock } from "./DeviceLock";
@@ -24,7 +24,6 @@ import { useBusinessProfile } from "@/lib/work-profile-context";
 import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
 import { readUserActivity, markUserActivity } from "@/lib/auth-activity";
 import { getRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
-import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 import { APP_NAME } from "@/config/app";
 import { useLanguage } from "@/lib/language";
 import { AppLoadingState } from "@/components/app/AppLoadingState";
@@ -48,7 +47,6 @@ const MOBILE_NAV_OPTIONS = [
   { to: "/ayarlar", label: "Ayarlar", icon: Settings },
   { to: "/alim", label: "Alım & stok", icon: ShoppingCart }, { to: "/puantaj", label: "Puantaj", icon: ClipboardList },
   { to: "/hesaplayici", label: "Maliyet", icon: Calculator },
-  { to: "/premium", label: "Premium", icon: Award },
 ] as const;
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
 type ToolbarPosition = "top" | "bottom" | "left" | "right";
@@ -61,20 +59,12 @@ function readMobileNav(): MobileNavPath[] {
   } catch { return [...DEFAULT_MOBILE_NAV]; }
 }
 
-const ROUTE_FEATURES: Record<string, string> = {
-  "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
-  "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "taksitler",
-  "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
-  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici",
-};
 const ROUTE_MODULES: Record<string, string> = {
   "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
   "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "borc",
   "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
   "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici",
-  "/premium": "premium",
 };
-const featureForPath = (path: string) => Object.entries(ROUTE_FEATURES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 const moduleForPath = (path: string) => Object.entries(ROUTE_MODULES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 
 export function AppShell() {
@@ -175,7 +165,6 @@ export function AppShell() {
   }, [activeJobId, activeJobStartedAt]);
 
   const isUsta = me.data?.isUsta ?? false;
-  const hasFullAccess = me.data?.hasFullAccess === true;
   useEffect(() => {
     const snapshot = accessProbe.data;
     if (!me.data || !snapshot?.access) return;
@@ -187,12 +176,7 @@ export function AppShell() {
     const module = moduleForPath(target);
     return !module || me.data?.canUseModule(module) !== false;
   };
-  const canUsePath = (target: string) => {
-    if (target === "/premium") return canUseModule(target);
-    const feature = featureForPath(target);
-    return canUseModule(target) && (!feature || me.data?.canUseFeature(feature) === true);
-  };
-  const pathFeature = featureForPath(path);
+  const canUsePath = (target: string) => canUseModule(target);
   useAppointmentReminders(isUsta && me.data?.canUseFeature("randevu") === true, () => void navigate({ to: "/randevu" }));
   useDebtReminders(isUsta && me.data?.canUseFeature("taksitler") === true, () => void navigate({ to: "/borc" }));
   useEffect(() => {
@@ -329,14 +313,13 @@ export function AppShell() {
             const locked = !canUsePath(item.to);
             return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}>
               <item.icon className="size-[18px] shrink-0" />
-              <span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">PREMIUM</span>}
+              <span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}
               {item.to === "/isler" && openToday.length > 0 && <span className="min-w-5 rounded-full bg-primary/15 px-1.5 text-center text-[10px] font-bold leading-5 text-primary">{openToday.length}</span>}
             </Link>;
           })}
           <div className="mx-3 my-3 h-px bg-white/10" />
           <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/75">Araçlar</p>
           {[
-            { to: "/premium", label: "Premium plan", icon: Award },
             { to: "/borc", label: "Taksitler", icon: HandCoins },
             { to: "/randevu", label: "Randevular", icon: CalendarClock },
             { to: "/rapor", label: "Aylık rapor", icon: LayoutDashboard },
@@ -348,7 +331,7 @@ export function AppShell() {
           ].filter((item) => canUseModule(item.to)).map((item) => {
             const active = path.startsWith(item.to);
             const locked = !canUsePath(item.to);
-            return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}><item.icon className="size-[18px] shrink-0"/><span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">PREMIUM</span>}</Link>;
+            return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}><item.icon className="size-[18px] shrink-0"/><span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}</Link>;
           })}
         </nav>
         {isUsta && <Button onClick={() => { haptic(); setAddOpen(true); }} className="mt-3 h-12 w-full rounded-2xl shadow-lg shadow-primary/15"><Plus/>{t("Hızlı işlem ekle")}</Button>}
@@ -365,7 +348,7 @@ export function AppShell() {
         >
           <Search className="size-4" /><span className="truncate">{t("Ara: müşteri, iş, tutar…")}</span><kbd className="ml-auto hidden rounded-md border border-white/10 bg-black/10 px-1.5 py-0.5 text-[10px] font-medium lg:inline-block">Ctrl K</kbd>
         </Button><div className={cn("flex items-center gap-1", toolbarPosition === "top" && "ml-auto flex-wrap", toolbarPosition === "bottom" && "fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[55] -translate-x-1/2 rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur lg:bottom-4", toolbarPosition === "left" && "fixed left-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur", toolbarPosition === "right" && "fixed right-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur")}>
-        {activeJob && <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary sm:inline-flex" role="status"><span className="size-1.5 animate-pulse rounded-full bg-primary"/> {(() => { const seconds = Math.max(0, Math.floor((clockNow - Date.parse(String(activeJob.payload.started_at))) / 1000)); return `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`; })()}</span>}{isUsta&&<VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/>}{isUsta&&<NotificationCenter/>}{!isUsta && <Button asChild variant="ghost" size="icon" title="Premium plan"><Link to="/premium"><Award/></Link></Button>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><Button asChild variant="ghost" size="icon" title="Ayarlar" className="rounded-xl hover:bg-white/[0.07]"><Link to="/ayarlar"><Settings/></Link></Button><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Diğer bölümler" aria-label="Diğer bölümler"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" side={toolbarPosition === "bottom" ? "top" : toolbarPosition === "left" ? "right" : toolbarPosition === "right" ? "left" : "bottom"} collisionPadding={12} className="z-[60] max-h-[min(70dvh,32rem)] overflow-y-auto">{[
+        {activeJob && <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary sm:inline-flex" role="status"><span className="size-1.5 animate-pulse rounded-full bg-primary"/> {(() => { const seconds = Math.max(0, Math.floor((clockNow - Date.parse(String(activeJob.payload.started_at))) / 1000)); return `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`; })()}</span>}{isUsta&&<VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/>}{isUsta&&<NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><Button asChild variant="ghost" size="icon" title="Ayarlar" className="rounded-xl hover:bg-white/[0.07]"><Link to="/ayarlar"><Settings/></Link></Button><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Diğer bölümler" aria-label="Diğer bölümler"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" side={toolbarPosition === "bottom" ? "top" : toolbarPosition === "left" ? "right" : toolbarPosition === "right" ? "left" : "bottom"} collisionPadding={12} className="z-[60] max-h-[min(70dvh,32rem)] overflow-y-auto">{[
           ...(isUsta ? [
             { to: "/alim", label: "Alım ve stok", icon: ShoppingCart },
             { to: "/rapor", label: "Raporlar", icon: ClipboardList },
@@ -378,16 +361,16 @@ export function AppShell() {
             { to: "/borc", label: "Taksitler", icon: HandCoins },
             { to: "/randevu", label: "Randevular", icon: CalendarClock },
             { to: "/hava", label: "Hava durumu", icon: Cloud },
-            { to: "/premium", label: "Premium plan", icon: Award },
-          ] : [{ to: "/premium", label: "Premium plan", icon: Award }]),
-        ].filter((item) => (isUsta || item.to === "/premium") && canUseModule(item.to)).map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex items-center gap-2"><item.icon className="size-4"/>{t(item.label)}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">PREMIUM</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div></div>
+
+          ] : []),
+        ].filter((item) => isUsta && canUseModule(item.to)).map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex items-center gap-2"><item.icon className="size-4"/>{t(item.label)}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">KISITLI</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div></div>
         {isUsta && businessProfile.profileError && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100" role="status"><Building2 className="size-4 shrink-0"/><span className="min-w-0 flex-1">{businessProfile.profileError}</span>{businessProfile.profiles.length === 0 && <Button asChild size="sm" variant="secondary"><Link to="/ayarlar">Ayarları aç</Link></Button>}<Button type="button" size="sm" variant="ghost" onClick={() => void businessProfile.refreshProfiles()}>Yenile</Button></div>}
-        {hasFullAccess && businessProfile.isUsta && businessProfile.activeProfile && <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.045] px-3 py-2"><Building2 className="size-4 shrink-0 text-primary"/><label htmlFor="active-business-profile" className="sr-only">Etkin usta profili</label><select id="active-business-profile" value={businessProfile.activeProfileId ?? ""} onChange={(event) => businessProfile.switchProfile(event.target.value)} className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-foreground outline-none" aria-label="Etkin usta profili">{businessProfile.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? " · Varsayılan" : ""}{profile.is_archived ? " · Arşivli (yalnızca geçmiş)" : ""}</option>)}</select><span className="hidden text-[10px] text-muted-foreground sm:inline">Kayıt ve rapor kapsamı</span></div>}
+        {isUsta && businessProfile.isUsta && businessProfile.activeProfile && <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.045] px-3 py-2"><Building2 className="size-4 shrink-0 text-primary"/><label htmlFor="active-business-profile" className="sr-only">Etkin usta profili</label><select id="active-business-profile" value={businessProfile.activeProfileId ?? ""} onChange={(event) => businessProfile.switchProfile(event.target.value)} className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-foreground outline-none" aria-label="Etkin usta profili">{businessProfile.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? " · Varsayılan" : ""}{profile.is_archived ? " · Arşivli (yalnızca geçmiş)" : ""}</option>)}</select><span className="hidden text-[10px] text-muted-foreground sm:inline">Kayıt ve rapor kapsamı</span></div>}
         {(!isOnline || queuedWrites > 0) && <div className={cn("mt-2 flex items-center gap-1.5 text-xs font-semibold", isOnline ? "text-warning" : "text-destructive")} role="status"><span className={cn("size-2 rounded-full", isOnline ? "bg-warning" : "animate-pulse bg-destructive")}/>{!isOnline ? "Çevrimdışı" : "Senkronizasyon bekliyor"}{queuedWrites > 0 && <> · <CloudUpload className="size-3.5"/>{queuedWrites} kayıt</>}</div>}
         <nav className="mt-3 hidden items-center gap-1 overflow-x-auto border-t border-white/10 pt-2 lg:flex" aria-label={t("Ana gezinme")}>{NAV.filter((item) => canUseModule(item.to)).map((item) => {
           const active = path.startsWith(item.to);
           const locked = !canUsePath(item.to);
-          return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors", active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}><item.icon className="size-4"/>{t(item.label)}{locked && <span className="text-[9px] font-bold text-primary">P</span>}</Link>;
+          return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors", active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}><item.icon className="size-4"/>{t(item.label)}{locked && <span className="text-[9px] font-bold text-primary">K</span>}</Link>;
         })}</nav>
       </header>
 
@@ -422,24 +405,16 @@ export function AppShell() {
         )}
         {me.isLoading ? (
           <AppLoadingState />
-        ) : !isUsta && !["/ayarlar", "/yevmiye", "/premium"].includes(path) ? (
+        ) : !isUsta && !["/ayarlar", "/yevmiye"].includes(path) ? (
           <div className="rounded-2xl border bg-card p-6 text-center">
             <h2 className="text-lg font-semibold">{t("Bu bölüm çalışma alanı sahibine açık")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{t("Ekip hesabınızın izin verdiği bölümleri kullanabilirsiniz.")}</p>
-            <Button asChild className="mt-4"><Link to="/premium">{t("Premium planı incele")}</Link></Button>
           </div>
         ) : !canUseModule(path) ? (
           <div className="mx-auto max-w-md rounded-2xl border border-amber-500/25 bg-card p-6 text-center">
             <LockKeyhole className="mx-auto size-8 text-primary" />
             <h2 className="mt-3 text-lg font-semibold">{t("Bu bölüme erişiminiz kısıtlı")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{t("Bu bölüm hesabınız için yönetici tarafından kapatılmış. Erişim gerekiyorsa lütfen yetkili ile iletişime geçin.")}</p>
-          </div>
-        ) : pathFeature && !canUsePath(path) ? (
-          <div className="mx-auto max-w-md rounded-2xl border bg-card p-6 text-center">
-            <Landmark className="mx-auto size-8 text-primary" />
-            <h2 className="mt-3 text-lg font-semibold">{t("Bu özellik şu an hesabınıza açık değil")}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{t("Yönetici ücretsiz plan erişimlerini değiştirebilir. Premium hesabı veya yönetici tarafından ücretsiz erişim verilmiş hesaplar bu bölümü kullanabilir.")}</p>
-            <PlanUpgradeCTA className="mt-4" />
           </div>
         ) : (
           <div key={path} className="min-w-0">
@@ -463,13 +438,13 @@ export function AppShell() {
                 aria-current={active ? "page" : undefined}
                 className={cn("relative flex min-w-0 flex-col items-center gap-1 py-3 text-[11px] font-medium", active ? "text-primary" : "text-muted-foreground")}
               >
-                <span className="relative"><n.icon className="size-5" />{locked && <span className="absolute -right-2 -top-1 rounded-full bg-primary px-1 text-[7px] font-bold text-primary-foreground">P</span>}</span>
+                <span className="relative"><n.icon className="size-5" />{locked && <span className="absolute -right-2 -top-1 rounded-full bg-primary px-1 text-[7px] font-bold text-primary-foreground">K</span>}</span>
                 {t(n.label)}
                 {n.to === "/isler" && openToday.length > 0 && <span className="absolute right-1/4 top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[9px] leading-4 text-primary-foreground" aria-label={`${openToday.length} açık iş`}>{openToday.length}</span>}
               </Link>;
 
           })}
-          <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" aria-label={t("Daha fazla bölüm")} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none text-[11px] font-medium text-muted-foreground"><Menu className="size-5"/>{t("Daha fazla")}</Button></DropdownMenuTrigger><DropdownMenuContent side="top" align="end" collisionPadding={12} className="z-[60] mb-2 max-h-[min(70dvh,32rem)] w-56 overflow-y-auto">{MOBILE_NAV_OPTIONS.filter((item) => !mobileNav.includes(item.to) && (isUsta || item.to === "/premium") && canUseModule(item.to)).map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex min-h-11 items-center gap-2"><item.icon className="size-4"/>{t(item.label)}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">PREMIUM</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+          <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" aria-label={t("Daha fazla bölüm")} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none text-[11px] font-medium text-muted-foreground"><Menu className="size-5"/>{t("Daha fazla")}</Button></DropdownMenuTrigger><DropdownMenuContent side="top" align="end" collisionPadding={12} className="z-[60] mb-2 max-h-[min(70dvh,32rem)] w-56 overflow-y-auto">{MOBILE_NAV_OPTIONS.filter((item) => !mobileNav.includes(item.to) && isUsta && canUseModule(item.to)).map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex min-h-11 items-center gap-2"><item.icon className="size-4"/>{t(item.label)}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">KISITLI</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
         </div>
       </nav>
 

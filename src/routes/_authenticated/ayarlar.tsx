@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { InstallButton } from "@/components/app/InstallButton";
 import { useMe } from "@/hooks/use-me";
-import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 import { APP_NAME } from "@/config/app";
 import { clearClientStorage } from "@/lib/security/appGuard";
 import { useRecords, useSaveRecord, pageHead, type Payload } from "@/lib/work";
@@ -115,15 +114,11 @@ function Settings() {
         </p>
         <p className="text-sm text-muted-foreground">{me.data?.isUsta ? "Usta" : "Çırak"}</p>
       </div>
-      {me.data?.isAdmin && <AdminControlCenter />}
       {me.data?.isAdmin && <AdminAppBranding />}
       {me.data?.isAdmin && <AuthorizedAccounts />}
-      {me.data?.isAdmin && <AdminPremiumManager />}
-      {me.data?.isAdmin && <AdminFreeFeatureManager />}
       {me.data?.isAdmin && <AdminUsageDashboard />}
-      {me.data?.isAdmin && <PlanCampaignAdmin />}
       {me.data?.email.toLocaleLowerCase("en-US") === "abdullahkurban670@gmail.com" && !me.data.isAdmin && <section role="alert" className="space-y-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-amber-600"/><div><h2 className="font-semibold">Yönetici yetkisi doğrulanamadı</h2><p className="mt-1 text-sm text-muted-foreground">Oturum açık, ancak yönetici araçları için Supabase hesabının e-postası doğrulanmış ve yetki kaydı etkin olmalı. Yönetici hesabı normal giriş bilgileriyle veya hesabın bağlı olduğu Google hesabıyla açılır; ayrı bir yönetici parolası yoktur.</p><p className="mt-2 text-xs text-muted-foreground">{me.data.accessCheckError ? "Yetki doğrulama servisine ulaşılamadı. Veritabanı migration’ı veya bağlantı kontrol edilmeli." : "Hesap doğrulaması yanıt verdi fakat yönetici rolü dönmedi. E-posta doğrulaması ve 0023_user_access_and_premium migration’ındaki yetkili e-posta kaydı kontrol edilmeli."}</p><p className="mt-1 break-all text-[11px] text-muted-foreground">Oturum e-postası: {me.data.email}</p></div></div><Button type="button" variant="outline" size="sm" onClick={() => void me.refetch()} disabled={me.isFetching}><RefreshCw className={`mr-2 size-4 ${me.isFetching ? "animate-spin" : ""}`}/>Yönetici yetkisini yeniden kontrol et</Button></section>}
-      <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Plan ve erişim</h2><p className="mt-1 text-sm text-muted-foreground">{me.data?.hasFullAccess ? "Premium erişiminiz açık. Plan, yönetici hediyesi veya süresi burada gösterilir." : "Ücretsiz plan süresizdir; temel saha kayıtlarını kart bilgisi vermeden kullanabilirsiniz."}</p></div>{me.data?.hasFullAccess ? <ul className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2"><li className="rounded-lg bg-background/60 p-2">Banka kasası, işlem kayıtları ve ayrıntılı raporlar</li><li className="rounded-lg bg-background/60 p-2">Taksit, borç/alacak ve kart ödeme planları</li><li className="rounded-lg bg-background/60 p-2">Randevu, ekipman, bakım, stok ve puantaj</li><li className="rounded-lg bg-background/60 p-2">Çoklu işletme profili ve gelişmiş saha araçları</li></ul> : <ul className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2"><li className="rounded-lg bg-background/60 p-2">İş oluşturma, durum/zaman takibi ve teklif taslağı</li><li className="rounded-lg bg-background/60 p-2">Müşteri/cari kartları, borç ve tahsilat</li><li className="rounded-lg bg-background/60 p-2">Yevmiye, mesai, avans ve ödeme kaydı</li><li className="rounded-lg bg-background/60 p-2">Temel giderler, panel özeti ve tek işletme profili</li></ul>}<PlanUpgradeCTA className="mt-3"/></section>
+      <section className="space-y-2 rounded-2xl border bg-card p-4"><h2 className="font-semibold">Özelliklere erişim</h2><p className="text-sm text-muted-foreground">Bu çalışma alanındaki özellikler hesabınızın ve yöneticinizin erişim izinlerine göre kullanılabilir.</p></section>
       <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Kişisel verilerim</h2><p className="text-sm text-muted-foreground">Uygulama kayıtlarınız ve hesabınızın erişebildiği cari/finans verileri RLS korumasıyla okunup bu cihaza indirilir.</p></div><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "json")}>JSON indir</Button><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "pdf")}>PDF indir</Button><Link to="/hesap-silme" className="inline-flex min-h-10 items-center rounded-xl border border-destructive/40 px-4 text-sm font-medium text-destructive hover:bg-destructive/10">Hesabımı ve verilerimi sil</Link></div>{(allWorkData.isError || customers.isError || txs.isError || expenses.isError || templates.isError || settings.isError) && <p role="alert" className="text-xs text-destructive">Bazı kayıtlar yüklenemedi; veri bütünlüğü için dışa aktarma kapatıldı.</p>}</section>
       <section className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Ödeme alınca müşteriye teşekkür e-postası</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Müşteri kartında e-posta varsa tahsilat kaydedildikten sonra gönderilir. Gönderim sunucu ayarları eksikse tahsilatınız etkilenmez.</p></div><input aria-label="Ödeme alınca otomatik teşekkür maili gönder" type="checkbox" checked={autoPaymentThanks} onChange={(event) => { const enabled = event.target.checked; setAutoPaymentThanks(enabled); if (me.data?.id) setPaymentThanksEnabled(me.data.id, enabled); }} /></section>
       <InstallButton />
@@ -156,7 +151,7 @@ function Settings() {
                 {k === "iban" ? <IbanInput id={k} value={String(form[k] ?? "")} onChange={(value) => setForm({ ...form, [k]: value })}/> : <Input id={k} value={String(form[k] ?? "")} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />}
               </div>
             ))}
-            {me.data?.hasFullAccess ? <BusinessProfilesSettings /> : <p className="rounded-xl border border-primary/20 bg-primary/[.04] p-3 text-xs text-muted-foreground">Birden fazla usta/işletme profili Premium planında açılır.</p>}
+            <BusinessProfilesSettings />
             <Label htmlFor="target">Aylık ciro hedefi (TL)</Label>
             <Input
               id="target"
@@ -180,7 +175,7 @@ function Settings() {
               onSave={() => save.mutate({ id: settingsRecord?.id, payload: form })}
             saving={save.isPending}
           />
-          {me.data?.hasFullAccess && <section className="space-y-3 border-t pt-5">
+          <section className="space-y-3 border-t pt-5">
             <h2 className="font-semibold">Çırak / eleman hesabı</h2>
             <form
               className="space-y-3"
@@ -228,7 +223,7 @@ function Settings() {
                 Hesap oluştur
               </Button>
             </form>
-          </section>}
+          </section>
           <section className="space-y-3 border-t pt-5">
             <h2 className="font-semibold">Mesaj şablonları</h2>
             {templates.data?.map((t) => (
@@ -902,7 +897,7 @@ function AccessibilitySettings() {
 
 const mobileNavigationChoices = [
   ["/panel", "Panel"], ["/isler", "İşler"], ["/cari", "Cari"], ["/yevmiye", "Yevmiye"], ["/ekipman", "Ekipman"], ["/doviz", "Döviz"],
-  ["/randevu", "Randevular"], ["/rapor", "Rapor"], ["/banka", "Banka"], ["/giderler", "Giderler"], ["/hava", "Hava"], ["/borc", "Borç"], ["/ayarlar", "Ayarlar"], ["/alim", "Alım & stok"], ["/puantaj", "Puantaj"], ["/hesaplayici", "Maliyet"], ["/premium", "Premium"],
+  ["/randevu", "Randevular"], ["/rapor", "Rapor"], ["/banka", "Banka"], ["/giderler", "Giderler"], ["/hava", "Hava"], ["/borc", "Borç"], ["/ayarlar", "Ayarlar"], ["/alim", "Alım & stok"], ["/puantaj", "Puantaj"], ["/hesaplayici", "Maliyet"],
 ] as const;
 const defaultMobileNavigation = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
 function NavigationSettings() {

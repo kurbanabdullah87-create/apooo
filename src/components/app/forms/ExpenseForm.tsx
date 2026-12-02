@@ -29,9 +29,9 @@ export function ExpenseForm({ open, onOpenChange }: { open: boolean; onOpenChang
   const [jobRecordId, setJobRecordId] = useState("");
   const [suggestion, setSuggestion] = useState<ExpenseCategory | null>(null);
   const jobs = useRecords("job");
-  const canUseCategory = (value: ExpenseCategory) => canUseExpenseCategory(value, me.data?.canUseFeature ?? (() => false));
-  const canUseReceipt = Boolean(me.data?.canUseFeature("giderler") && me.data.canUseFeature("gider_fis"));
-  const canLinkToJob = Boolean(me.data?.canUseFeature("giderler") && me.data.canUseFeature("gider_is_baglantisi"));
+  const canUseCategory = (value: ExpenseCategory) => canUseExpenseCategory(value, me.data?.canUseFeature ?? (() => true));
+  const canUseReceipt = true;
+  const canLinkToJob = true;
   function close(openNow: boolean) {
     if (!openNow && receiptPath) void supabase.storage.from("saha-media").remove([receiptPath]);
     if (!openNow) setReceiptPath(null);
@@ -84,7 +84,7 @@ export function ExpenseForm({ open, onOpenChange }: { open: boolean; onOpenChang
             key={c}
             aria-pressed={category === c}
             aria-disabled={!canUseCategory(c)}
-            onClick={() => canUseCategory(c) ? setCategory(c) : void navigate({ to: "/premium" })}
+            onClick={() => setCategory(c)}
             className={cn("rounded-xl border px-3 py-3 text-sm font-medium", category === c ? "border-primary bg-accent text-primary" : "bg-secondary", !canUseCategory(c) && "opacity-70")}
           >
             {t(EXPENSE_LABELS[c])}{!canUseCategory(c) && <span className="ml-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground"><LockKeyhole className="size-3"/>{t("Premium")}</span>}

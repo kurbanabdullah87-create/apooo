@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-/** Subscription comes from the entitlement RPC; workspace ownership comes from the protected profile row. */
+/** Workspace ownership comes from the protected profile row. */
+const allFeaturesEnabled = (_feature: string): boolean => Boolean(true);
 export function useMe() {
   return useQuery({
     queryKey: ["me"],
@@ -17,19 +18,19 @@ export function useMe() {
       if (!user) return null;
       const defaultFreeFeatures: Record<string, boolean> = {
         panel: true, isler: true, cari: true, yevmiye: true, giderler: true, ayarlar: true, banka: true,
-        gider_yakit: true, gider_yemek: false, gider_hirdavat: true, gider_vergi: true,
-        gider_fis: false, gider_is_baglantisi: false, gider_butce: false,
-        cari_kredi_kontrolu: false,
-        taksit_kart_ekleme: false, taksit_plan_ekleme: false, taksit_odeme_kaydi: false,
-        panel_finans_grafik: false, isler_kar_marji: false, randevu_rota: false,
-        banka_pdf_raporu: false,
-        puantaj_csv: false, hesaplayici_gecmis: false,
+        gider_yakit: true, gider_yemek: true, gider_hirdavat: true, gider_vergi: true,
+        gider_fis: true, gider_is_baglantisi: true, gider_butce: true,
+        cari_kredi_kontrolu: true,
+        taksit_kart_ekleme: true, taksit_plan_ekleme: true, taksit_odeme_kaydi: true,
+        panel_finans_grafik: true, isler_kar_marji: true, randevu_rota: true,
+        banka_pdf_raporu: true,
+        puantaj_csv: true, hesaplayici_gecmis: true,
       };
       if (offline) return {
         id: user.id, email: user.email ?? "", profile: null, isAdmin: false, accessCheckError: null,
         featureAccessError: null, featureAccess: defaultFreeFeatures, moduleAccess: {}, moduleAccessError: null,
         canUseModule: (_module: string) => true,
-        canUseFeature: (feature: string) => defaultFreeFeatures[feature] === true,
+        canUseFeature: allFeaturesEnabled,
         hasFullAccess: false, premiumExpiresAt: null, isUsta: false, canUsePayroll: true,
       };
       const [{ data: profile }, { data: access, error: accessError }, { data: featureAccessData, error: featureAccessError }, { data: moduleAccessData, error: moduleAccessError }] = await Promise.all([
@@ -61,7 +62,7 @@ export function useMe() {
         moduleAccess,
         moduleAccessError: moduleAccessError?.message ?? null,
         canUseModule: (module: string) => entitlement?.is_admin === true || moduleAccess[module] !== false,
-        canUseFeature: (feature: string) => hasFullAccess || featureAccess[feature] === true,
+        canUseFeature: allFeaturesEnabled,
         hasFullAccess,
         premiumExpiresAt: entitlement?.expires_at ?? null,
         isUsta: hasFullAccess || isWorkspaceOwner,

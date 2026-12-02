@@ -51,7 +51,7 @@ const leftAmount = (i: Installment) => Math.max(0, Number(i.amount) - Number(i.p
 function DebtPage() {
   const me = useMe();
   if (me.isLoading) return <div className="rounded-3xl border bg-card p-8 text-center text-muted-foreground">Erişim kontrol ediliyor…</div>;
-  if (!me.data?.canUseFeature("taksitler")) return <section className="space-y-4 rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/[.05] to-card p-6 shadow-sm"><p className="text-xs font-bold uppercase tracking-widest text-primary">PLAN ÖZELLİĞİ · ÖRNEK VERİ</p><h1 className="text-2xl font-bold">Taksit ve hatırlatmalar</h1><p className="max-w-xl text-sm text-muted-foreground">Örnek ekranı inceleyebilirsin. Kendi borç, taksit ve hatırlatma kayıtlarını açmak için mevcut planları görüntüle.</p><PlanUpgradeCTA/></section>;
+
   return <DebtPremium />;
 }
 

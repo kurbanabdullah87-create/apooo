@@ -43,7 +43,7 @@ function accountKindLabel(kind?: "personal" | "business" | "ledger") {
 function Bank() {
   const me = useMe();
   if (me.isLoading) return <div className="rounded-3xl border bg-card p-8 text-center text-muted-foreground">Erişim kontrol ediliyor…</div>;
-  if (!me.data?.canUseFeature("banka")) return <BankDemo />;
+
   return <BankPremium />;
 }
 
@@ -58,7 +58,7 @@ function BankDemo() {
 
 function BankPremium() {
   const me = useMe();
-  const canExportPdf = Boolean(me.data?.canUseFeature("banka_pdf_raporu"));
+  const canExportPdf = true;
   const ownerId = useBankOwnerId();
   const vault = useBankVault(ownerId);
   const queryClient = useQueryClient();
