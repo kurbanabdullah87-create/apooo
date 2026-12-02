@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { getAppLocale } from "@/lib/locale";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker";
 
@@ -32,7 +33,7 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       formatters={{
-        formatMonthDropdown: (date) => date.toLocaleString("default", { month: "short" }),
+        formatMonthDropdown: (date) => date.toLocaleString(getAppLocale(), { month: "short" }),
         ...formatters,
       }}
       classNames={{
@@ -154,7 +155,7 @@ function CalendarDayButton({
       ref={ref}
       variant="ghost"
       size="icon"
-      data-day={day.date.toLocaleDateString()}
+      data-day={day.date.toLocaleDateString(getAppLocale())}
       data-selected-single={
         modifiers["selected"] &&
         !modifiers["range_start"] &&

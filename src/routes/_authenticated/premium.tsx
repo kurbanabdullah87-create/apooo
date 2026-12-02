@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -106,7 +107,7 @@ function PremiumPage() {
     onError: (error: Error) => { setErrorMessage(error.message || "Satın alımlar geri yüklenemedi."); setMessage(""); },
   });
 
-  const formatPrice = (amount: number, currency: string) => new Intl.NumberFormat("tr-TR", { style: "currency", currency, minimumFractionDigits: 2 }).format(amount);
+  const formatPrice = (amount: number, currency: string) => new Intl.NumberFormat(getAppLocale(), { style: "currency", currency, minimumFractionDigits: 2 }).format(amount);
   const expiresAt = me.data?.premiumExpiresAt ? new Date(me.data.premiumExpiresAt) : null;
   const validExpiry = expiresAt && Number.isFinite(expiresAt.getTime()) && expiresAt.getTime() > Date.now();
 
@@ -126,7 +127,7 @@ function PremiumPage() {
     </section>
     <section className="space-y-4" aria-labelledby="plan-sec-heading">
       <div id="available-plans" className="scroll-mt-24 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">İhtiyacına göre seç</p><h2 id="plan-sec-heading" className="mt-1 text-2xl font-bold">Planını seç, kaldığın yerden devam et</h2></div><p className="text-xs text-muted-foreground">Ödeme Google Play üzerinden güvenli şekilde alınır.</p></div>
-      {me.data?.hasFullAccess && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-400/[.06] p-4"><div className="flex items-center gap-3"><span className="rounded-xl bg-emerald-400/10 p-2 text-emerald-300"><Award className="size-5"/></span><div><p className="font-semibold text-emerald-200">Premium etkin</p><p className="text-xs text-muted-foreground">{validExpiry ? `Erişim bitişi: ${expiresAt.toLocaleDateString("tr-TR")}` : "Hesabında Premium erişimi bulunuyor."}</p></div></div><span className="rounded-full border border-emerald-400/20 px-3 py-1 text-xs font-bold text-emerald-200">PRO</span></div>}
+      {me.data?.hasFullAccess && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-400/[.06] p-4"><div className="flex items-center gap-3"><span className="rounded-xl bg-emerald-400/10 p-2 text-emerald-300"><Award className="size-5"/></span><div><p className="font-semibold text-emerald-200">Premium etkin</p><p className="text-xs text-muted-foreground">{validExpiry ? `Erişim bitişi: ${expiresAt.toLocaleDateString(getAppLocale())}` : "Hesabında Premium erişimi bulunuyor."}</p></div></div><span className="rounded-full border border-emerald-400/20 px-3 py-1 text-xs font-bold text-emerald-200">PRO</span></div>}
       {!playAvailable && playChecked && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/[.04] p-4"><div className="flex items-start gap-3"><span className="rounded-xl bg-primary/10 p-2 text-primary"><WalletCards className="size-5"/></span><div><p className="text-sm font-semibold">Satın alma Google Play’de tamamlanır</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Bu tarayıcı fiyatları ve özellikleri incelemek içindir. Abonelik satın almak için {APP_NAME} uygulamasını Play Store’dan aç.</p></div></div><Button asChild variant="outline" size="sm"><a href={PLAY_STORE_URL} target="_blank" rel="noreferrer">Google Play’i aç</a></Button></div>}
       {plans.isLoading && <div className="animate-pulse rounded-3xl border bg-card p-6 text-sm text-muted-foreground">Planlar yükleniyor…</div>}
       {plans.error && <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive">Plan bilgisi yüklenemedi. Yenileyip tekrar deneyin.</div>}
@@ -138,7 +139,7 @@ function PremiumPage() {
         const regularAmount = Number(plan.amount);
         const amount = campaign ? Number((regularAmount * (100 - campaign.discount_percent) / 100).toFixed(2)) : regularAmount;
         const priceLabel = playAvailable
-          ? playProduct ? playProduct.freeMonthTrial ? "1 ay ücretsiz" : new Intl.NumberFormat("tr-TR", { style: "currency", currency: playProduct.price.currency }).format(Number(playProduct.price.value)) : playChecked ? "Play fiyatı alınamadı" : "Fiyat yükleniyor…"
+          ? playProduct ? playProduct.freeMonthTrial ? "1 ay ücretsiz" : new Intl.NumberFormat(getAppLocale(), { style: "currency", currency: playProduct.price.currency }).format(Number(playProduct.price.value)) : playChecked ? "Play fiyatı alınamadı" : "Fiyat yükleniyor…"
           : premium ? formatPrice(amount, plan.currency) : formatPrice(0, plan.currency);
         const isAnnual = plan.plan_code === "premium_annual";
         const priceEquivalent = isAnnual && !playAvailable ? amount / Math.max(1, Number(plan.interval_months)) : null;
@@ -149,7 +150,7 @@ function PremiumPage() {
           <p className="mt-1 text-xs text-muted-foreground">{plan.plan_code === "free" ? "Başlamak için gerekenler" : isAnnual ? "Yıl boyunca tüm araçlar" : playProduct?.freeMonthTrial ? "İlk ay ücretsiz, sonra aylık yenilenir" : "Dilediğin süre kullan"}</p>
           <div className="mt-5 min-h-[4.7rem]"><p className="text-3xl font-extrabold tabular-nums tracking-tight">{priceLabel}</p>
             {premium && <p className="mt-1 text-xs text-muted-foreground">{playAvailable ? `/${isAnnual ? "yıl" : "ay"} · Play Store fiyatı` : `/${isAnnual ? "yıl" : "ay"} · ${plan.interval_months} ay erişim`}</p>}
-            {playAvailable && playProduct?.freeMonthTrial && plan.plan_code === "premium_monthly" && <div className="mt-3 space-y-1.5 rounded-xl border border-primary/20 bg-primary/[.05] p-3 text-xs leading-5"><p className="font-semibold text-foreground">Deneme bitişi: {oneMonthFromNow().toLocaleDateString("tr-TR")}</p><p>Bu tarihte {new Intl.NumberFormat("tr-TR", { style: "currency", currency: playProduct.price.currency }).format(Number(playProduct.price.value))} / ay otomatik tahsil edilir. İptali Google Play aboneliklerinden yapabilirsin.</p><p className="text-muted-foreground">Denemeyi başlatırken Google Play ödeme yöntemi isteyebilir. Kart bilgilerin {APP_NAME} uygulamasına aktarılmaz.</p></div>}
+            {playAvailable && playProduct?.freeMonthTrial && plan.plan_code === "premium_monthly" && <div className="mt-3 space-y-1.5 rounded-xl border border-primary/20 bg-primary/[.05] p-3 text-xs leading-5"><p className="font-semibold text-foreground">Deneme bitişi: {oneMonthFromNow().toLocaleDateString(getAppLocale())}</p><p>Bu tarihte {new Intl.NumberFormat(getAppLocale(), { style: "currency", currency: playProduct.price.currency }).format(Number(playProduct.price.value))} / ay otomatik tahsil edilir. İptali Google Play aboneliklerinden yapabilirsin.</p><p className="text-muted-foreground">Denemeyi başlatırken Google Play ödeme yöntemi isteyebilir. Kart bilgilerin {APP_NAME} uygulamasına aktarılmaz.</p></div>}
             {isAnnual && !playAvailable && priceEquivalent !== null && <p className="mt-2 text-xs font-medium text-muted-foreground">{formatPrice(priceEquivalent, plan.currency)} / ay karşılığı</p>}
             {campaign && <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold text-amber-300"><Sparkles className="size-3"/>{campaign.title} · %{campaign.discount_percent}{amount < regularAmount && <span className="ml-1 line-through opacity-70">{formatPrice(regularAmount, plan.currency)}</span>}</p>}
             {isAnnual && !playAvailable && yearlySavings > 0 && <p className="mt-2 text-xs font-semibold text-emerald-300">Aylık plana göre {formatPrice(yearlySavings, yearlyPlan!.currency)} daha avantajlı</p>}

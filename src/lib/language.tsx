@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Preferences } from "@capacitor/preferences";
+import { LANGUAGE_LOCALES } from "@/lib/locale";
 
 export const LANGUAGES = [
   ["tr", "Türkçe"], ["en", "English"], ["de", "Deutsch"], ["fr", "Français"],
@@ -7,6 +9,14 @@ export const LANGUAGES = [
 ] as const;
 export type Language = typeof LANGUAGES[number][0];
 const STORAGE_KEY = "saha-language";
+function getInitialLanguage(): Language {
+  if (typeof window === "undefined") return "tr";
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (validLanguage(saved)) return saved;
+  } catch { /* Use the default language when storage is unavailable. */ }
+  return "tr";
+}
 const messages: Partial<Record<Language, Record<string, string>>> = {
   en: {
     "İş ve finans yönetimi":"Work and finance management","İşini sahada":"Manage your work","yönet, hesabını gör.":"in the field, see your finances.",
@@ -29,6 +39,12 @@ const messages: Partial<Record<Language, Record<string, string>>> = {
     "Ad":"First name","Soyad":"Last name","E-posta adresi":"Email address","Eski kullanıcı adı":"Legacy username","eski kullanıcı adın":"your old username","Kullanıcı adın":"your username",
     "En az 12 karakter":"At least 12 characters","Şifreyi gizle":"Hide password","Şifreyi göster":"Show password","Yenileme bağlantısı gönder":"Send reset link",
     "Eski kullanıcı adıyla açılmış hesabım var":"I have an older username account","E-postana gelen bağlantıyı açıp yeni şifreni belirle.":"Open the link in your email to choose a new password.",
+    "Uygulama dili":"App language","Kaydet":"Save","Geri":"Back","İleri":"Next","Kapat":"Close","Ara":"Search","Filtrele":"Filter","Temizle":"Clear","Ekle":"Add","Düzenle":"Edit","Sil":"Delete","Onayla":"Confirm","Vazgeç":"Cancel","Yükleniyor":"Loading","İşlem başarısız":"The operation failed","İşlem tamamlandı":"The operation is complete",
+    "Ödendi":"Paid","Bekliyor":"Pending","Tamamlandı":"Completed","İptal":"Cancelled","Borçlu":"Owes money","Hesap Kapandı":"Account settled","Tam Gün":"Full day","Yarım Gün":"Half day","Saatlik":"Hourly","Mesai":"Overtime","Aktif":"Active","Bakım Yaklaştı":"Maintenance due","Bugün":"Today","Dün":"Yesterday","Bu Hafta":"This week","Bu Ay":"This month",
+    "Ekran hazırlanıyor":"Preparing your screen","Kayıtların güvenle eşitleniyor":"Your records are syncing securely",
+    "Müşteriyi düzenle":"Edit customer","Yeni müşteri":"New customer","Ad Soyad / Firma":"Full name / Business","Rehberden al":"Import from contacts","E-posta Adresi (isteğe bağlı)":"Email address (optional)","Telefon":"Phone","Kredi limiti (₺)":"Credit limit (₺)","Ödeme vadesi (gün)":"Payment due (days)","Müşteri cari kartını bloke et":"Block this customer account","Borç / İş ücreti ekle":"Add debt / job charge","Tahsilat ekle":"Add payment","Müşteri":"Customer","Seçin":"Select","Önce müşteri ekleyin":"Add a customer first","Toplam iş ücreti (KDV dahil)":"Total job charge (VAT included)","Alınan tutar":"Amount received","Malzeme maliyeti":"Material cost","Ödeme şekli":"Payment method","Nakit":"Cash","Havale":"Bank transfer","Kart":"Card","Yapılan iş":"Work performed","Gider ekle":"Add expense","Tutar (TL)":"Amount (TRY)","Yakıt":"Fuel","Yemek":"Meals","Hırdavat":"Hardware","Vergi":"Tax","Diğer":"Other","Açıklama":"Description","Tarih":"Date","Hızlı miktar artırma":"Quick amount controls","+1 Saat":"+1 Hour","+0,5 Saat":"+0.5 Hour",
+    "Bu tarayıcı rehber seçimini desteklemiyor. Ad ve telefonu elle yazabilirsin.":"This browser does not support contact import. Enter the name and phone manually.","Rehber bilgileri forma aktarıldı.":"Contact details added to the form.","Kişi seçilemedi":"Could not select contact","Müşteri adı 1–160 karakter olmalıdır.":"Customer name must be 1–160 characters.","Geçerli bir e-posta adresi girin.":"Enter a valid email address.","Adres":"Address","Gizli puan (sadece sen görürsün)":"Private rating (only you can see this)","Not":"Note","Müşteri seçin":"Select a customer","Tutar pozitif olmalı; açıklama en fazla 500 karakter olabilir.":"Amount must be positive; description can be at most 500 characters.","Malzeme tutarı negatif olamaz":"Material cost cannot be negative","Tahsilat kaydedildi. Şifreli Banka defterine, kasayı açtığında otomatik eklenecek.":"Payment saved. It will be added to the encrypted bank ledger when you unlock the vault.","Ödenen tutar":"Amount paid","Yok":"None",
+    "500 ₺ üzerindeki giderlerde fiş fotoğrafı zorunludur.":"Receipt photo required for expenses over 500 TRY.","Gider kaydı bu hesapta yönetici tarafından kapalı.":"Expense entry is disabled for this account by an administrator.","Geçerli bir tutar girin":"Enter a valid amount","500 ₺ üzerindeki giderler için fiş fotoğrafı ekleyin.":"Add a receipt photo for expenses over 500 TRY.",
   },
   de: { "Panel":"Übersicht","İşler":"Aufträge","Cari":"Kunden","Yevmiye":"Tagesbuch","Ekipman":"Ausrüstung","Döviz":"Wechselkurse","Banka":"Bank","Giderler":"Ausgaben","Raporlar":"Berichte","Ayarlar":"Einstellungen","Giriş yap":"Anmelden","Hesabına giriş yap":"Bei deinem Konto anmelden","Hesap oluştur":"Konto erstellen","Şifreni yenile":"Passwort zurücksetzen","E-postanı doğrula":"E-Mail bestätigen","İşlerine ve kayıtlarına kaldığın yerden devam et.":"Mach bei deinen Aufträgen und Einträgen weiter.","İşletme hesabını oluştur, kayıtlarını tek yerde tut.":"Erstelle dein Geschäftskonto und verwalte alles zentral.","Şifre":"Passwort","E-posta":"E-Mail","E-posta adresi":"E-Mail-Adresse","Ad":"Vorname","Soyad":"Nachname","Beni hatırla":"Angemeldet bleiben","Bu bölüme erişiminiz kısıtlı":"Zugriff auf diesen Bereich eingeschränkt","Bu bölüm hesabınız için yönetici tarafından kapatılmış. Erişim gerekiyorsa lütfen yetkili ile iletişime geçin.":"Dieser Bereich wurde deaktiviert. Bitte wenden Sie sich bei Bedarf an die zuständige Person." },
   fr: { "Panel":"Tableau de bord","İşler":"Travaux","Cari":"Clients","Yevmiye":"Journal","Ekipman":"Équipement","Döviz":"Devises","Banka":"Banque","Giderler":"Dépenses","Raporlar":"Rapports","Ayarlar":"Paramètres","Giriş yap":"Se connecter","Hesabına giriş yap":"Connexion à votre compte","Hesap oluştur":"Créer un compte","Şifreni yenile":"Réinitialiser le mot de passe","E-postanı doğrula":"Vérifiez votre e-mail","İşlerine ve kayıtlarına kaldığın yerden devam et.":"Reprenez vos activités et vos dossiers.","İşletme hesabını oluştur, kayıtlarını tek yerde tut.":"Créez votre compte professionnel et centralisez vos dossiers.","Şifre":"Mot de passe","E-posta":"E-mail","E-posta adresi":"Adresse e-mail","Ad":"Prénom","Soyad":"Nom","Beni hatırla":"Rester connecté","Bu bölüme erişiminiz kısıtlı":"Accès à cette section restreint","Bu bölüm hesabınız için yönetici tarafından kapatılmış. Erişim gerekiyorsa lütfen yetkili ile iletişime geçin.":"Cette section est désactivée. Veuillez contacter votre administrateur si nécessaire." },
@@ -46,22 +62,36 @@ const LanguageContext = createContext<LanguageContextValue>({ language: "tr", se
 function validLanguage(value: string | null): value is Language { return LANGUAGES.some(([code]) => code === value); }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>("tr");
+  const [language, setLanguageState] = useState<Language>(getInitialLanguage);
+  const userChangedLanguage = useRef(false);
   useEffect(() => {
-    try { const saved = localStorage.getItem(STORAGE_KEY); if (validLanguage(saved)) setLanguageState(saved); } catch { /* Language preference is optional. */ }
+    let active = true;
+    void Preferences.get({ key: STORAGE_KEY }).then(async ({ value }) => {
+      if (!active || userChangedLanguage.current) return;
+      if (validLanguage(value)) {
+        setLanguageState(value);
+        try { localStorage.setItem(STORAGE_KEY, value); } catch { /* Native preferences remain authoritative. */ }
+      } else {
+        const saved = (() => { try { return localStorage.getItem(STORAGE_KEY); } catch { return null; } })();
+        if (validLanguage(saved)) await Preferences.set({ key: STORAGE_KEY, value: saved });
+      }
+    }).catch(() => undefined);
+    return () => { active = false; };
   }, []);
   useEffect(() => {
-    document.documentElement.lang = language;
+    document.documentElement.lang = LANGUAGE_LOCALES[language];
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   }, [language]);
   const setLanguage = useCallback((next: Language) => {
+    userChangedLanguage.current = true;
     setLanguageState(next);
     try { localStorage.setItem(STORAGE_KEY, next); } catch { /* Keep the in-memory selection. */ }
+    void Preferences.set({ key: STORAGE_KEY, value: next }).catch(() => undefined);
   }, []);
   const value = useMemo<LanguageContextValue>(() => ({
     language,
     setLanguage,
-    t: (text) => language === "tr" ? text : messages[language]?.[text] ?? text,
+    t: (text) => language === "tr" ? text : messages[language]?.[text] ?? messages.en?.[text] ?? text,
   }), [language, setLanguage]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

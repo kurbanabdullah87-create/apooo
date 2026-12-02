@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, Bell, CalendarClock, CheckCheck, HandCoins, Timer, Wrench } from "lucide-react";
@@ -85,7 +86,7 @@ export function NotificationCenter() {
       const debt = debtNames.get(installment.debt_id);
       if (!debt) continue;
       const late = installment.due_on < today;
-      result.push({ id: `debt:${installment.id}`, kind: "debt", title: `${late ? "Geciken taksit" : installment.due_on === today ? "Bugün taksit vadesi" : "Yaklaşan taksit"} · ${debt.name}`, detail: `${debt.direction === "payable" ? "Ödenecek" : "Tahsil edilecek"} · ${installment.installment_no}. taksit · ${formatTL(remaining)} · vade ${new Date(`${installment.due_on}T12:00:00`).toLocaleDateString("tr-TR")}`, open: () => { setOpen(false); void navigate({ to: "/borc" }); } });
+      result.push({ id: `debt:${installment.id}`, kind: "debt", title: `${late ? "Geciken taksit" : installment.due_on === today ? "Bugün taksit vadesi" : "Yaklaşan taksit"} · ${debt.name}`, detail: `${debt.direction === "payable" ? "Ödenecek" : "Tahsil edilecek"} · ${installment.installment_no}. taksit · ${formatTL(remaining)} · vade ${new Date(`${installment.due_on}T12:00:00`).toLocaleDateString(getAppLocale())}`, open: () => { setOpen(false); void navigate({ to: "/borc" }); } });
     }
     for (const promise of debtPromises.data ?? []) {
       if (promise.promised_on > weekDate) continue;
@@ -97,7 +98,7 @@ export function NotificationCenter() {
         id: `debt-promise:${promise.id}:${promise.promised_on}`,
         kind: "debt",
         title: `${late ? "Geciken ödeme sözü" : promise.promised_on === today ? "Bugün ödeme sözü" : "Yaklaşan ödeme sözü"} · ${debt.name}`,
-        detail: `${debt.direction === "payable" ? "Ödenecek" : "Tahsil edilecek"} · kalan ${formatTL(remaining)} · söz tarihi ${new Date(`${promise.promised_on}T12:00:00`).toLocaleDateString("tr-TR")}${promise.note ? ` · ${promise.note}` : ""}`,
+        detail: `${debt.direction === "payable" ? "Ödenecek" : "Tahsil edilecek"} · kalan ${formatTL(remaining)} · söz tarihi ${new Date(`${promise.promised_on}T12:00:00`).toLocaleDateString(getAppLocale())}${promise.note ? ` · ${promise.note}` : ""}`,
         open: () => { setOpen(false); void navigate({ to: "/borc" }); },
       });
     }
@@ -110,7 +111,7 @@ export function NotificationCenter() {
         const remaining = Math.max(0, Number(installment.total) - Number(installment.paid));
         if (remaining <= 0 || installment.due_on > weekCardDate) continue;
         const late = installment.due_on < today;
-        result.push({ id: `credit-card:${plan.id}:${installment.no}`, kind: "debt", title: `${late ? "Geciken kart taksiti" : installment.due_on === today ? "Bugün kart taksiti" : "Yaklaşan kart taksiti"} · ${plan.name}`, detail: `${payload.bank ?? "Kredi kartı"} · •••• ${payload.last4 ?? "----"} · ${installment.no}. taksit · ${formatTL(remaining)} · vade ${new Date(`${installment.due_on}T12:00:00`).toLocaleDateString("tr-TR")}`, open: () => { setOpen(false); void navigate({ to: "/borc" }); } });
+        result.push({ id: `credit-card:${plan.id}:${installment.no}`, kind: "debt", title: `${late ? "Geciken kart taksiti" : installment.due_on === today ? "Bugün kart taksiti" : "Yaklaşan kart taksiti"} · ${plan.name}`, detail: `${payload.bank ?? "Kredi kartı"} · •••• ${payload.last4 ?? "----"} · ${installment.no}. taksit · ${formatTL(remaining)} · vade ${new Date(`${installment.due_on}T12:00:00`).toLocaleDateString(getAppLocale())}`, open: () => { setOpen(false); void navigate({ to: "/borc" }); } });
       }
     }
     for (const job of jobs.data ?? []) {
@@ -120,7 +121,7 @@ export function NotificationCenter() {
       });
     }
     return result.sort((a, b) => a.title.localeCompare(b.title, "tr-TR"));
-  }, [appointments.data, creditPlans.data, customers.data, debtInstallments.data, debtPromises.data, debtRows.data, equipment.data, jobs.data, navigate, transactions.data]);
+  }, [appointments.data, creditPlans.data, customers.data, debtInstallments.data, debtPromises.data, debtRows.data, equipment.data, jobs.data, me.data, navigate, transactions.data]);
 
   const unread = notices.filter((item) => !dismissed.includes(item.id));
   const markAllRead = () => {

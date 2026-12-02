@@ -27,6 +27,7 @@ import { getRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
 import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 import { APP_NAME } from "@/config/app";
 import { useLanguage } from "@/lib/language";
+import { AppLoadingState } from "@/components/app/AppLoadingState";
 
 const NAV = [
   { to: "/isler", label: "İşler", icon: HardHat },
@@ -420,9 +421,7 @@ export function AppShell() {
           </div>
         )}
         {me.isLoading ? (
-          <div className="flex justify-center py-20">
-            <Loader2 className="size-6 animate-spin text-muted-foreground" />
-          </div>
+          <AppLoadingState />
         ) : !isUsta && !["/ayarlar", "/yevmiye", "/premium"].includes(path) ? (
           <div className="rounded-2xl border bg-card p-6 text-center">
             <h2 className="text-lg font-semibold">{t("Bu bölüm çalışma alanı sahibine açık")}</h2>

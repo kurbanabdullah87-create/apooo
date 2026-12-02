@@ -10,6 +10,10 @@ export function CodeScanner({
   onClose: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const onReadRef = useRef(onRead);
+  const onCloseRef = useRef(onClose);
+  onReadRef.current = onRead;
+  onCloseRef.current = onClose;
   useEffect(() => {
     let control: IScannerControls | undefined;
     let stopped = false;
@@ -19,7 +23,7 @@ export function CodeScanner({
         .decodeFromVideoDevice(undefined, video.current, (result) => {
           if (result) {
             control?.stop();
-            onRead(result.getText());
+            onReadRef.current(result.getText());
           }
         })
         .then((c) => {
@@ -28,7 +32,7 @@ export function CodeScanner({
         })
         .catch(() => {
           toast.error("Kamera açılamadı. Kamera iznini kontrol edin.");
-          onClose();
+          onCloseRef.current();
         });
     return () => {
       stopped = true;

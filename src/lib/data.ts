@@ -126,7 +126,7 @@ export function useUpsert(table: Table, options: { insertOnly?: boolean } = {}) 
       haptic();
       qc.invalidateQueries({ queryKey: [KEY[table]] });
       if (table === "customers") qc.invalidateQueries({ queryKey: ["transactions"] });
-      toast.success("Kaydedildi");
+      toast.success(navigator.onLine ? "Cihaza kaydedildi; eşitleme arka planda sürüyor." : "Cihaza kaydedildi; bağlantı gelince eşitlenecek.");
     },
     onError: (e: Error) => toast.error("Kaydedilemedi: " + e.message),
   });

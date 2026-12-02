@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDownUp, CircleHelp, Loader2, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
@@ -210,7 +211,7 @@ export function CurrencyConverter() {
           <span className={`inline-flex items-center gap-1.5 ${rateLive && online ? "text-emerald-300" : "text-amber-300"}`}><span className={`size-1.5 rounded-full ${rateLive && online ? "bg-emerald-400" : "bg-amber-400"}`}/>{!online ? "Çevrimdışı · son bilinen" : rateLive ? `Güncel · ${intervalLabel(refreshIntervalSeconds)}` : rate === null ? "Kur bekleniyor" : rateDataType === "günlük referans harmanı" ? "Günlük referans" : "Son bilinen kur"}</span>
           <span className={`inline-flex items-center gap-1 ${positiveTrend ? "text-emerald-300" : "text-rose-300"}`}>
             {positiveTrend ? <TrendingUp className="size-3.5"/> : <TrendingDown className="size-3.5"/>}
-            {positiveTrend ? "+" : ""}{new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(changePercent)}%
+            {positiveTrend ? "+" : ""}{new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 2 }).format(changePercent)}%
           </span>
         </div>
       </div>
@@ -257,10 +258,10 @@ export function CurrencyConverter() {
           <AreaChart data={points} margin={{ top: 8, right: 2, bottom: 0, left: 2 }}>
             <defs><linearGradient id={`currency-fill-${gradientId}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={positiveTrend ? "#34d399" : "#fb7185"} stopOpacity={0.3}/><stop offset="95%" stopColor={positiveTrend ? "#34d399" : "#fb7185"} stopOpacity={0.01}/></linearGradient></defs>
             <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.07)" strokeDasharray="3 4"/>
-            <XAxis dataKey="date" tickFormatter={(date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} tick={{ fill: "#a1a1aa", fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={28}/>
+            <XAxis dataKey="date" tickFormatter={(date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(getAppLocale(), { day: "numeric", month: "short" })} tick={{ fill: "#a1a1aa", fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={28}/>
             <YAxis domain={["auto", "auto"]} hide/>
             <Tooltip
-              labelFormatter={(date) => new Date(`${String(date)}T12:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })}
+              labelFormatter={(date) => new Date(`${String(date)}T12:00:00`).toLocaleDateString(getAppLocale(), { day: "numeric", month: "long", year: "numeric" })}
               formatter={(value) => [formatCurrency(Number(value), quote, decimals), `${base} / ${quote}`]}
               contentStyle={{ background: "#18181b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 12, fontSize: 12 }}
             />

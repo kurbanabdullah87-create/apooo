@@ -35,6 +35,7 @@ function HavaDurumu() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [loc, setLoc] = useState(DEFAULT_LOCATION);
+  const initialLocation = useRef(loc);
   // Arama
   const [searchQ, setSearchQ] = useState("");
   const [searchResults, setSearchResults] = useState<{ name: string; lat: number; lon: number; region: string }[]>([]);
@@ -76,13 +77,13 @@ function HavaDurumu() {
           setLoc(newLoc);
           void load(newLoc.lat, newLoc.lon, newLoc.name);
         },
-        () => void load(loc.lat, loc.lon, loc.name),
+        () => void load(initialLocation.current.lat, initialLocation.current.lon, initialLocation.current.name),
         { timeout: 5000 }
       );
     } else {
-      void load(loc.lat, loc.lon, loc.name);
+      void load(initialLocation.current.lat, initialLocation.current.lon, initialLocation.current.name);
     }
-  }, []);
+  }, [load]);
 
   // Arama debounce
   useEffect(() => {

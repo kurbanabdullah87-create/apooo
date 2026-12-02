@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { APP_NAME } from "@/config/app";
@@ -11,6 +12,7 @@ export function InstallButton() {
   const [help, setHelp] = useState(false);
   const [installed, setInstalled] = useState(false);
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
     const listener = (e: Event) => {
       e.preventDefault();
       setEvent(e as InstallEvent);
@@ -22,6 +24,7 @@ export function InstallButton() {
     window.addEventListener("appinstalled", installedListener);
     return () => { window.removeEventListener("beforeinstallprompt", listener); window.removeEventListener("appinstalled", installedListener); };
   }, []);
+  if (Capacitor.isNativePlatform()) return null;
   if (installed) return <p className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 text-sm font-medium text-emerald-300">✓ {APP_NAME} bu cihazda yüklü</p>;
   return (
     <div className="space-y-2">

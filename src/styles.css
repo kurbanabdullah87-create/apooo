@@ -341,7 +341,15 @@ body[data-route] main {
 
 @media (max-width: 767px) {
   body { background-attachment: scroll; }
-  .app-button { touch-action: manipulation; }
+  :is(button, a, [role="button"], [role="tab"], input, select) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(button, a, [role="button"], [role="tab"]):active:not(:disabled) {
+    transform: scale(.98);
+    transition: transform 75ms ease-out;
+  }
+  .glass-topbar, .glass-dock { backdrop-filter: none; -webkit-backdrop-filter: none; }
   main { scroll-margin-top: 5rem; }
   main .rounded-2xl.border.bg-card { border-radius: 1.35rem; }
   .dashboard-welcome-art { right: -15%; width: 75%; opacity: .78; }

@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 export type TxKind = "debt" | "payment";
 
 export interface Tx {
@@ -152,7 +153,7 @@ export function monthSummary(txs: Tx[], expenses: Expense[], month: string) {
 }
 
 export function formatTL(n: number) {
-  return new Intl.NumberFormat("tr-TR", {
+  return new Intl.NumberFormat(getAppLocale(), {
     style: "currency",
     currency: "TRY",
     maximumFractionDigits: 2,
@@ -163,8 +164,8 @@ export function formatDate(d: string) {
   const includesTime = d.length > 10;
   const date = new Date(includesTime ? d : d + "T00:00:00");
   return includesTime
-    ? `${date.toLocaleDateString("tr-TR")} ${date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`
-    : date.toLocaleDateString("tr-TR");
+    ? `${date.toLocaleDateString(getAppLocale())} ${date.toLocaleTimeString(getAppLocale(), { hour: "2-digit", minute: "2-digit" })}`
+    : date.toLocaleDateString(getAppLocale());
 }
 
 export function todayISO() {

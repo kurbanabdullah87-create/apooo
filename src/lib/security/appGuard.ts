@@ -1,6 +1,8 @@
 const SCRIPT_BLOCK = /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi;
 const HTML_TAG = /<[^>]*>/g;
 const EVENT_ATTRIBUTE = /\bon[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
+// Intentional: remove non-printable input characters before persisting user text.
+// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
 export function sanitizeText(value: unknown): string {

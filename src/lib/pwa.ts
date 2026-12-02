@@ -1,4 +1,7 @@
+import { Capacitor } from "@capacitor/core";
+
 export async function initializeOffline() {
+  if (Capacitor.isNativePlatform()) return;
   if (!("serviceWorker" in navigator)) return;
   const h = location.hostname;
   const blocked =

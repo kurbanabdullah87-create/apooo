@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banknote, BellRing, CalendarClock, Check, CreditCard, FileText, Plus, ReceiptText, Search, Trash2, X } from "lucide-react";
@@ -21,7 +22,7 @@ type CcRecord = { id: string; record_kind: "card" | "purchase"; card_id: string 
 const today = todayISO();
 const EMPTY: CcRecord[] = [];
 const money = (value: number) => formatTL(Number(value) || 0);
-const dateLabel = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
+const dateLabel = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString(getAppLocale(), { day: "numeric", month: "short", year: "numeric" });
 const roundMoney = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const remaining = (row: ScheduleRow) => Math.max(0, roundMoney(row.total - row.paid));
 

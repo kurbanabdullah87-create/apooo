@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 import { getLiveCurrencyRates } from "@/lib/currency.functions";
 
 export const CURRENCY_OPTIONS = [
@@ -74,9 +75,9 @@ export async function fetchPairRate(base: CurrencyCode, quote: CurrencyCode, sig
     const pair: PairRate = {
       base, quote, rate, date: live.lastUpdatedAt, fetchedAt: live.fetchedAt,
       refreshIntervalSeconds: live.updateIntervalSeconds,
-      source: live.provider === "fxapi" ? "FXAPI" : "Frankfurter",
-      dataType: live.dataType === "mid_market" ? "mid-market referans" : "günlük referans harmanı",
-      live: live.provider === "fxapi" && !live.isStale && !live.warning,
+      source: "Frankfurter",
+      dataType: "günlük referans harmanı",
+      live: !live.isStale && !live.warning,
       stale: live.isStale, ...(live.warning ? { warning: live.warning } : {}),
       availableCurrencies: Object.keys(live.rates),
     };
@@ -134,7 +135,7 @@ export async function fetchPairHistory(base: CurrencyCode, quote: CurrencyCode, 
 }
 
 export function formatCurrency(value: number, code: CurrencyCode, maximumFractionDigits = 4) {
-  return new Intl.NumberFormat("tr-TR", {
+  return new Intl.NumberFormat(getAppLocale(), {
     style: "currency",
     currency: code,
     maximumFractionDigits,

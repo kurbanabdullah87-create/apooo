@@ -14,6 +14,7 @@ type Pending = {
   row: Record<string, unknown>;
 };
 let flushing = false;
+let flushRequested = false;
 let queueChain: Promise<unknown> = Promise.resolve();
 let queueMigration: Promise<void> | undefined;
 async function userId() {
@@ -108,19 +109,26 @@ export async function cachedRead<T>(
   }
 }
 async function execute(p: Pending) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12_000);
   const db = supabase.from(p.table as "work_records");
-  const r =
-    p.action === "delete"
-      ? await db.delete().eq("id", String(p.row["id"]))
-      : p.action === "update"
-        ? await db
-            .update(p.row as never)
-            .eq("id", String(p.row["id"]))
-            .select("id")
-        : await db.upsert(p.row as never, { onConflict: "id" }).select("id");
-  if (r.error) throw new Error(r.error.message);
-  if (p.action !== "delete" && !r.data?.length)
-    throw new Error("Kayıt güncellenemedi; erişiminizi kontrol edin.");
+  try {
+    const r =
+      p.action === "delete"
+        ? await db.delete().eq("id", String(p.row["id"])).abortSignal(controller.signal)
+        : p.action === "update"
+          ? await db
+              .update(p.row as never)
+              .eq("id", String(p.row["id"]))
+              .select("id")
+              .abortSignal(controller.signal)
+          : await db.upsert(p.row as never, { onConflict: "id" }).select("id").abortSignal(controller.signal);
+    if (r.error) throw new Error(r.error.message);
+    if (p.action !== "delete" && !r.data?.length)
+      throw new Error("Kayıt güncellenemedi; erişiminizi kontrol edin.");
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }
 async function updateCachedRows(user: string, item: Pending) {
   const profileId = String(item.row["profile_id"] ?? "");
@@ -161,29 +169,20 @@ export async function persistWrite(
     action,
     row: { ...row, id: row["id"] ?? crypto.randomUUID() },
   };
-  if (navigator.onLine) {
-    try {
-      await execute(item);
-      await updateCachedRows(user, item);
-      if (document.documentElement.dataset.nativeShell === "true") void import("@/lib/native/androidBridge").then(({ triggerHaptic }) => triggerHaptic("success"));
-      return;
-    } catch (e) {
-      if (navigator.onLine) throw e;
-    }
-  }
   const result = queueChain.then(async () => {
     const all = await readQueueFor(user);
     await saveQueueFor(user, [...all, item]);
     await updateCachedRows(user, item);
     if (document.documentElement.dataset.nativeShell === "true") void import("@/lib/native/androidBridge").then(({ triggerHaptic }) => triggerHaptic("success"));
     window.dispatchEvent(new Event("saha-queue"));
-    toast("Çevrimdışı kaydedildi; bağlantı gelince gönderilecek.");
   });
   queueChain = result.catch(() => {});
   await result;
+  if (navigator.onLine) void flushQueue();
 }
 export async function flushQueue() {
-  if (flushing || !navigator.onLine) return;
+  if (!navigator.onLine) return;
+  if (flushing) { flushRequested = true; return; }
   flushing = true;
   try {
     const user = await userId();
@@ -203,6 +202,10 @@ export async function flushQueue() {
     toast.error("Bekleyen kayıtlar gönderilemedi; kayıtlar cihazda korunuyor.");
   } finally {
     flushing = false;
+    if (flushRequested && navigator.onLine) {
+      flushRequested = false;
+      queueMicrotask(() => void flushQueue());
+    }
   }
 }
 export async function pendingCount() {

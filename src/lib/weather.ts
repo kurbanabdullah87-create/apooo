@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 // Hava durumu - Open-Meteo API (ücretsiz, kayıt gerektirmez)
 export interface WeatherData {
   location: string;
@@ -69,7 +70,7 @@ export async function fetchWeather(lat: number, lon: number, locationName: strin
   const ci = wmo(c.weather_code);
   const nowH = new Date().getHours();
   const hourly = (d.hourly.time as string[]).slice(nowH, nowH + 24).map((t: string, i: number) => ({
-    time: new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+    time: new Date(t).toLocaleTimeString(getAppLocale(), { hour: "2-digit", minute: "2-digit" }),
     temp: Math.round(d.hourly.temperature_2m[nowH + i]),
     code: d.hourly.weather_code[nowH + i],
     rain: d.hourly.precipitation_probability[nowH + i] ?? 0,
@@ -101,8 +102,8 @@ export async function fetchWeather(lat: number, lon: number, locationName: strin
     },
     hourly,
     daily,
-    sunrise: new Date(d.daily.sunrise[0]).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
-    sunset: new Date(d.daily.sunset[0]).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+    sunrise: new Date(d.daily.sunrise[0]).toLocaleTimeString(getAppLocale(), { hour: "2-digit", minute: "2-digit" }),
+    sunset: new Date(d.daily.sunset[0]).toLocaleTimeString(getAppLocale(), { hour: "2-digit", minute: "2-digit" }),
     uvIndex: Math.round(d.daily.uv_index_max[0] ?? 0),
     visibility: Math.round((d.daily.visibility_mean?.[0] ?? 10000) / 1000),
   };

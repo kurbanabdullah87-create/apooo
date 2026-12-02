@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 import { Capacitor } from "@capacitor/core";
 import type { Customer } from "@/lib/data";
 import { formatDate, formatTL, profitBreakdown, type Tx } from "@/lib/finance";
@@ -117,7 +118,7 @@ export async function buildReceipt(opts: {
   font(false, 8.5, [190, 200, 215]);
   doc.text(`Makbuz No: ${no}`, W - M, 20, { align: "right" });
   doc.text(`Düzenleme Tarihi: ${formatDate(tx.occurred_on)}`, W - M, 25, { align: "right" });
-  doc.text(`Düzenleme Saati: ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`, W - M, 30, { align: "right" });
+  doc.text(`Düzenleme Saati: ${new Date().toLocaleTimeString(getAppLocale(), { hour: "2-digit", minute: "2-digit" })}`, W - M, 30, { align: "right" });
   font(false, 7.5, [160, 170, 190]);
   doc.text("Bu belge elektronik ortamda oluşturulmuştur.", W - M, 36, { align: "right" });
 

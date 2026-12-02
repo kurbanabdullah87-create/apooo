@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Banknote, BriefcaseBusiness, Building2, CalendarDays, ChevronLeft, ChevronRight, Clock3, Download, FileText, Plus, TrendingUp, Wallet, X, UserCheck } from "lucide-react";
@@ -29,9 +30,9 @@ const statuses = [
   { value: 0, label: "İzinli", color: "rose", tile: "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-200", active: "ring-2 ring-rose-500 shadow-md shadow-rose-500/10" },
 ];
 const statusForDays = (days: number) => statuses.find((status) => status.value === days) ?? statuses[0]!;
-const monthTitle = (key: string) => new Date(`${key}-01T12:00:00`).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+const monthTitle = (key: string) => new Date(`${key}-01T12:00:00`).toLocaleDateString(getAppLocale(), { month: "long", year: "numeric" });
 const n = (v: unknown, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
-const amountText = (amount: number, currency = "TRY") => new Intl.NumberFormat("tr-TR", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
+const amountText = (amount: number, currency = "TRY") => new Intl.NumberFormat(getAppLocale(), { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
 const blankWorkplace = (): Payload => ({ name: "", pay_type: "daily", rate: 0, daily_hours: 8, currency: "TRY", contact_name: "", phone: "", notes: "", active: true });
 
 function Payroll() {
@@ -176,7 +177,7 @@ function Payroll() {
         const employeeName = members.find((m) => m.id === ownerId)?.username ?? "Çalışan";
         doc.setFont("DejaVu", "normal"); doc.setFontSize(8.5); doc.text(`${monthTitle(month)}  ·  Çalışan: ${employeeName}`, margin, 29);
         doc.text(`Usta / işveren: ${selectedMasterName}`, margin, 35);
-        doc.setTextColor(173, 190, 211); doc.setFontSize(7.5); doc.text(`Oluşturulma: ${new Date().toLocaleString("tr-TR")}`, margin, 41);
+        doc.setTextColor(173, 190, 211); doc.setFontSize(7.5); doc.text(`Oluşturulma: ${new Date().toLocaleString(getAppLocale())}`, margin, 41);
         y = 56;
       };
       const ensure = (height: number) => { if (y + height > 280) { doc.addPage(); y = 18; } };

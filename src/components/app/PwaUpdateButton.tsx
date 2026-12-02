@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -8,6 +9,7 @@ export function PwaUpdateButton() {
   const updatingRef = useRef(false);
 
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
     if (!("serviceWorker" in navigator)) return;
     let registration: ServiceWorkerRegistration | undefined;
     let active = true;
@@ -38,6 +40,8 @@ export function PwaUpdateButton() {
       window.clearInterval(poll);
     };
   }, []);
+
+  if (Capacitor.isNativePlatform()) return null;
 
   if (!worker) return null;
   return <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[120] flex justify-center px-3">

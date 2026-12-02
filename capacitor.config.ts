@@ -1,19 +1,17 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 import { APP_NAME } from "./src/config/app";
 
-const useVercelServer = process.env.CAPACITOR_USE_VERCEL === "true";
-
 const config: CapacitorConfig = {
   appId: "com.sahav2.app",
   appName: APP_NAME,
   webDir: ".native-dist",
-  ...(useVercelServer ? { server: { url: "https://sahav2full.vercel.app" } } : {}),
+  server: { androidScheme: "https" },
   android: {
     allowMixedContent: false,
   },
   plugins: {
     SplashScreen: {
-      launchAutoHide: false,
+      launchAutoHide: true,
       backgroundColor: "#080d0d",
       showSpinner: false,
     },

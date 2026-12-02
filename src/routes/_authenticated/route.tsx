@@ -9,8 +9,11 @@ import { useMe } from "@/hooks/use-me";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ to: "/auth" });
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const user = offline
+      ? (await supabase.auth.getSession()).data.session?.user
+      : (await supabase.auth.getUser()).data.user;
+    if (!user) throw redirect({ to: "/auth" });
   },
   component: AuthenticatedApp,
 });

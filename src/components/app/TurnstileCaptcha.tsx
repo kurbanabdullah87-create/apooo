@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Capacitor } from "@capacitor/core";
 
 declare global {
   interface Window {
@@ -44,10 +45,11 @@ function loadTurnstile(): Promise<void> {
 export function TurnstileCaptcha({ onToken, resetKey }: { onToken: (token: string) => void; resetKey: number }) {
   const container = useRef<HTMLDivElement>(null);
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim();
+  const nativePlatform = Capacitor.isNativePlatform();
   const localOrigin = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 
   useEffect(() => {
-    if (!siteKey || localOrigin || !container.current) return;
+    if (!siteKey || nativePlatform || localOrigin || !container.current) return;
     let disposed = false;
     let widgetId: string | undefined;
     void loadTurnstile().then(() => {
@@ -65,8 +67,8 @@ export function TurnstileCaptcha({ onToken, resetKey }: { onToken: (token: strin
       onToken("");
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
     };
-  }, [siteKey, localOrigin, resetKey, onToken]);
+  }, [siteKey, nativePlatform, localOrigin, resetKey, onToken]);
 
-  if (!siteKey || localOrigin) return null;
+  if (!siteKey || nativePlatform || localOrigin) return null;
   return <div className="min-h-[66px]" aria-label="Güvenlik doğrulaması" ref={container} />;
 }

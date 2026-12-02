@@ -23,8 +23,9 @@ export function getPinLockout(user: string) {
 export async function verifyPin(user: string, pin: string) {
   const state = getPinLockout(user);
   if (state.remainingMs > 0) return false;
-  let data: { salt?: unknown; hash?: unknown } | null = null;
-  try { data = JSON.parse(localStorage.getItem("saha-lock:" + user) ?? "null") as typeof data; } catch { /* Treat damaged local state as a failed attempt. */ }
+  type PinRecord = { salt?: unknown; hash?: unknown };
+  let data: PinRecord | null = null;
+  try { data = JSON.parse(localStorage.getItem("saha-lock:" + user) ?? "null") as PinRecord | null; } catch { /* Treat damaged local state as a failed attempt. */ }
   const valid = Boolean(data && typeof data.salt === "string" && typeof data.hash === "string" && (await hashPin(pin, data.salt)) === data.hash);
   if (valid) { localStorage.removeItem(pinLockKey(user)); return true; }
   const failures = state.failures + 1;

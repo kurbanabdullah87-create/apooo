@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,7 +45,7 @@ function splitAmount(total: number, count: number) {
   return Array.from({ length: count }, (_, i) => (i === count - 1 ? cents - each * (count - 1) : each) / 100);
 }
 
-const dateLabel = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
+const dateLabel = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString(getAppLocale(), { day: "numeric", month: "short", year: "numeric" });
 const leftAmount = (i: Installment) => Math.max(0, Number(i.amount) - Number(i.paid_amount));
 
 function DebtPage() {

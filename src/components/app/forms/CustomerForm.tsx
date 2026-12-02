@@ -12,11 +12,13 @@ import { FormDrawer } from "./FormDrawer";
 import { useMe } from "@/hooks/use-me";
 import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 import { z } from "zod";
+import { useLanguage } from "@/lib/language";
 
 type DeviceContact = { name?: string[]; tel?: string[]; address?: string[] };
 type DeviceContactsApi = { select: (properties: string[], options?: { multiple?: boolean }) => Promise<DeviceContact[]> };
 
 export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; onOpenChange: (o: boolean) => void; customer?: Customer }) {
+  const { t } = useLanguage();
   const [f, setF] = useState({ name: "", email: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
   const [locating, setLocating] = useState(false);
   const upsert = useUpsert("customers");
@@ -25,7 +27,7 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
 
   async function importContact() {
     const contacts = (navigator as Navigator & { contacts?: DeviceContactsApi }).contacts;
-    if (!contacts) { toast.error("Bu tarayıcı rehber seçimini desteklemiyor. Ad ve telefonu elle yazabilirsin."); return; }
+    if (!contacts) { toast.error(t("Bu tarayıcı rehber seçimini desteklemiyor. Ad ve telefonu elle yazabilirsin.")); return; }
     try {
       const [contact] = await contacts.select(["name", "tel", "address"], { multiple: false });
       if (!contact) return;
@@ -34,10 +36,10 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
         phone: (contact.tel ?? []).find((value) => value.trim())?.trim() || current.phone,
         address: (contact.address ?? []).find((value) => value.trim())?.trim() || current.address,
       }));
-      toast.success("Rehber bilgileri forma aktarıldı.");
+      toast.success(t("Rehber bilgileri forma aktarıldı."));
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
-      toast.error(error instanceof Error ? `Kişi seçilemedi: ${error.message}` : "Kişi seçilemedi.");
+      toast.error(error instanceof Error ? `${t("Kişi seçilemedi")}: ${error.message}` : `${t("Kişi seçilemedi")}.`);
     }
   }
 
@@ -62,12 +64,12 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
     <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
-      title={customer ? "Müşteriyi düzenle" : "Yeni müşteri"}
+      title={t(customer ? "Müşteriyi düzenle" : "Yeni müşteri")}
       busy={upsert.isPending}
       onSubmit={() => {
-        if (!f.name.trim() || f.name.trim().length > 160) { toast.error("Müşteri adı 1–160 karakter olmalıdır."); return; }
+        if (!f.name.trim() || f.name.trim().length > 160) { toast.error(t("Müşteri adı 1–160 karakter olmalıdır.")); return; }
         const email = f.email.trim() ? z.string().trim().max(254).email().safeParse(f.email) : null;
-        if (email && !email.success) { toast.error("Geçerli bir e-posta adresi girin."); return; }
+        if (email && !email.success) { toast.error(t("Geçerli bir e-posta adresi girin.")); return; }
         upsert.mutate(
           {
             id: customer?.id,
@@ -86,31 +88,31 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
       }}
     >
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2"><Label>Ad Soyad / Firma</Label><Button type="button" variant="outline" size="sm" onClick={() => void importContact()}><ContactRound className="size-4"/>Rehberden al</Button></div>
+        <div className="flex items-center justify-between gap-2"><Label>{t("Ad Soyad / Firma")}</Label><Button type="button" variant="outline" size="sm" onClick={() => void importContact()}><ContactRound className="size-4"/>{t("Rehberden al")}</Button></div>
         <Input className="h-12" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       </div>
       <div className="space-y-2">
-        <Label>E-posta Adresi (isteğe bağlı)</Label>
+        <Label>{t("E-posta Adresi (isteğe bağlı)")}</Label>
         <Input className="h-12" type="email" inputMode="email" autoComplete="email" maxLength={254} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
       </div>
       <div className="space-y-2">
-        <Label>Telefon</Label>
+        <Label>{t("Telefon")}</Label>
         <Input className="h-12" type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
       </div>
       {canUseCreditControls ? <div className="space-y-2">
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label htmlFor="customer-credit-limit">Kredi limiti (₺)</Label><Input id="customer-credit-limit" type="number" min="0" step="0.01" inputMode="decimal" value={f.credit_limit} onChange={(e) => setF({ ...f, credit_limit: Number(e.target.value) })}/></div>
-        <div className="space-y-2"><Label htmlFor="customer-due-days">Ödeme vadesi (gün)</Label><Input id="customer-due-days" type="number" min="0" max="3650" value={f.payment_due_days} onChange={(e) => setF({ ...f, payment_due_days: Number(e.target.value) })}/></div>
+        <div className="space-y-2"><Label htmlFor="customer-credit-limit">{t("Kredi limiti (₺)")}</Label><Input id="customer-credit-limit" type="number" min="0" step="0.01" inputMode="decimal" value={f.credit_limit} onChange={(e) => setF({ ...f, credit_limit: Number(e.target.value) })}/></div>
+        <div className="space-y-2"><Label htmlFor="customer-due-days">{t("Ödeme vadesi (gün)")}</Label><Input id="customer-due-days" type="number" min="0" max="3650" value={f.payment_due_days} onChange={(e) => setF({ ...f, payment_due_days: Number(e.target.value) })}/></div>
       </div>
-      <label className="flex min-h-12 items-center gap-3 rounded-xl border px-3"><input type="checkbox" checked={f.is_blocked} onChange={(e) => setF({ ...f, is_blocked: e.target.checked })}/><span className="text-sm font-medium">Müşteri cari kartını bloke et</span></label>
+      <label className="flex min-h-12 items-center gap-3 rounded-xl border px-3"><input type="checkbox" checked={f.is_blocked} onChange={(e) => setF({ ...f, is_blocked: e.target.checked })}/><span className="text-sm font-medium">{t("Müşteri cari kartını bloke et")}</span></label>
       </div> : <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"><div className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="size-4 shrink-0 text-amber-600"/>Kredi limiti, vade ve cari bloke</div><PlanUpgradeCTA compact/></div>}
       <div className="space-y-2 rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-medium">Kayıtlı konum</p><p className="text-xs text-muted-foreground">{f.latitude != null && f.longitude != null ? `${f.latitude}, ${f.longitude}` : "Henüz konum kaydedilmedi"}</p></div><Button type="button" variant="secondary" size="sm" disabled={locating} onClick={async () => { setLocating(true); try { const p = await getPosition(); setF((v) => ({ ...v, latitude: p.lat, longitude: p.lng })); toast.success("Müşteri konumu kaydedildi"); } catch (e) { toast.error(e instanceof Error ? e.message : "Konum alınamadı"); } finally { setLocating(false); } }}><MapPin/>{locating ? "Bulunuyor…" : "Mevcut konum"}</Button></div></div>
       <div className="space-y-2">
-        <Label>Adres</Label>
+        <Label>{t("Adres")}</Label>
         <Textarea value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
       </div>
       <div className="space-y-2">
-        <Label>Gizli puan (sadece sen görürsün)</Label>
+        <Label>{t("Gizli puan (sadece sen görürsün)")}</Label>
         <div className="flex gap-2">
           {[1, 2, 3, 4, 5].map((n) => (
             <button type="button" key={n} onClick={() => setF({ ...f, rating: f.rating === n ? 0 : n })} aria-label={`${n} yıldız`}>
@@ -120,7 +122,7 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
         </div>
       </div>
       <div className="space-y-2">
-        <Label>Not</Label>
+        <Label>{t("Not")}</Label>
         <Textarea value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
       </div>
     </FormDrawer>

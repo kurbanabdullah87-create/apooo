@@ -35,29 +35,41 @@ function CustomerDetail() {
   const txs = useTransactions();
   const settings = useRecords("settings");
   const jobs = useRecords("job");
+  const jobRows = jobs.data;
   const saveJob = useSaveRecord("job");
   const me = useMe();
   const navigate = useNavigate();
   const c = customers.data?.find((c) => c.id === id);
-  const rows = (txs.data ?? []).filter((t) => t.customer_id === id);
+  const rows = useMemo(() => (txs.data ?? []).filter((t) => t.customer_id === id), [txs.data, id]);
   const balance = customerBalance(rows);
   const credit = me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(c ?? {}, rows) : { blocked: false, reasons: [] as string[] };
-  const lastJob = (jobs.data ?? []).filter((job) => job.payload.customer_id === id).sort((a, b) => String(b.payload.date ?? b.created_at).localeCompare(String(a.payload.date ?? a.created_at)))[0];
+  const lastJob = useMemo(() => (jobRows ?? []).reduce<(typeof jobRows extends (infer T)[] | undefined ? T : never) | undefined>((latest, job) => {
+    if (job.payload.customer_id !== id) return latest;
+    return !latest || String(job.payload.date ?? job.created_at) > String(latest.payload.date ?? latest.created_at) ? job : latest;
+  }, undefined), [jobRows, id]);
   const customerValue = useMemo(() => {
     const customerJobs = (jobs.data ?? []).filter((job) => job.payload.customer_id === id && job.payload.status !== "İptal");
     const ticketValues = customerJobs.map((job) => Number(job.payload.price ?? 0) || Number(job.payload.hourly_rate ?? 0) * Number(job.payload.planned_hours ?? 0)).filter((value) => value > 0);
     const lifetimeYears = Math.max(1, (customers.data ?? []).length ? (customers.data ?? []).reduce((sum, customer) => sum + Math.max(1, (Date.now() - new Date(customer.created_at).getTime()) / (365.25 * 86_400_000)), 0) / (customers.data ?? []).length : 1);
     const avgTicket = ticketValues.length ? ticketValues.reduce((sum, value) => sum + value, 0) / ticketValues.length : 0;
     const annualFrequency = customerJobs.length / lifetimeYears;
+    const jobsByCustomer = new Map<string, typeof customerJobs>();
+    for (const job of jobs.data ?? []) {
+      const customerId = String(job.payload.customer_id ?? "");
+      if (!customerId || job.payload.status === "İptal") continue;
+      const related = jobsByCustomer.get(customerId) ?? [];
+      related.push(job);
+      jobsByCustomer.set(customerId, related);
+    }
     const lifetimeValues = (customers.data ?? []).map((customer) => {
-      const related = (jobs.data ?? []).filter((job) => job.payload.customer_id === customer.id && job.payload.status !== "İptal");
+      const related = jobsByCustomer.get(customer.id) ?? [];
       const amounts = related.map((job) => Number(job.payload.price ?? 0) || Number(job.payload.hourly_rate ?? 0) * Number(job.payload.planned_hours ?? 0)).filter((value) => value > 0);
       const years = Math.max(1, (Date.now() - new Date(customer.created_at).getTime()) / (365.25 * 86_400_000));
       return amounts.length ? amounts.reduce((sum, value) => sum + value, 0) / amounts.length * (related.length / years) * lifetimeYears : 0;
     }).filter((value) => value > 0);
     const averageLifetimeValue = lifetimeValues.length ? lifetimeValues.reduce((sum, value) => sum + value, 0) / lifetimeValues.length : 0;
     return { estimate: avgTicket * annualFrequency * lifetimeYears, averageLifetimeValue, jobs: customerJobs.length };
-  }, [customers.data, jobs.data, id, c?.created_at]);
+  }, [customers.data, jobs.data, id]);
   const [edit, setEdit] = useState(false);
   const [kind, setKind] = useState<"debt" | "payment">("debt");
   const [open, setOpen] = useState(false);

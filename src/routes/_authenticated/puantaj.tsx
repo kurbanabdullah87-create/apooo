@@ -1,3 +1,4 @@
+import { getAppLocale } from "@/lib/locale";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { CalendarDays, Clock3, Download, MapPin, Play, Square, Users } from "lucide-react";
@@ -28,6 +29,8 @@ const elapsedLabel = (ms: number) => {
   return `${Math.floor(minutes / 60)} sa ${String(minutes % 60).padStart(2, "0")} dk`;
 };
 
+const EMPTY_ATTENDANCE: never[] = [];
+
 function Attendance() {
   const me = useMe();
   const members = useMembers();
@@ -38,12 +41,12 @@ function Attendance() {
   const [includeLocation, setIncludeLocation] = useState(true);
   const [busy, setBusy] = useState(false);
   const now = Date.now();
-  const ownRows = attendance.data ?? [];
+  const ownRows = attendance.data ?? EMPTY_ATTENDANCE;
   const activeShift = ownRows.find((row) => row.owner_id === me.data?.id && !row.payload.clock_out_at);
   const ownerId = selectedOwner || me.data?.id || "";
   const rows = ownRows.filter((row) => row.owner_id === ownerId && String(row.payload.date ?? "").startsWith(month));
   const totalWorked = useMemo(() => rows.reduce((total, row) => total + shiftDuration(row, now), 0), [rows, now]);
-  const monthTitle = new Date(`${month}-01T12:00:00`).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+  const monthTitle = new Date(`${month}-01T12:00:00`).toLocaleDateString(getAppLocale(), { month: "long", year: "numeric" });
 
   async function getCoordinates(): Promise<{ lat: number; lng: number } | undefined> {
     if (!includeLocation || !navigator.geolocation) return undefined;
@@ -76,8 +79,8 @@ function Attendance() {
     const quote = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
     const lines = [["Tarih", "Çalışan", "Giriş", "Çıkış", "Süre", "Giriş enlem", "Giriş boylam", "Çıkış enlem", "Çıkış boylam"], ...rows.map((row) => [
       String(row.payload.date ?? ""), members.find((member) => member.id === row.owner_id)?.username ?? "Çalışan",
-      row.payload.clock_in_at ? new Date(String(row.payload.clock_in_at)).toLocaleTimeString("tr-TR") : "",
-      row.payload.clock_out_at ? new Date(String(row.payload.clock_out_at)).toLocaleTimeString("tr-TR") : "Devam ediyor",
+      row.payload.clock_in_at ? new Date(String(row.payload.clock_in_at)).toLocaleTimeString(getAppLocale()) : "",
+      row.payload.clock_out_at ? new Date(String(row.payload.clock_out_at)).toLocaleTimeString(getAppLocale()) : "Devam ediyor",
       elapsedLabel(shiftDuration(row, now)), row.payload.clock_in_lat ?? "", row.payload.clock_in_lng ?? "", row.payload.clock_out_lat ?? "", row.payload.clock_out_lng ?? "",
     ])].map((line) => line.map(quote).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", lines], { type: "text/csv;charset=utf-8" }));
@@ -136,7 +139,7 @@ function Attendance() {
         const duration = shiftDuration(row, now);
         const hasInLocation = row.payload.clock_in_lat != null && row.payload.clock_in_lng != null;
         const hasOutLocation = row.payload.clock_out_lat != null && row.payload.clock_out_lng != null;
-        return <article key={row.id} className="rounded-2xl border bg-background p-3 sm:p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">{formatDate(String(row.payload.date ?? ""))} · {elapsedLabel(duration)}</p><p className="mt-1 text-xs text-muted-foreground">Giriş {row.payload.clock_in_at ? new Date(String(row.payload.clock_in_at)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "—"} · Çıkış {row.payload.clock_out_at ? new Date(String(row.payload.clock_out_at)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "Devam ediyor"}</p></div><div className="flex gap-2 text-[11px]">{hasInLocation && <span className="rounded-full bg-sky-500/10 px-2 py-1 text-sky-700 dark:text-sky-300">Giriş konumlu</span>}{hasOutLocation && <span className="rounded-full bg-sky-500/10 px-2 py-1 text-sky-700 dark:text-sky-300">Çıkış konumlu</span>}</div></div></article>;
+        return <article key={row.id} className="rounded-2xl border bg-background p-3 sm:p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">{formatDate(String(row.payload.date ?? ""))} · {elapsedLabel(duration)}</p><p className="mt-1 text-xs text-muted-foreground">Giriş {row.payload.clock_in_at ? new Date(String(row.payload.clock_in_at)).toLocaleTimeString(getAppLocale(), { hour: "2-digit", minute: "2-digit" }) : "—"} · Çıkış {row.payload.clock_out_at ? new Date(String(row.payload.clock_out_at)).toLocaleTimeString(getAppLocale(), { hour: "2-digit", minute: "2-digit" }) : "Devam ediyor"}</p></div><div className="flex gap-2 text-[11px]">{hasInLocation && <span className="rounded-full bg-sky-500/10 px-2 py-1 text-sky-700 dark:text-sky-300">Giriş konumlu</span>}{hasOutLocation && <span className="rounded-full bg-sky-500/10 px-2 py-1 text-sky-700 dark:text-sky-300">Çıkış konumlu</span>}</div></div></article>;
       })}</div>}
     </section>
   </div>;

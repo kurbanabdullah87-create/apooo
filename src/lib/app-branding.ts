@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-const client = supabase as unknown as SupabaseClient<any>;
+const client = supabase as unknown as SupabaseClient;
 export const appBrandingKey = ["app-branding"] as const;
 export const defaultBrandMark = "/brand-mark-v3.svg";
 

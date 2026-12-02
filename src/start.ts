@@ -1,5 +1,5 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
+import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
@@ -27,16 +27,14 @@ const csrfMiddleware = createCsrfMiddleware({
 });
 
 const securityHeadersMiddleware = createMiddleware().server(async ({ next }) => {
-  const response = await next();
-  const headers = new Headers(response.headers);
-  headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("X-Frame-Options", "DENY");
-  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), payment=()");
-  headers.set("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://diaefnkygcbpbzrtmank.supabase.co; font-src 'self' data:; connect-src 'self' https://diaefnkygcbpbzrtmank.supabase.co wss://diaefnkygcbpbzrtmank.supabase.co https://api.frankfurter.dev https://api.fxapi.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://gmail.googleapis.com https://www.googleapis.com https://challenges.cloudflare.com; worker-src 'self' blob:; frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com; manifest-src 'self'; media-src 'self' blob: data:; upgrade-insecure-requests");
-  if (new URL(getRequest().url).protocol === "https:") headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
-  const body = [204, 205, 304].includes(response.status) ? null : response.body;
-  return new Response(body, { status: response.status, statusText: response.statusText, headers });
+  const result = await next();
+  setResponseHeader("X-Content-Type-Options", "nosniff");
+  setResponseHeader("X-Frame-Options", "DENY");
+  setResponseHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  setResponseHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), payment=()");
+  setResponseHeader("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://diaefnkygcbpbzrtmank.supabase.co; font-src 'self' data:; connect-src 'self' https://diaefnkygcbpbzrtmank.supabase.co wss://diaefnkygcbpbzrtmank.supabase.co https://api.frankfurter.dev https://api.fxapi.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://gmail.googleapis.com https://www.googleapis.com https://challenges.cloudflare.com; worker-src 'self' blob:; frame-src 'self' https://accounts.google.com https://challenges.cloudflare.com; manifest-src 'self'; media-src 'self' blob: data:; upgrade-insecure-requests");
+  if (new URL(getRequest().url).protocol === "https:") setResponseHeader("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+  return result;
 });
 
 // Vercel serves both the stable project domain and its generated production
