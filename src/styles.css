@@ -903,6 +903,58 @@ body[data-route] main .app-page-enter :is(.rounded-xl.border, .rounded-2xl.borde
   .dashboard-studio > section[aria-label="Günlük özet"] a:not(:first-child) { border-top: 0; }
   .dashboard-empty-state { align-items: flex-start; padding: .85rem; }
 }
+
+/* Shared interaction language inspired by the supplied motion references. */
+body[data-route] main.app-workspace {
+  min-height: calc(100dvh - var(--app-header-height, 4rem));
+  background-attachment: fixed;
+}
+body[data-route] main .app-page-enter :is(button:not(:disabled), a, [role="button"], [role="tab"], [role="switch"]) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(.2,.75,.25,1);
+}
+body[data-route] main .app-page-enter :is(button:not(:disabled), [role="button"], [role="tab"]):active {
+  transform: scale(.975);
+  transition-duration: 80ms;
+}
+body[data-route] main .app-page-enter [role="switch"] {
+  transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(.2,.75,.25,1);
+}
+body[data-route] main .app-page-enter [role="switch"]:active { transform: scale(.96); }
+body[data-route] main .app-page-enter input[type="checkbox"] {
+  accent-color: var(--primary);
+  transition: filter 180ms ease, transform 180ms cubic-bezier(.34,1.56,.64,1);
+}
+body[data-route] main .app-page-enter input[type="checkbox"]:checked { animation: toggle-confirm 240ms cubic-bezier(.34,1.56,.64,1); }
+body[data-route] main .app-page-enter :is(a, button).border.bg-card,
+body[data-route] main .app-page-enter :is([role="row"], tr) { transition: background-color 180ms ease, border-color 180ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(.2,.75,.25,1); }
+body[data-route] main .app-page-enter :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+body[data-route] [data-radix-popper-content-wrapper] [role="menuitem"],
+body[data-route] [role="dialog"],
+body[data-route] [data-vaul-drawer] { transform-origin: center bottom; }
+body[data-route] [role="dialog"][data-state="open"],
+body[data-route] [data-vaul-drawer][data-state="open"] { animation: auth-card-enter 240ms cubic-bezier(.2,.8,.25,1) both; }
+body[data-route] .toaster [data-sonner-toast] { animation: toast-enter-spring 260ms cubic-bezier(.2,.8,.25,1) both; }
+body[data-route] .app-page-enter :is(.rounded-xl.border, .rounded-2xl.border, .rounded-3xl.border).border-dashed {
+  background: color-mix(in oklch, var(--card) 72%, transparent);
+  transition: border-color 180ms ease, background-color 180ms ease, transform 220ms cubic-bezier(.2,.75,.25,1);
+}
+body[data-route] .app-page-enter .dashboard-empty-state { animation: dashboard-card-arrive 360ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes toggle-confirm { 0% { transform: scale(.82); } 72% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+@media (max-width: 767px) {
+  body[data-route] main.app-workspace { background-attachment: scroll; }
+  body[data-route] [role="dialog"] { max-height: min(92dvh, 56rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-route] main .app-page-enter :is(button, a, [role="button"], [role="tab"], [role="switch"], input[type="checkbox"], input, textarea, select),
+  body[data-route] [role="dialog"][data-state="open"],
+  body[data-route] [data-vaul-drawer][data-state="open"],
+  body[data-route] .app-page-enter .dashboard-empty-state { animation: none !important; transition-duration: .01ms !important; }
+}
 @media (hover: none) {
   .dashboard-studio > section[aria-label="Günlük özet"] a:hover { transform: none; }
 }
