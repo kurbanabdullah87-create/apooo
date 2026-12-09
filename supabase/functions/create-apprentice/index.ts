@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@4";
 
-const allowedOrigins = new Set(["https://localhost", "capacitor://localhost"]);
+const allowedOrigins = new Set(["https://localhost", "capacitor://localhost", "https://sahav2full.vercel.app"]);
 const TR_MAP: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" };
 const schema = z.object({ username: z.string().trim().min(3).max(64), password: z.string().min(12).max(128), name: z.string().trim().min(2).max(100) }).strict();
 function normalizeUsername(value: string) { return value.trim().toLocaleLowerCase("tr-TR").replace(/[çğıöşü]/g, (letter) => TR_MAP[letter] ?? letter); }
