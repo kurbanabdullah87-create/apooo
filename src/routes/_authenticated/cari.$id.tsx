@@ -12,13 +12,16 @@ import {
   MapPin,
   Copy,
   Mail,
+  Trash2,
+  DownloadCloud,
+  BriefcaseBusiness,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CustomerForm } from "@/components/app/forms/CustomerForm";
 import { TransactionForm } from "@/components/app/forms/TransactionForm";
 import { MessageSheet } from "@/components/app/MessageSheet";
-import { useCustomers, useTransactions } from "@/lib/data";
+import { useCustomers, useTransactions, useUndoableDelete } from "@/lib/data";
 import { customerBalance, customerRestriction, formatDate, formatTL, todayISO, type Tx } from "@/lib/finance";
 import { buildReceipt, shareOrDownload } from "@/lib/receipt";
 import { pageHead, useRecords, useSaveRecord } from "@/lib/work";
@@ -29,10 +32,11 @@ export const Route = createFileRoute("/_authenticated/cari/$id")({
   head: () => pageHead("Müşteri Ekstresi", "Müşteri hesabı, parçalı tahsilatlar ve makbuzlar."),
   component: CustomerDetail,
 });
-function CustomerDetail() {
+export function CustomerDetail() {
   const { id } = Route.useParams();
   const customers = useCustomers();
   const txs = useTransactions();
+  const deleteCustomer = useUndoableDelete("customers");
   const settings = useRecords("settings");
   const jobs = useRecords("job");
   const jobRows = jobs.data;
@@ -74,6 +78,7 @@ function CustomerDetail() {
   const [kind, setKind] = useState<"debt" | "payment">("debt");
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState(false);
+  const [ledgerFilter, setLedgerFilter] = useState<"all" | "debt" | "payment">("all");
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
   async function receipt(tx: Tx) {
@@ -103,6 +108,27 @@ function CustomerDetail() {
       </p>
     );
   const last = rows[0];
+  const totalDebt = rows.filter((tx) => tx.kind === "debt").reduce((sum, tx) => sum + Number(tx.amount), 0);
+  const totalPaid = rows.filter((tx) => tx.kind === "payment").reduce((sum, tx) => sum + Number(tx.amount), 0);
+  const customerFileName = c.name.trim().replace(/[^\p{L}\p{N}-]+/gu, "-").replace(/^-|-$/g, "") || "musteri";
+  const customerJobs = (jobRows ?? []).filter((job) => job.payload.customer_id === id && job.payload.status !== "İptal")
+    .sort((a, b) => String(b.payload.date ?? b.created_at).localeCompare(String(a.payload.date ?? a.created_at)));
+  const visibleRows = ledgerFilter === "all" ? rows : rows.filter((tx) => tx.kind === ledgerFilter);
+  function downloadStatement() {
+    const escapeCsv = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`;
+    const csv = [
+      ["Tarih", "Tür", "Açıklama", "Yöntem", "Tutar"],
+      ...rows.map((tx) => [tx.occurred_on, tx.kind === "debt" ? "Borç" : "Tahsilat", tx.description ?? "", tx.method ?? "", tx.amount]),
+    ].map((row) => row.map(escapeCsv).join(";")).join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `cari-ekstre-${customerFileName}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success("Cari ekstresi indirildi.");
+  }
   const vars = {
     "Müşteri Adı": c.name,
     Tarih: formatDate(last?.occurred_on ?? todayISO()),
@@ -144,6 +170,11 @@ function CustomerDetail() {
         <p className="mt-1 text-xs text-muted-foreground">Tüm müşterilerin ortalama tahmini değeri: {formatTL(customerValue.averageLifetimeValue)} · {customerValue.jobs} kayıtlı iş</p>
         {customerValue.averageLifetimeValue > 0 && customerValue.estimate >= customerValue.averageLifetimeValue * 2 && <span className="mt-2 inline-flex rounded-full bg-amber-400/15 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">⭐ Yüksek değerli müşteri</span>}
         <p className="mt-2 text-[10px] text-muted-foreground">Kayıtlı iş fiyatı ve müşteri hesabı açılış süresinden türetilen yaklaşık göstergedir; gelecek gelir garantisi değildir.</p>
+      </section>
+      <section aria-label="Cari finans özeti" className="grid grid-cols-3 gap-2">
+        <div className="rounded-2xl border bg-card p-3"><p className="text-[11px] text-muted-foreground">Toplam borç</p><p className="num mt-1 text-sm font-bold text-warning">{formatTL(totalDebt)}</p></div>
+        <div className="rounded-2xl border bg-card p-3"><p className="text-[11px] text-muted-foreground">Toplam tahsilat</p><p className="num mt-1 text-sm font-bold text-success">{formatTL(totalPaid)}</p></div>
+        <div className="rounded-2xl border bg-card p-3"><p className="text-[11px] text-muted-foreground">Hareket</p><p className="num mt-1 text-sm font-bold">{rows.length}</p></div>
       </section>
       <p className="break-words text-sm text-muted-foreground">{c.address}</p>
       {c.email && <Button asChild variant="outline" size="sm"><a href={`mailto:${c.email}`}><Mail />{c.email}</a></Button>}
@@ -208,6 +239,7 @@ function CustomerDetail() {
       {lastJob && <Button variant="outline" className="h-12 w-full" disabled={saveJob.isPending || credit.blocked} onClick={() => {
         saveJob.mutate({ owner_id: lastJob.owner_id, payload: { ...lastJob.payload, customer_id: id, date: todayISO(), status: "Bekliyor", seconds: 0, started_at: null, billed: false, appointment_id: null, override_reason: "" } }, { onSuccess: () => { toast.success("Son işin bilgileri yeni işe kopyalandı."); void navigate({ to: "/isler" }); } });
       }}><Copy/>Son işlemi tekrar et</Button>}
+      {customerJobs.length > 0 && <section className="space-y-2 rounded-2xl border bg-card p-4" aria-label="Müşteri iş geçmişi"><div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-semibold"><BriefcaseBusiness className="size-4 text-primary"/>İş geçmişi</h2><Button type="button" variant="ghost" size="sm" onClick={() => void navigate({ to: "/isler" })}>Tüm işler</Button></div><div className="divide-y">{customerJobs.slice(0, 5).map((job) => <button type="button" key={job.id} className="flex min-h-14 w-full items-center gap-3 py-2 text-left transition hover:bg-secondary/50" onClick={() => void navigate({ to: "/isler" })}><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{String(job.payload.title ?? job.payload.workplace_name ?? "İş kaydı")}</span><span className="block text-xs text-muted-foreground">{formatDate(String(job.payload.date ?? job.created_at))} · {String(job.payload.status ?? "Bekliyor")}</span></span><span className="num text-sm font-semibold">{formatTL(Number(job.payload.price ?? 0))}</span></button>)}</div></section>}
       {credit.blocked && <p role="alert" className="rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">Cari kilidi açık. Yeni iş için önce tahsilat alın veya iş ekranında gerekçeli yönetici istisnası girin.</p>}
       {file && (
         <Button className="w-full" onClick={() => void shareOrDownload(file)}>
@@ -215,8 +247,9 @@ function CustomerDetail() {
           Makbuzu indir / paylaş
         </Button>
       )}
-      <h2 className="font-semibold">Hesap ekstresi</h2>
-      {rows.map((t) => (
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Hesap ekstresi</h2><Button type="button" variant="outline" size="sm" onClick={downloadStatement} disabled={!rows.length}><DownloadCloud className="size-4"/>CSV indir</Button></div>
+      <div role="group" aria-label="Ekstre hareket filtresi" className="flex gap-1 rounded-xl border bg-card p-1">{([ ["all", "Tümü"], ["debt", "Borçlar"], ["payment", "Tahsilatlar"] ] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={ledgerFilter === key} onClick={() => setLedgerFilter(key)} className={`min-h-9 flex-1 rounded-lg px-2 text-xs font-semibold transition ${ledgerFilter === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
+      {visibleRows.map((t) => (
         <div className="flex items-center gap-3 border-b py-3" key={t.id}>
           <div className="min-w-0 flex-1">
             <p className="break-words text-sm">
@@ -242,7 +275,8 @@ function CustomerDetail() {
           </Button>
         </div>
       ))}
-      {!rows.length && <p className="text-muted-foreground">Henüz işlem yok.</p>}
+      {!visibleRows.length && <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{rows.length ? "Bu filtrede hareket yok." : "Henüz işlem yok."}</p>}
+      <Button type="button" variant="ghost" className="w-full text-destructive" onClick={() => { deleteCustomer(id, `${c.name} için silme işlemi başlatıldı.`); void navigate({ to: "/cari" }); }}><Trash2 className="size-4"/>Müşteriyi sil</Button>
       <CustomerForm open={edit} onOpenChange={setEdit} customer={c} />
       <TransactionForm open={open} onOpenChange={setOpen} customerId={id} defaultKind={kind} />
       <MessageSheet open={message} onOpenChange={setMessage} phone={c.phone ?? ""} vars={vars} />
