@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Play, Pause, Wrench, ScanLine, Check, ArrowRightLeft, AlertTriangle, Clock, Package, PackagePlus, PackageMinus, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,6 +66,8 @@ function Equipment() {
   const [shoppingText, setShoppingText] = useState("");
   const [shoppingQuantity, setShoppingQuantity] = useState("1");
   const [cartPulse, setCartPulse] = useState(false);
+  const cartButtonRef = useRef<HTMLButtonElement>(null);
+  const cartBadgeRef = useRef<HTMLSpanElement>(null);
   const [shoppingBudget, setShoppingBudget] = useState(() => { try { return localStorage.getItem("saha.shopping.budget.v1") ?? ""; } catch { return ""; } });
   const [removingShopping, setRemovingShopping] = useState<string | null>(null);
   const [borrower, setBorrower] = useState("");
@@ -123,6 +125,24 @@ function Equipment() {
   }, 0);
   const budgetValue = Number(shoppingBudget);
   const budgetProgress = budgetValue > 0 ? Math.min(100, shoppingEstimate / budgetValue * 100) : 0;
+
+  function animateShoppingAdd() {
+    setCartPulse(true);
+    const icon = cartButtonRef.current?.querySelector<SVGElement>(".cart-add-icon");
+    const badge = cartBadgeRef.current;
+    if (icon && badge && typeof icon.animate === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const source = icon.getBoundingClientRect();
+      const target = badge.getBoundingClientRect();
+      const dx = target.left + target.width / 2 - (source.left + source.width / 2);
+      const dy = target.top + target.height / 2 - (source.top + source.height / 2);
+      icon.animate([
+        { transform: "translate3d(0,0,0) scale(1)", opacity: 1, offset: 0 },
+        { transform: `translate3d(${dx * .55}px,${dy * .55 - 36}px,0) scale(1.24)`, opacity: 1, offset: .58 },
+        { transform: `translate3d(${dx}px,${dy}px,0) scale(.3)`, opacity: .1, offset: 1 },
+      ], { duration: 540, easing: "cubic-bezier(.2,.75,.25,1)" });
+    }
+    window.setTimeout(() => setCartPulse(false), 650);
+  }
 
   function openStockForm(item?: WorkRecord) {
     setStockForm(item ? {
@@ -233,7 +253,7 @@ function Equipment() {
       ) : tab === "Alınacaklar" ? (
         <>
           <section className="purchase-cart-hero relative overflow-hidden rounded-3xl border border-primary/20 bg-card p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3"><div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary"><ShoppingCart className="size-3.5"/> Alış planı</p><h2 className="mt-1 text-lg font-bold">Malzeme sepetin</h2><p className="mt-1 text-xs text-muted-foreground">{openShoppingRows.length} bekleyen kalem · {formatTL(shoppingEstimate)} tahmini eşleşen stok maliyeti</p></div><span key={shopping.data?.length ?? 0} className={`purchase-cart-badge grid min-h-12 min-w-12 place-items-center rounded-2xl border border-primary/20 bg-primary/10 px-3 text-sm font-bold text-primary ${cartPulse ? "cart-badge-pop" : ""}`}><ShoppingCart className="size-4"/><span>{openShoppingRows.reduce((sum, item) => sum + Math.max(1, Number(item.payload.quantity ?? 1)), 0)}</span></span></div>
+            <div className="flex items-start justify-between gap-3"><div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-primary"><ShoppingCart className="size-3.5"/> Alış planı</p><h2 className="mt-1 text-lg font-bold">Malzeme sepetin</h2><p className="mt-1 text-xs text-muted-foreground">{openShoppingRows.length} bekleyen kalem · {formatTL(shoppingEstimate)} tahmini eşleşen stok maliyeti</p></div><span ref={cartBadgeRef} key={shopping.data?.length ?? 0} aria-live="polite" className={`purchase-cart-badge grid min-h-12 min-w-12 place-items-center rounded-2xl border border-primary/20 bg-primary/10 px-3 text-sm font-bold text-primary ${cartPulse ? "cart-badge-pop" : ""}`}><ShoppingCart className="size-4"/><span>{openShoppingRows.reduce((sum, item) => sum + Math.max(1, Number(item.payload.quantity ?? 1)), 0)}</span></span></div>
             <div className="mt-4 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_190px]"><div><div className="mb-2 flex items-center justify-between gap-2 text-[11px]"><span className="font-semibold">{budgetValue > 0 ? `Bütçenin %${Math.round(budgetProgress)}’si` : "Alım bütçesi hedefi"}</span><span className="text-muted-foreground">{budgetValue > 0 ? `${formatTL(Math.max(0, budgetValue - shoppingEstimate))} kaldı` : "İsteğe bağlı"}</span></div><div className="purchase-budget-track"><span style={{ width: `${budgetProgress}%` }}/></div><p className="mt-1.5 text-[10px] text-muted-foreground">Sadece stok maliyeti eşleşen ürünler tahmine dahildir.</p></div><label className="text-[10px] font-semibold text-muted-foreground">Hedef bütçe (TL)<Input aria-label="Alış planı hedef bütçesi" className="mt-1 h-10 bg-background/60 text-sm" type="number" min="0" step="100" inputMode="decimal" value={shoppingBudget} onChange={(event) => { setShoppingBudget(event.target.value); try { localStorage.setItem("saha.shopping.budget.v1", event.target.value); } catch { /* Device preference is optional. */ } }} placeholder="Hedef belirle"/></label></div>
           </section>
           <form
@@ -246,7 +266,7 @@ function Equipment() {
               if (shoppingText.trim())
                 saveShopping.mutate(
                   { payload: { name: shoppingText.trim().slice(0, 120), quantity, done: false } },
-                  { onSuccess: () => { setCartPulse(true); window.setTimeout(() => setCartPulse(false), 650); toast.success(`${shoppingText.trim().slice(0, 120)} alış sepetine eklendi.`); setShoppingText(""); setShoppingQuantity("1"); } },
+                  { onSuccess: () => { animateShoppingAdd(); toast.success(`${shoppingText.trim().slice(0, 120)} alış sepetine eklendi.`); setShoppingText(""); setShoppingQuantity("1"); } },
                 );
             }}
           >
@@ -258,7 +278,7 @@ function Equipment() {
               required
             />
             <Input aria-label="Alış miktarı" className="w-20 shrink-0" type="number" min="1" max="9999" step="1" inputMode="numeric" value={shoppingQuantity} onChange={(event) => setShoppingQuantity(event.target.value)}/>
-            <Button type="submit" aria-label="Sepete ekle" className="cart-add-button transition-transform duration-150 active:scale-90">
+            <Button ref={cartButtonRef} type="submit" aria-label="Sepete ekle" className="cart-add-button transition-transform duration-150 active:scale-90">
               <ShoppingCart className="cart-add-icon size-4"/><Plus className="-ml-2 size-3"/>
             </Button>
           </form>
