@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ContactRound, LockKeyhole, MapPin, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,7 @@ import { useLanguage } from "@/lib/language";
 type DeviceContact = { name?: string[]; tel?: string[]; address?: string[] };
 type DeviceContactsApi = { select: (properties: string[], options?: { multiple?: boolean }) => Promise<DeviceContact[]> };
 
-export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; onOpenChange: (o: boolean) => void; customer?: Customer }) {
+export function CustomerForm({ open, onOpenChange, customer, trigger }: { open: boolean; onOpenChange: (o: boolean) => void; customer?: Customer; trigger?: ReactNode }) {
   const { t } = useLanguage();
   const [f, setF] = useState({ name: "", email: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
   const [locating, setLocating] = useState(false);
@@ -66,6 +66,7 @@ export function CustomerForm({ open, onOpenChange, customer }: { open: boolean; 
       onOpenChange={onOpenChange}
       title={t(customer ? "Müşteriyi düzenle" : "Yeni müşteri")}
       busy={upsert.isPending}
+      trigger={trigger}
       onSubmit={() => {
         if (!f.name.trim() || f.name.trim().length > 160) { toast.error(t("Müşteri adı 1–160 karakter olmalıdır.")); return; }
         const email = f.email.trim() ? z.string().trim().max(254).email().safeParse(f.email) : null;

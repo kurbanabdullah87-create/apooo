@@ -68,12 +68,16 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     let active = true;
     void Preferences.get({ key: STORAGE_KEY }).then(async ({ value }) => {
       if (!active || userChangedLanguage.current) return;
+      const saved = (() => { try { return localStorage.getItem(STORAGE_KEY); } catch { return null; } })();
+      // localStorage reflects the latest in-app selection; repair a stale native
+      // preference instead of letting it switch the UI back on the next launch.
+      if (validLanguage(saved)) {
+        if (value !== saved) await Preferences.set({ key: STORAGE_KEY, value: saved });
+        return;
+      }
       if (validLanguage(value)) {
         setLanguageState(value);
-        try { localStorage.setItem(STORAGE_KEY, value); } catch { /* Native preferences remain authoritative. */ }
-      } else {
-        const saved = (() => { try { return localStorage.getItem(STORAGE_KEY); } catch { return null; } })();
-        if (validLanguage(saved)) await Preferences.set({ key: STORAGE_KEY, value: saved });
+        try { localStorage.setItem(STORAGE_KEY, value); } catch { /* Native preferences remain available. */ }
       }
     }).catch(() => undefined);
     return () => { active = false; };

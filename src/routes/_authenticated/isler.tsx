@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Plus, Play, Pause, Check, Copy, ChevronDown, Clock, Download, Search, X, CalendarCheck, Activity, Phone, MessageCircle, Share2, FileText, ClipboardCheck, Mail, LayoutGrid, LayoutList, MapPin, Star, Archive, ArchiveRestore, Bookmark, Tags } from "lucide-react";
+import { Plus, Play, Pause, Check, Copy, ChevronDown, Clock, Download, Search, X, CalendarCheck, Activity, Phone, MessageCircle, Share2, FileText, ClipboardCheck, LayoutGrid, LayoutList, MapPin, Star, Archive, ArchiveRestore, Bookmark, Tags } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { APP_NAME } from "@/config/app";
@@ -21,6 +21,7 @@ import { LocationButton } from "@/components/app/LocationButton";
 import { VoiceNoteButton } from "@/components/app/VoiceNoteButton";
 import { useMe } from "@/hooks/use-me";
 import { supabase } from "@/integrations/supabase/client";
+import { saveFile } from "@/lib/file-transfer";
 import {
   useRecords,
   useSaveRecord,
@@ -39,7 +40,6 @@ import { applyVoiceJob, parseVoiceJob } from "@/lib/voice-job";
 import { openWhatsApp } from "@/lib/templates";
 import { SwipeRow } from "@/components/app/SwipeRow";
 import { Skeleton } from "@/components/ui/skeleton";
-import { scanJobRequestEmails, type GmailJobRequest } from "@/lib/gmail-bank";
 import { buildSafeCsv } from "@/lib/csv";
 
 export const Route = createFileRoute("/_authenticated/isler")({
@@ -98,10 +98,6 @@ function Jobs() {
   const [billing, setBilling] = useState(false);
   const [weather, setWeather] = useState("");
   const [dur, setDur] = useState<{ job: WorkRecord; h: string; m: string } | null>(null);
-  const [emailPanel, setEmailPanel] = useState(false);
-  const [emailConsent, setEmailConsent] = useState(false);
-  const [emailBusy, setEmailBusy] = useState(false);
-  const [emailRequests, setEmailRequests] = useState<GmailJobRequest[]>([]);
   const [savedViews, setSavedViews] = useState<SavedJobView[]>([]);
   const [savedViewName, setSavedViewName] = useState("");
   const [selectedViewId, setSelectedViewId] = useState("");
@@ -146,7 +142,7 @@ function Jobs() {
     void persistSavedViews([...savedViews, next]).then(() => { setSavedViewName(""); toast.success("Filtre görünümü kaydedildi."); }).catch((error) => toast.error(error instanceof Error ? error.message : "Görünüm kaydedilemedi."));
   }
 
-  function downloadFilteredJobsCsv() {
+  async function downloadFilteredJobsCsv() {
     const customerById = new Map((customers.data ?? []).map((customer) => [customer.id, customer]));
     const content = buildSafeCsv([
       ["İş", "Müşteri", "Telefon", "Tarih", "Saat", "Durum", "Öncelik", "Tutar (₺)", "Adres", "Not", "Etiket"],
@@ -156,9 +152,7 @@ function Jobs() {
         return [String(job.payload.title ?? ""), customer?.name ?? "", customer?.phone ?? "", String(job.payload.date ?? ""), String(job.payload.time ?? ""), String(job.payload.status ?? ""), String(job.payload.urgency ?? "normal"), amount.toFixed(2), String(job.payload.address ?? ""), String(job.payload.notes ?? ""), String(job.payload.label_tags ?? "")];
       }),
     ]);
-    const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `saha-isler-${todayISO()}.csv`; anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await saveFile(new Blob([content], { type: "text/csv;charset=utf-8" }), `yevmiye-isler-${todayISO()}.csv`);
     toast.success(`${rows.length} filtrelenmiş iş CSV olarak indirildi.`);
   }
 
@@ -404,18 +398,6 @@ function Jobs() {
     }
   }
 
-  async function scanRequestsFromGmail() {
-    if (!emailConsent) { toast.error("Önce e-posta içeriğinin bu cihazda geçici işlenmesine izin ver."); return; }
-    setEmailBusy(true);
-    try {
-      const requests = await scanJobRequestEmails();
-      setEmailRequests(requests);
-      toast.success(`${requests.length} olası iş talebi bulundu. Hiçbiri otomatik kaydedilmedi.`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gmail taraması başarısız.");
-    } finally { setEmailBusy(false); }
-  }
-
   function getWeather() {
     if (!navigator.geolocation) {
       setWeather("Konum desteklenmiyor");
@@ -495,9 +477,9 @@ function Jobs() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">İşler</h1>
-        {me.data?.isUsta && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => edit(undefined, { status: "Teklif" })}><FileText className="size-4"/>Teklif hazırla</Button><Button variant="outline" onClick={() => { setEmailPanel((open) => !open); setEmailRequests([]); }}><Mail className="size-4"/>E-postadan talep</Button><Button onClick={() => edit()}><Plus/>İş ekle</Button></div>}
+        {me.data?.isUsta && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => edit(undefined, { status: "Teklif" })}><FileText className="size-4"/>Teklif hazırla</Button><Button onClick={() => edit()}><Plus/>İş ekle</Button></div>}
       </div>
-      {emailPanel && <section className="space-y-3 rounded-2xl border border-primary/20 bg-card p-4"><div><h2 className="font-semibold">Gmail’den iş talebi taslakları</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Son 90 günde konu satırında servis, bakım, arıza, onarım veya teklif geçen en fazla 30 ileti aranır. Gmail izni teknik olarak iletileri okuyabilir; içerik yalnızca tarayıcı belleğinde geçici işlenir ve aşağıdaki düğmeye basmadıkça iş kaydı oluşturulmaz.</p></div><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={emailConsent} onChange={(event) => { setEmailConsent(event.target.checked); if (!event.target.checked) setEmailRequests([]); }}/><span>Bu Gmail taramasını başlatmama ve bulunan ileti metnini taslakta göstermeme izin veriyorum.</span></label><div className="flex flex-wrap gap-2"><Button onClick={() => void scanRequestsFromGmail()} disabled={!emailConsent || emailBusy}>{emailBusy ? "Gmail taranıyor…" : "Google ile izin ver ve tara"}</Button>{emailRequests.length > 0 && <Button variant="ghost" onClick={() => setEmailRequests([])}>Sonuçları temizle</Button>}</div>{emailRequests.map((request) => <article key={request.id} className="space-y-2 rounded-xl border bg-background p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-medium">{request.subject}</h3><p className="text-xs text-muted-foreground">{request.sender}{request.receivedAt ? ` · ${new Date(request.receivedAt).toLocaleString(getAppLocale())}` : ""}</p></div><Button size="sm" variant="secondary" onClick={() => { edit(undefined, { title: request.subject, notes: [`E-posta göndereni: ${request.sender}`, request.excerpt].filter(Boolean).join("\n"), status: "Teklif", date: todayISO() }); setEmailPanel(false); setEmailRequests([]); }}>Taslağa aktar</Button></div><p className="max-h-24 overflow-auto whitespace-normal text-xs text-muted-foreground">{request.excerpt || "İleti gövdesi boş."}</p></article>)}</section>}
+
       <div className="flex flex-wrap items-center gap-2">
         <input
           aria-label="İş günü"

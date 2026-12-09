@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { saveFile } from "@/lib/file-transfer";
 import { Archive, Bell, CalendarDays, ChevronLeft, ChevronRight, ContactRound, Download, MessageCircle, Phone, Play, Plus, Search, Trash2, Undo2, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,7 +102,7 @@ function Appointments() {
       });
   }, [recs.data, q, status, view, day]);
 
-  function exportCalendarFile() {
+  async function exportCalendarFile() {
     const icalEscape = (value: unknown) => String(value ?? "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
     const events = rows.filter((row) => row.payload.status !== "İptal" && row.payload.date && row.payload.time).map((row) => {
       const startsAt = new Date(`${String(row.payload.date)}T${String(row.payload.time)}:00+03:00`);
@@ -113,9 +114,7 @@ function Appointments() {
     }).filter(Boolean);
     if (!events.length) { toast.error("Takvim dosyasına aktarılabilecek tarih ve saatli randevu yok."); return; }
     const content = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//${APP_NAME}//Randevular//TR`, "CALSCALE:GREGORIAN", ...events, "END:VCALENDAR"].join("\r\n");
-    const url = URL.createObjectURL(new Blob([content], { type: "text/calendar;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = `yevmiye-finans-randevular-${todayISO()}.ics`; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await saveFile(new Blob([content], { type: "text/calendar;charset=utf-8" }), `yevmiye-finans-randevular-${todayISO()}.ics`);
     toast.success(`${events.length} randevu takvim dosyası olarak indirildi. Google veya Apple Takvim'e içe aktarabilirsin.`);
   }
 

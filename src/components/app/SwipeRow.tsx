@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Check, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/haptic";
 
 const THRESHOLD = 96;
 
@@ -8,6 +9,7 @@ export function SwipeRow({ children, onDelete, onComplete, className }: { childr
   const start = useRef<{ x: number; y: number } | null>(null);
   const horizontal = useRef(false);
   const [dx, setDx] = useState(0);
+  const [exiting, setExiting] = useState(false);
 
   return (
     <div className={cn("relative overflow-hidden rounded-xl", className)}>
@@ -16,7 +18,7 @@ export function SwipeRow({ children, onDelete, onComplete, className }: { childr
         {onDelete && <span className="flex items-center gap-2 text-xs font-semibold">Arşivle <Trash2 className="size-5"/></span>}
       </div>
       <div
-        className="relative bg-card transition-transform duration-150"
+        className={cn("relative bg-card transition-transform duration-150", exiting && "swipe-row-exit")}
         style={{ transform: `translateX(${dx}px)`, transitionDuration: start.current ? "0ms" : undefined }}
         onTouchStart={(e) => {
           start.current = { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY };
@@ -31,9 +33,13 @@ export function SwipeRow({ children, onDelete, onComplete, className }: { childr
         }}
         onTouchEnd={() => {
           start.current = null;
-          if (dx < -THRESHOLD) onDelete?.();
+          if (dx < -THRESHOLD && onDelete && !exiting) {
+            setExiting(true);
+            haptic.medium();
+            window.setTimeout(onDelete, 220);
+          }
           else if (dx > THRESHOLD && onComplete) onComplete();
-          setDx(0);
+          if (!exiting) setDx(0);
         }}
       >
         {children}

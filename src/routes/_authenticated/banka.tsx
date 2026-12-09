@@ -1,7 +1,7 @@
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, Download, FileDown, FileText, LockKeyhole, Plus, Search, ShieldCheck, Sparkles, Trash2, WalletCards, KeyRound, MessageSquareText, Mail, Paperclip, RefreshCw, Fingerprint, Eye } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, Download, FileDown, FileText, LockKeyhole, Plus, Search, ShieldCheck, Sparkles, Trash2, WalletCards, KeyRound, MessageSquareText, Paperclip, RefreshCw, Fingerprint, Eye, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { APP_NAME } from "@/config/app";
 import { Input } from "@/components/ui/input";
@@ -10,15 +10,17 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatTL, monthKey, todayISO } from "@/lib/finance";
 import { pageHead } from "@/lib/work";
-import { countPotentialBankMovementDuplicates, createEncryptedBankBackup, deleteLegacyBankDocuments, getBankDocumentFile, importBankStatementFile, importEmailBankMovements, inspectEncryptedBankBackup, migrateLegacyBankData, restoreEncryptedBankBackup, syncFinanceMovementsToBankVault, useAddBankMovement, useBankAccounts, useBankDocuments, useBankMovements, useBankOwnerId, useBankVault, useDeleteBankMovement, type BankDirection } from "@/lib/bank";
+import { countPotentialBankMovementDuplicates, createEncryptedBankBackup, deleteLegacyBankDocuments, getBankDocumentFile, importBankStatementFile, inspectEncryptedBankBackup, migrateLegacyBankData, restoreEncryptedBankBackup, syncFinanceMovementsToBankVault, updateBankAccountDetails, useAddBankMovement, useBankAccounts, useBankDocuments, useBankMovements, useBankOwnerId, useBankVault, useDeleteBankMovement, type BankDirection } from "@/lib/bank";
 import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { parseBankSms } from "@/lib/bank-sms";
 import { isSupportedBankStatement, parseBankStatement, parseBankStatementFile, type ImportedBankMovement } from "@/lib/bank-statement";
-import { scanBankEmails } from "@/lib/gmail-bank";
 import { useMe } from "@/hooks/use-me";
 import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
+import { IbanInput } from "@/components/app/IbanInput";
+import { shareNativeFileOrText } from "@/lib/native/androidBridge";
+import { saveFile } from "@/lib/file-transfer";
 
 export const Route = createFileRoute("/_authenticated/banka")({
   head: () => pageHead("Banka hareketleri", "Kişisel hesap hareketleri ve aylık harcama özeti."),
@@ -68,11 +70,14 @@ function BankPremium() {
   const accounts = useBankAccounts(ownerId, vault.unlocked);
   const [requestedAccountId, setRequestedAccountId] = useState("");
   const activeAccount = accounts.data?.find((account) => account.id === requestedAccountId) ?? accounts.data?.[0] ?? null;
+  const [accountDetails, setAccountDetails] = useState({ bank_name: "", account_name: "", holder_name: "", iban: "" });
+  const [accountDetailsBusy, setAccountDetailsBusy] = useState(false);
   const records = useBankMovements(ownerId, activeAccount?.id, vault.unlocked);
   const bankDocuments = useBankDocuments(ownerId, vault.unlocked);
   const add = useAddBankMovement(ownerId, activeAccount?.id);
   const remove = useDeleteBankMovement(ownerId);
   const [month, setMonth] = useState(monthKey(todayISO()));
+  const [monthlyBudget, setMonthlyBudget] = useState("");
   const [adding, setAdding] = useState(false);
   const [direction, setDirection] = useState<BankDirection>("outgoing");
   const [amount, setAmount] = useState("");
@@ -99,12 +104,6 @@ function BankPremium() {
   const [statementError, setStatementError] = useState("");
   const [selectedMovementId, setSelectedMovementId] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
-  const [gmailConsent, setGmailConsent] = useState(false);
-  const [gmailBusy, setGmailBusy] = useState(false);
-  const [gmailRows, setGmailRows] = useState<ImportedBankMovement[]>([]);
-  const [gmailScannedCount, setGmailScannedCount] = useState(0);
-  const [gmailAttachmentCount, setGmailAttachmentCount] = useState(0);
-  const [gmailSkippedAttachmentCount, setGmailSkippedAttachmentCount] = useState(0);
   const statementInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -112,6 +111,10 @@ function BankPremium() {
     const appLedger = accounts.data?.find((account) => account.account_kind === "ledger");
     if (appLedger) setRequestedAccountId(appLedger.id);
   }, [accounts.data, requestedAccountId]);
+
+  useEffect(() => {
+    setAccountDetails({ bank_name: activeAccount?.bank_name ?? "", account_name: activeAccount?.account_name ?? "", holder_name: activeAccount?.holder_name ?? "", iban: activeAccount?.iban ?? "" });
+  }, [activeAccount]);
 
   useEffect(() => {
     if (!ownerId || !vault.unlocked || !customers.data || !transactions.data || !expenses.data) return;
@@ -136,10 +139,6 @@ function BankPremium() {
       queryClient.removeQueries({ queryKey: ["bank-documents"] });
       setStatementRows([]);
       setStatementFile(null);
-      setGmailRows([]);
-      setGmailScannedCount(0);
-      setGmailAttachmentCount(0);
-      setGmailSkippedAttachmentCount(0);
       setSelectedMovementId(null);
       setSmsText("");
       setAdding(false);
@@ -181,8 +180,43 @@ function BankPremium() {
   const largestExpense = outgoingRows.reduce((largest, row) => Math.max(largest, row.amount), 0);
   const averageExpense = outgoingRows.length ? outgoing / outgoingRows.length : 0;
   const statementDuplicateCandidates = useMemo(() => activeAccount ? countPotentialBankMovementDuplicates(records.data ?? [], statementRows, activeAccount.id) : 0, [activeAccount, records.data, statementRows]);
-  const gmailDuplicateCandidates = useMemo(() => activeAccount ? countPotentialBankMovementDuplicates(records.data ?? [], gmailRows, activeAccount.id) : 0, [activeAccount, records.data, gmailRows]);
   const monthLabel = month === "all" ? "Tüm zamanlar" : new Date(`${month}-01T00:00:00`).toLocaleDateString(getAppLocale(), { month: "long", year: "numeric" });
+  const budgetKey = ownerId && activeAccount?.id && month !== "all" ? `bank-budget:${ownerId}:${activeAccount.id}:${month}` : null;
+  const budgetValue = Number(monthlyBudget.replace(",", "."));
+  const budgetProgress = budgetValue > 0 && Number.isFinite(budgetValue) ? Math.min(100, Math.round(outgoing / budgetValue * 100)) : 0;
+
+  useEffect(() => {
+    try { setMonthlyBudget(budgetKey ? localStorage.getItem(budgetKey) ?? "" : ""); }
+    catch { setMonthlyBudget(""); }
+  }, [budgetKey]);
+
+  function updateMonthlyBudget(value: string) {
+    const cleaned = value.replace(/[^0-9,.]/g, "").slice(0, 14);
+    setMonthlyBudget(cleaned);
+    if (!budgetKey) return;
+    try {
+      if (!cleaned || !(Number(cleaned.replace(",", ".")) > 0)) localStorage.removeItem(budgetKey);
+      else localStorage.setItem(budgetKey, cleaned);
+    } catch { /* Local preferences may be unavailable. */ }
+  }
+
+  async function saveAccountDetails(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ownerId || !activeAccount || activeAccount.account_kind === "ledger") return;
+    setAccountDetailsBusy(true);
+    try {
+      await updateBankAccountDetails(ownerId, activeAccount.id, accountDetails);
+      await accounts.refetch();
+      toast.success("Hesap bilgileri şifreli kasaya kaydedildi.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Hesap bilgileri kaydedilemedi."); }
+    finally { setAccountDetailsBusy(false); }
+  }
+
+  function shareAccountDetails() {
+    if (!activeAccount) return;
+    const text = [accountDetails.holder_name, accountDetails.bank_name, accountDetails.account_name, accountDetails.iban].filter(Boolean).join("\n");
+    void shareNativeFileOrText({ title: "Banka hesap bilgileri", text }).catch(() => toast.error("Hesap bilgileri paylaşılamadı."));
+  }
 
   async function downloadReport() {
     if (!canExportPdf) { toast.error("Ayrıntılı PDF raporu bu hesapta etkin değil."); return; }
@@ -422,7 +456,7 @@ function BankPremium() {
       const knownReferences = rows.filter((row) => row.reference?.trim()).length;
       const sourceCounts = new Map<string, number>();
       for (const row of rows) {
-        const label = row.source === "customer_payment" ? "Cari tahsilat" : row.source === "expense" ? "Gider kaydı" : row.source === "open_banking" ? "Banka bağlantısı" : row.source === "email_attachment" ? "E-posta ekstresi" : row.source === "email_auto" ? "Gmail taraması" : "Elle kayıt";
+        const label = row.source === "customer_payment" ? "Cari tahsilat" : row.source === "expense" ? "Gider kaydı" : row.source === "open_banking" ? "Banka bağlantısı" : row.source?.startsWith("email_") ? "Eski içe aktarma" : "Elle kayıt";
         sourceCounts.set(label, (sourceCounts.get(label) ?? 0) + 1);
       }
       const detailMetrics = [
@@ -598,7 +632,7 @@ function BankPremium() {
         doc.setFont("Saha", "bold");
         doc.setFontSize(9);
         const counterpartyLines = doc.splitTextToSize(counterparty, detailWidth) as string[];
-        const sourceText = row.source === "open_banking" ? "Banka bağlantısı" : row.source === "email_attachment" ? "E-posta ekstresi dosyasından aktarıldı" : row.source === "email_auto" ? "Gmail işlem bildiriminden aktarıldı" : "Elle kayıt";
+        const sourceText = row.source === "open_banking" ? "Banka bağlantısı" : row.source?.startsWith("email_") ? "Eski içe aktarma kaydı" : "Elle kayıt";
         const detailFields: Array<[string, string]> = [
           ["Açıklama", row.description.trim() || "Belirtilmemiş"],
           ["İşlem nedeni", row.transaction_reason?.trim() || "Belirtilmemiş"],
@@ -679,7 +713,7 @@ function BankPremium() {
     }
   }
 
-  function downloadAccountingCsv() {
+  async function downloadAccountingCsv() {
     if (!displayedRows.length) { toast.error("Dışa aktarılacak hareket bulunamadı."); return; }
     const escape = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const header = ["İşlem tarihi", "Saat", "Valör tarihi", "Hesap", "Banka", "Kaynak ekstre / dekont", "Yön", "Kategori", "İşlem tipi", "Kanal", "İşlem yeri / işyeri", "Kimden / kime", "İşlem nedeni", "Açıklama", "Tutar", "Para birimi", "Ücret / komisyon", "İşlem sonrası bakiye", "Karşı taraf IBAN", "Referans", "Belgeden çıkarılan diğer alanlar", "Kaynak işlem satırı"];
@@ -697,12 +731,7 @@ function BankPremium() {
       ].map(escape).join(";");
     });
     const blob = new Blob(["\uFEFF", [header.map(escape).join(";"), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `yevmiye-finans-muhasebe-aktarimi-${month === "all" ? "tum-zamanlar" : month}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    await saveFile(blob, `yevmiye-finans-muhasebe-aktarimi-${month === "all" ? "tum-zamanlar" : month}.csv`);
     toast.success(`${displayedRows.length} filtrelenmiş hareket CSV dosyası olarak indirildi.`);
   }
 
@@ -882,12 +911,7 @@ function BankPremium() {
     if (!ownerId) return;
     try {
       const blob = await createEncryptedBankBackup(ownerId);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `yevmiye-finans-banka-kasa-yedegi-${todayISO()}.json`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      await saveFile(blob, `yevmiye-finans-banka-kasa-yedegi-${todayISO()}.json`);
       toast.success("Şifreli kasa yedeği indirildi. Açma parolası yedek dosyasına eklenmedi.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Şifreli yedek hazırlanamadı.");
@@ -1001,58 +1025,11 @@ function BankPremium() {
     }
   }
 
-  async function scanGmailForMovements() {
-    if (!gmailConsent) { toast.error("Önce Gmail erişimi ve cihazda işleme onayını ver."); return; }
-    if (!ownerId || !activeAccount) { toast.error("Önce şifreli kasayı açıp aktarım hesabını seç."); return; }
-    setGmailBusy(true);
-    setGmailRows([]);
-    try {
-      const result = await scanBankEmails();
-      setGmailScannedCount(result.scanned);
-      setGmailAttachmentCount(result.attachmentsScanned);
-      setGmailSkippedAttachmentCount(result.attachmentsSkipped);
-      setGmailRows(result.rows);
-      if (!result.rows.length) toast.info(`${result.scanned} gönderilmiş hesap hareketi e-postası incelendi, ${result.attachmentsScanned} PDF eki açıldı; e-posta metninden veya PDF’den tanınan işlem satırı çıkmadı. PDF tarama görüntüsüyse OCR desteklenmiyor; bankadan metin seçilebilir PDF ya da CSV/Excel/OFX indir. Hiçbir kayıt eklenmedi.`);
-      else toast.success(`${result.rows.length} olası hareket bulundu. Kaydetmeden önce tabloyu kontrol et.`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gmail taraması tamamlanamadı.");
-    } finally {
-      setGmailBusy(false);
-    }
-  }
-
-  async function saveGmailImport() {
-    if (!ownerId || !activeAccount || !gmailRows.length) return;
-    const includePossibleDuplicates = gmailDuplicateCandidates > 0 && window.confirm(`${gmailDuplicateCandidates} e-posta hareketi, sabit referans numarası olmadan mevcut kayıtla benzer görünüyor. Evet: benzerleri de ekle. Hayır: benzerleri atla, diğer hareketleri kaydet.`);
-    setImportBusy(true);
-    try {
-      const result = await importEmailBankMovements(ownerId, activeAccount.id, gmailRows, includePossibleDuplicates);
-      await queryClient.invalidateQueries({ queryKey: ["bank-movements", ownerId] });
-      await queryClient.refetchQueries({ queryKey: ["bank-movements", ownerId, activeAccount.id, true], type: "active" });
-      setSearch("");
-      setMonth("all");
-      toast.success(`${result.importedCount} hareket kaydedildi; tüm zamanlar işlemlerine ve PDF özetine eklendi. ${result.duplicateCount} tekrar veya geçersiz kayıt atlandı.`);
-      setGmailRows([]);
-      setGmailScannedCount(0);
-      setGmailAttachmentCount(0);
-      setGmailSkippedAttachmentCount(0);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gmail hareketleri kaydedilemedi.");
-    } finally {
-      setImportBusy(false);
-    }
-  }
-
   async function downloadOriginalStatement(documentId: string) {
     try {
       if (!ownerId) return;
       const file = await getBankDocumentFile(ownerId, documentId);
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.name;
-      link.click();
-      URL.revokeObjectURL(url);
+      await saveFile(file, file.name);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Ekstre dosyası açılamadı.");
     }
@@ -1126,8 +1103,17 @@ function BankPremium() {
         </div>
       </div>
     </details>
+    {activeAccount && activeAccount.account_kind !== "ledger" && <details className="rounded-2xl border bg-card p-4">
+      <summary className="cursor-pointer font-semibold">Hesap bilgileri · IBAN ve hızlı paylaşım</summary>
+      <form className="mt-4 space-y-3" onSubmit={(event) => void saveAccountDetails(event)}>
+        <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm">Banka adı<Input maxLength={100} value={accountDetails.bank_name} onChange={(event) => setAccountDetails((current) => ({ ...current, bank_name: event.target.value }))} required /></label><label className="space-y-1 text-sm">Hesap etiketi<Input maxLength={100} value={accountDetails.account_name} onChange={(event) => setAccountDetails((current) => ({ ...current, account_name: event.target.value }))} required /></label><label className="space-y-1 text-sm sm:col-span-2">Hesap sahibi<Input maxLength={120} value={accountDetails.holder_name} onChange={(event) => setAccountDetails((current) => ({ ...current, holder_name: event.target.value }))} required /></label></div>
+        <div className="space-y-1 text-sm"><Label htmlFor="bank-account-iban">TR IBAN</Label><IbanInput id="bank-account-iban" value={accountDetails.iban} onChange={(iban) => setAccountDetails((current) => ({ ...current, iban }))}/></div>
+        <div className="flex flex-wrap gap-2"><Button type="submit" disabled={accountDetailsBusy}>{accountDetailsBusy ? "Kaydediliyor…" : "Hesap bilgilerini kaydet"}</Button><Button type="button" variant="outline" onClick={shareAccountDetails}><Share2/>Hesap bilgilerini paylaş</Button></div>
+        <p className="text-xs text-muted-foreground">Banka şifresi, kart güvenlik kodu veya doğrulama kodu istemiyoruz. Bu alanlar yalnızca cihazdaki şifreli kasada tutulur.</p>
+      </form>
+    </details>}
     <section className="space-y-4 rounded-3xl border border-primary/20 bg-card p-4 shadow-sm sm:p-5">
-      <div className="flex items-start gap-3"><div className="rounded-2xl bg-primary/10 p-3 text-primary"><Mail className="size-5"/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-primary">E-posta eki / banka ekstresi</p><h2 className="mt-1 text-lg font-semibold">Ekstre dosyasını içe aktar</h2><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Bankanın e-postayla gönderdiği PDF, CSV, OFX, QIF veya TSV/TXT ekini indirip seç. Okunabilen tarih, saat, yön, tutar, açıklama, taraf ve referans bilgileri çıkarılır; kaydetmeden önce örnek satırları kontrol et.</p></div></div>
+      <div className="flex items-start gap-3"><div className="rounded-2xl bg-primary/10 p-3 text-primary"><FileText className="size-5"/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-primary">Banka ekstresi / dekont dosyası</p><h2 className="mt-1 text-lg font-semibold">Ekstre dosyasını içe aktar</h2><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Bankadan indirdiğin PDF, CSV, OFX, QIF veya TSV/TXT ekstresini seç. Okunabilen tarih, saat, yön, tutar, açıklama, taraf ve referans bilgileri çıkarılır; kaydetmeden önce örnek satırları kontrol et.</p></div></div>
       <input ref={statementInput} type="file" accept=".csv,.tsv,.txt,.ofx,.qif,.pdf,text/csv,text/plain,application/x-ofx,application/pdf" className="sr-only" onChange={(event) => void inspectStatement(event.target.files?.[0])}/>
       <div className="flex flex-wrap items-center gap-2"><Button type="button" variant="secondary" onClick={() => statementInput.current?.click()} disabled={importBusy || !activeAccount}><Paperclip className="size-4"/>{statementFile ? "Başka ekstre seç" : "E-postadan indirdiğim dosyayı seç"}</Button>{statementFile && <span className="max-w-full truncate text-xs text-muted-foreground">{statementFile.name} · {(statementFile.size / 1024).toFixed(0)} KB</span>}</div>
       {statementError && <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">{statementError}</p>}
@@ -1136,23 +1122,12 @@ function BankPremium() {
         {statementRows.length > 100 && <p className="text-xs text-muted-foreground">Önizlemede ilk 100 satır gösteriliyor; {statementRows.length} satırın tamamı aktarılacak.</p>}
         <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="ghost" onClick={() => { setStatementFile(null); setStatementRows([]); setStatementError(""); if (statementInput.current) statementInput.current.value = ""; }}>Vazgeç</Button><Button type="button" onClick={() => void saveStatementImport()} disabled={importBusy || statementRows.length === 0}>{importBusy ? <RefreshCw className="size-4 animate-spin"/> : <Download className="size-4"/>}Hareketleri ve dosyayı şifreli kaydet</Button></div></div>}
       {bankDocuments.data?.length ? <div className="space-y-2 border-t pt-3"><p className="text-sm font-semibold">Bu cihazdaki ekstre arşivi</p>{bankDocuments.data.map((document) => <div key={document.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"><div className="flex min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-muted-foreground"/><div className="min-w-0"><p className="truncate text-sm font-medium">{document.file_name}</p><p className="text-[11px] text-muted-foreground">{formatDate(document.imported_at)} · {document.movement_count} yeni hareket</p></div></div><Button type="button" variant="ghost" size="sm" onClick={() => void downloadOriginalStatement(document.id)}><Download className="size-4"/>Dosyayı indir</Button></div>)}</div> : null}
-      <p className="text-[11px] leading-relaxed text-muted-foreground">Bu yöntem Gmail’e bağlanmaz: ekstre dosyasını sen seçersin; dosya ve işlemler bu cihazdaki kasaya şifreli kaydedilir, sunucuya yüklenmez.</p>
+      <p className="text-[11px] leading-relaxed text-muted-foreground">Ekstre ve işlem verileri bu cihazda işlenip şifreli kasaya kaydedilir; banka veya ödeme kuruluşu aracılığı yapılmaz.</p>
     </section>
-    <section className="space-y-4 rounded-3xl border border-sky-500/20 bg-card p-4 shadow-sm sm:p-5">
-      <div className="flex items-start gap-3"><div className="rounded-2xl bg-sky-500/10 p-3 text-sky-700 dark:text-sky-300"><Mail className="size-5"/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">İsteğe bağlı Google bağlantısı</p><h2 className="mt-1 text-lg font-semibold">Gönderdiğin hesap hareketi e-postasını tara</h2><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Yalnızca sen başlatınca, son 1 yıldaki Gönderilmiş klasöründe konu satırında “hesap hareketi” veya “hesap ekstresi” geçen iletiler incelenir. Gelen kutun ve diğer e-postaların taranmaz. Eşleşen e-postanın metni ve PDF ekleri bu cihazda geçici okunur; içerik sunucuya gönderilmez veya kaydedilmez. Bulunan alanları önizleyip istersen şifreli kasana kaydedersin.</p></div></div>
-      <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.05] p-3 text-xs leading-relaxed text-muted-foreground"><strong className="text-foreground">Google izninin kapsamı:</strong> `gmail.readonly` teknik olarak Gmail iletilerini okuma yetkisi verir; yalnızca banka iletilerini arama sınırı uygulamanın Gmail sorgusudur, Google izninin kendisi değildir. Bu uygulama e-posta göndermez, değiştirmez veya silmez. Erişimi Google Hesabı → Güvenlik → Üçüncü taraf uygulama bağlantılarından kaldırabilirsin.</div>
-      <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-background/60 p-3 text-sm leading-relaxed"><input type="checkbox" checked={gmailConsent} onChange={(event) => { setGmailConsent(event.target.checked); if (!event.target.checked) { setGmailRows([]); setGmailScannedCount(0); setGmailAttachmentCount(0); setGmailSkippedAttachmentCount(0); } }} className="mt-1 size-4 shrink-0 accent-primary"/><span><strong>Gmail taramasına açıkça izin veriyorum.</strong> Yalnızca hesabımdan gönderilmiş, konusu hesap hareketi/ekstre olan e-postanın ve PDF eklerinin bu cihazda geçici okunmasını; seçtiğim hareket alanlarının, kaydetmem halinde, şifreli kasama eklenmesini kabul ediyorum.</span></label>
-      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">İzin her tarama başlatışında Google penceresinde ayrıca onaylanır. Arka planda veya uygulama kapalıyken tarama yapılmaz.</p><Button type="button" onClick={() => void scanGmailForMovements()} disabled={!gmailConsent || gmailBusy || importBusy || !activeAccount}><Mail className="size-4"/>{gmailBusy ? "Gmail taranıyor…" : "Google ile onayla ve tara"}</Button></div>
-      {gmailRows.length > 0 && <div className="space-y-3 rounded-2xl border bg-background/60 p-3 sm:p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{gmailRows.length} olası hareket · {gmailScannedCount} ileti · {gmailAttachmentCount} PDF eki okundu</p><p className="text-xs text-muted-foreground">Önizlemede işlem tarihi, yön, gönderen/alıcı, işlem nedeni, tam açıklama, tutar, işlem sonrası bakiye, karşı taraf IBAN’ı ve referansı ayrı ayrı gösterilir. Alanlar belgede yoksa boş kalır, tahmin edilmez.</p></div><span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-xs text-amber-700 dark:text-amber-300">Önizleme · henüz kaydedilmedi</span></div>
-        {gmailSkippedAttachmentCount > 0 && <p className="rounded-lg border border-amber-500/20 bg-amber-500/[.04] p-2 text-xs text-muted-foreground">{gmailSkippedAttachmentCount} PDF eki okunamadı veya 8 MB sınırını aştı. Taranmış görüntü PDF’leri bu sürümde OCR ile okunmaz; dosyayı CSV/Excel/OFX olarak dışa aktarıp ekstre içe aktarmayı kullan.</p>}
-        <div className="max-h-[30rem] overflow-auto rounded-xl border"><table className="w-full min-w-[1600px] text-left text-xs"><thead className="sticky top-0 bg-muted text-muted-foreground"><tr><th className="p-2">Tarih / saat</th><th className="p-2">Yön</th><th className="p-2">Banka</th><th className="p-2">Kimden / kime</th><th className="p-2">İşlem tipi</th><th className="p-2">Nasıl / kanal</th><th className="p-2">Nerede / işyeri</th><th className="p-2">Neden / açıklama</th><th className="p-2 text-right">Tutar · döviz</th><th className="p-2 text-right">Ücret</th><th className="p-2 text-right">Bakiye</th><th className="p-2">Karşı taraf IBAN</th><th className="p-2">Referans</th><th className="p-2">Valör</th></tr></thead><tbody>{gmailRows.slice(0, 100).map((row, index) => <tr key={`${row.reference ?? row.raw_source_snippet}-${row.date}-${index}`} className="border-t align-top"><td className="whitespace-nowrap p-2">{formatDate(row.date)}</td><td className="whitespace-nowrap p-2">{row.direction === "incoming" ? "Gelen" : "Giden"}</td><td className="p-2">{row.bank_name || activeAccount?.bank_name || "—"}</td><td className="max-w-40 whitespace-normal break-words p-2">{row.counterparty || "E-postada belirtilmemiş"}</td><td className="max-w-36 whitespace-normal break-words p-2">{row.transaction_type || "—"}</td><td className="max-w-32 whitespace-normal break-words p-2">{row.channel || "—"}</td><td className="max-w-40 whitespace-normal break-words p-2">{row.location || "—"}</td><td className="max-w-64 whitespace-normal break-words p-2"><span>{row.transaction_reason || row.description || "—"}</span>{row.raw_source_snippet && <details className="mt-1"><summary className="cursor-pointer text-primary">Belge satırını aç</summary><pre className="mt-1 max-w-80 whitespace-pre-wrap break-words text-[10px] text-muted-foreground">{row.raw_source_snippet}</pre></details>}<details className="mt-1"><summary className="cursor-pointer text-primary">Ekstredeki diğer alanlar</summary><dl className="mt-1 space-y-1">{Object.entries(row.source_fields ?? {}).map(([label, value]) => <div key={label}><dt className="font-semibold">{label}</dt><dd className="whitespace-normal break-words">{value}</dd></div>)}</dl></details></td><td className="whitespace-nowrap p-2 text-right font-semibold">{formatTL(row.amount)}{row.currency ? ` ${row.currency}` : ""}</td><td className="whitespace-nowrap p-2 text-right">{typeof row.fee_amount === "number" ? formatTL(row.fee_amount) : "—"}</td><td className="whitespace-nowrap p-2 text-right">{row.balance_after === undefined ? "—" : formatTL(row.balance_after)}</td><td className="whitespace-nowrap p-2 font-mono">{row.counterparty_iban || "—"}</td><td className="whitespace-nowrap p-2 font-mono">{row.reference || "—"}</td><td className="whitespace-nowrap p-2">{row.value_date ? formatDate(row.value_date) : "—"}</td></tr>)}</tbody></table></div>
-        {gmailRows.length > 100 && <p className="text-xs text-muted-foreground">Önizlemede ilk 100 kayıt gösteriliyor; eşleşenlerin tamamı kaydedilecek.</p>}
-        <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="ghost" onClick={() => { setGmailRows([]); setGmailScannedCount(0); setGmailAttachmentCount(0); setGmailSkippedAttachmentCount(0); }}>Vazgeç</Button><Button type="button" onClick={() => void saveGmailImport()} disabled={importBusy || gmailRows.length === 0}>{importBusy ? <RefreshCw className="size-4 animate-spin"/> : <LockKeyhole className="size-4"/>}Kontrol ettim · şifreli kaydet</Button></div>
-      </div>}
-    </section>
+
     <section className="relative overflow-hidden rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
       <div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-emerald-400 via-primary to-indigo-500"/>
-      <div className="flex items-start gap-3 pl-1"><div className="rounded-xl bg-emerald-500/10 p-2.5 text-emerald-700 dark:text-emerald-300"><ShieldCheck className="size-5"/></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">Hesap sahibi özelinde · salt okunur</p><span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Banka transfer yetkisi yok</span></div><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Banka hesabına bağlanılmaz. Gmail taraması yalnızca sen açıkça izin verip başlattığında yapılır; uygulama kapalıyken çalışmaz. Kaydedilen finansal alanlar bu cihazdaki şifreli kasada kalır.</p></div></div>
+      <div className="flex items-start gap-3 pl-1"><div className="rounded-xl bg-emerald-500/10 p-2.5 text-emerald-700 dark:text-emerald-300"><ShieldCheck className="size-5"/></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">Hesap sahibi özelinde · salt okunur</p><span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Banka transfer yetkisi yok</span></div><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Bu bölüm kişisel gelir-gider ve cari takibi içindir; herhangi bir banka veya ödeme kuruluşu aracılığı yapmaz.</p></div></div>
     </section>
 
     <section className="relative overflow-hidden rounded-3xl border bg-card shadow-sm">
@@ -1169,6 +1144,10 @@ function BankPremium() {
           <div className="rounded-2xl bg-emerald-500/[0.07] p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Gelen</p><p className="num mt-1 truncate text-sm font-bold sm:text-base">{formatTL(incoming)}</p></div>
           <div className="rounded-2xl bg-rose-500/[0.07] p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">Çıkan</p><p className="num mt-1 truncate text-sm font-bold sm:text-base">{formatTL(outgoing)}</p></div>
           <div className="rounded-2xl bg-indigo-500/[0.07] p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">İşlem</p><p className="num mt-1 text-sm font-bold sm:text-base">{rows.length} kayıt</p></div>
+        </div>
+        <div className="space-y-2 rounded-2xl border bg-background/60 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Aylık harcama sınırı</h3><p className="text-xs text-muted-foreground">Yalnızca bu cihazda saklanır; banka bağlantısı veya otomatik ödeme yoktur.</p></div><div className="flex items-center gap-2"><Label htmlFor="bank-monthly-budget" className="sr-only">Aylık harcama sınırı (TL)</Label><Input id="bank-monthly-budget" inputMode="decimal" aria-label="Aylık harcama sınırı TL" placeholder="Örn. 25.000" value={monthlyBudget} onChange={(event) => updateMonthlyBudget(event.target.value)} disabled={month === "all"} className="h-9 w-32"/><span className="text-xs text-muted-foreground">TL</span></div></div>
+          {month === "all" ? <p className="text-xs text-muted-foreground">Bütçe takibi için belirli bir ay seç.</p> : budgetValue > 0 && Number.isFinite(budgetValue) ? <><div role="progressbar" aria-label="Aylık bütçe kullanımı" aria-valuemin={0} aria-valuemax={100} aria-valuenow={budgetProgress} className="h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full transition-[width] ${budgetProgress >= 100 ? "bg-destructive" : "bg-primary"}`} style={{ width: `${budgetProgress}%` }}/></div><p className="flex flex-wrap justify-between gap-1 text-xs"><span>{formatTL(outgoing)} / {formatTL(budgetValue)} harcandı ({budgetProgress}%)</span><span className={outgoing > budgetValue ? "font-semibold text-destructive" : "text-muted-foreground"}>{outgoing > budgetValue ? `${formatTL(outgoing - budgetValue)} sınır aşıldı` : `${formatTL(budgetValue - outgoing)} kullanılabilir`}</span></p></> : <p className="text-xs text-muted-foreground">Aylık sınırı girince harcamalarını bu hesap ve ay için takip edebilirsin.</p>}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <p className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="size-3.5"/>PDF bu cihazda oluşturulur, Supabase’e yüklenmez.</p>
@@ -1203,12 +1182,12 @@ function BankPremium() {
     </div>
     <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><DebouncedSearchInput aria-label="Hareketlerde ara" placeholder="Kişi veya açıklamada ara" value={search} onValueChange={setSearch} className="h-11 rounded-xl pl-9"/></div>
     {displayedRows.map((row) => <article key={row.id} className="flex items-start justify-between gap-3 rounded-2xl border bg-card p-4 shadow-sm">
-      <div className="flex min-w-0 gap-3"><div className={"mt-0.5 rounded-xl p-2 " + (row.direction === "incoming" ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600")}>{row.direction === "incoming" ? <ArrowDownLeft className="size-4"/> : <ArrowUpRight className="size-4"/>}</div><div className="min-w-0"><p className="truncate font-medium">{row.counterparty || (row.source === "open_banking" ? "Karşı taraf banka verisinde yok" : row.direction === "incoming" ? "Gelen para" : "Çıkan para")}</p><p className="mt-1 text-xs text-muted-foreground">{formatDate(row.date)} · {row.direction === "incoming" ? "Kimden" : "Kime"}{row.status && row.status !== "completed" ? ` · ${row.status}` : ""}{row.source === "open_banking" ? " · Bankadan eşitlendi" : row.source === "email_attachment" ? " · Ekstre dosyasından" : row.source === "email_auto" ? " · Gmail taraması" : ""}</p>{row.description && <p className="mt-2 break-words text-sm text-muted-foreground">{row.description}</p>}{row.reference && <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">Ref: {row.reference}</p>}</div></div>
+      <div className="flex min-w-0 gap-3"><div className={"mt-0.5 rounded-xl p-2 " + (row.direction === "incoming" ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600")}>{row.direction === "incoming" ? <ArrowDownLeft className="size-4"/> : <ArrowUpRight className="size-4"/>}</div><div className="min-w-0"><p className="truncate font-medium">{row.counterparty || (row.source === "open_banking" ? "Karşı taraf banka verisinde yok" : row.direction === "incoming" ? "Gelen para" : "Çıkan para")}</p><p className="mt-1 text-xs text-muted-foreground">{formatDate(row.date)} · {row.direction === "incoming" ? "Kimden" : "Kime"}{row.status && row.status !== "completed" ? ` · ${row.status}` : ""}{row.source === "open_banking" ? " · Bankadan eşitlendi" : row.source?.startsWith("email_") ? " · Önceki içe aktarma" : ""}</p>{row.description && <p className="mt-2 break-words text-sm text-muted-foreground">{row.description}</p>}{row.reference && <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">Ref: {row.reference}</p>}</div></div>
       <div className="flex shrink-0 items-start gap-1"><span className={"num pt-1 text-right text-sm font-semibold " + (row.direction === "incoming" ? "text-emerald-600" : "text-rose-600")}>{row.direction === "incoming" ? "+" : "−"}{formatTL(row.amount)}</span><Button variant="ghost" size="icon" aria-label="Hareket ayrıntılarını aç" title="Hareket ayrıntıları" onClick={() => setSelectedMovementId(row.id)}><Eye className="size-4"/></Button><Button variant="ghost" size="icon" aria-label={`${APP_NAME} hareket belgesini indir`} title={`${APP_NAME} belgesi (resmi banka dekontu değildir)`} onClick={() => void downloadSahaReceipt(row)}><FileDown className="size-4"/></Button><Button variant="ghost" size="icon" aria-label="Hareketi kalıcı sil" title="Kalıcı sil" disabled={remove.isPending} onClick={() => remove.mutate(row.id)}><Trash2 className="size-4"/></Button></div>
     </article>)}
     {!displayedRows.length && !records.isLoading && !records.error && (rows.length ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Aramanla eşleşen hareket yok.</p> : <div className="rounded-2xl border border-dashed bg-card/60 px-5 py-10 text-center"><div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><WalletCards className="size-6"/></div><p className="mt-3 font-semibold">Bu ay için hareket yok</p><p className="mt-1 text-sm text-muted-foreground">İlk gelen veya çıkan para kaydını ekleyebilirsin.</p><Button className="mt-4" variant="secondary" onClick={() => setAdding(true)}><Plus/>Hareket ekle</Button></div>)}
     </div>
-    {selectedMovementId && (() => { const row = records.data?.find((item) => item.id === selectedMovementId); if (!row) return null; const fields: Array<[string, string | undefined]> = [["İşlem tarihi ve saati", formatDate(row.date)], ["Valör tarihi", row.value_date ? formatDate(row.value_date) : undefined], [row.direction === "incoming" ? "Kimden / gönderen" : "Nereye / alıcı", row.counterparty], ["Tutar · para birimi", `${formatTL(row.amount)}${row.currency ? ` · ${row.currency}` : ""}`], ["İşlem nedeni", row.transaction_reason], ["Açıklama", row.description], ["İşlem tipi", row.transaction_type], ["İşlem kanalı / nasıl yapıldı", row.channel], ["İşlem yeri / işyeri", row.location], ["İşlem ücreti / komisyon", typeof row.fee_amount === "number" ? formatTL(row.fee_amount) : undefined], ["Ekstredeki işlem durumu", row.status], ["İşlem sonrası bakiye", row.balance_after === undefined ? undefined : formatTL(row.balance_after)], ["Karşı taraf IBAN", row.counterparty_iban], ["Banka", row.bank_name ?? activeAccount?.bank_name], ["Referans / dekont no", row.reference], ["Kayıt kaynağı", row.source === "email_attachment" ? "Elle seçilen ekstre eki" : row.source === "email_auto" ? "Google Gmail taraması" : row.source === "manual" ? "Elle giriş" : row.source ?? "—"]]; fields.push(["Kaynak ekstre / dekont dosyası", row.source_document_name]); for (const [label, value] of Object.entries(row.source_fields ?? {})) fields.push([`Belgedeki ek alan · ${label}`, value]); return <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedMovementId(null); }}><section role="dialog" aria-modal="true" aria-labelledby="movement-details-title" className="max-h-[88dvh] w-full max-w-xl space-y-4 overflow-y-auto rounded-t-3xl border bg-background p-5 shadow-2xl sm:rounded-3xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Hesap hareketi · belgede bulunan alanlar</p><h2 id="movement-details-title" className="mt-1 text-xl font-bold">{row.direction === "incoming" ? "Gelen hareket" : "Giden hareket"} · {formatTL(row.amount)}</h2></div><Button variant="outline" onClick={() => setSelectedMovementId(null)}>Kapat</Button></div><dl className="grid gap-2 sm:grid-cols-2">{fields.map(([label, value]) => <div key={label} className="min-w-0 rounded-xl border bg-card p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-sm font-medium">{value || "Belgede belirtilmemiş"}</dd></div>)}</dl>{row.raw_source_snippet && <details className="rounded-xl border p-3"><summary className="cursor-pointer text-sm font-medium">Belgeden alınan tam işlem satırını göster</summary><pre className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{row.raw_source_snippet}</pre></details>}<p className="text-xs leading-relaxed text-muted-foreground">Alanlar banka belgesinde bulunan metinden çıkarılır. Belge bir bilgiyi içermiyorsa boş bırakılır; uygulama bu bilgiyi tahmin edip banka verisi gibi göstermez. Oluşturulan rapor resmi banka dekontu değildir.</p></section></div>; })()}
+    {selectedMovementId && (() => { const row = records.data?.find((item) => item.id === selectedMovementId); if (!row) return null; const fields: Array<[string, string | undefined]> = [["İşlem tarihi ve saati", formatDate(row.date)], ["Valör tarihi", row.value_date ? formatDate(row.value_date) : undefined], [row.direction === "incoming" ? "Kimden / gönderen" : "Nereye / alıcı", row.counterparty], ["Tutar · para birimi", `${formatTL(row.amount)}${row.currency ? ` · ${row.currency}` : ""}`], ["İşlem nedeni", row.transaction_reason], ["Açıklama", row.description], ["İşlem tipi", row.transaction_type], ["İşlem kanalı / nasıl yapıldı", row.channel], ["İşlem yeri / işyeri", row.location], ["İşlem ücreti / komisyon", typeof row.fee_amount === "number" ? formatTL(row.fee_amount) : undefined], ["Ekstredeki işlem durumu", row.status], ["İşlem sonrası bakiye", row.balance_after === undefined ? undefined : formatTL(row.balance_after)], ["Karşı taraf IBAN", row.counterparty_iban], ["Banka", row.bank_name ?? activeAccount?.bank_name], ["Referans / dekont no", row.reference], ["Kayıt kaynağı", row.source?.startsWith("email_") ? "Önceki içe aktarma" : row.source === "manual" ? "Elle giriş" : row.source ?? "—"]]; fields.push(["Kaynak ekstre / dekont dosyası", row.source_document_name]); for (const [label, value] of Object.entries(row.source_fields ?? {})) fields.push([`Belgedeki ek alan · ${label}`, value]); return <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedMovementId(null); }}><section role="dialog" aria-modal="true" aria-labelledby="movement-details-title" className="max-h-[88dvh] w-full max-w-xl space-y-4 overflow-y-auto rounded-t-3xl border bg-background p-5 shadow-2xl sm:rounded-3xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Hesap hareketi · belgede bulunan alanlar</p><h2 id="movement-details-title" className="mt-1 text-xl font-bold">{row.direction === "incoming" ? "Gelen hareket" : "Giden hareket"} · {formatTL(row.amount)}</h2></div><Button variant="outline" onClick={() => setSelectedMovementId(null)}>Kapat</Button></div><dl className="grid gap-2 sm:grid-cols-2">{fields.map(([label, value]) => <div key={label} className="min-w-0 rounded-xl border bg-card p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-sm font-medium">{value || "Belgede belirtilmemiş"}</dd></div>)}</dl>{row.raw_source_snippet && <details className="rounded-xl border p-3"><summary className="cursor-pointer text-sm font-medium">Belgeden alınan tam işlem satırını göster</summary><pre className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{row.raw_source_snippet}</pre></details>}<p className="text-xs leading-relaxed text-muted-foreground">Alanlar banka belgesinde bulunan metinden çıkarılır. Belge bir bilgiyi içermiyorsa boş bırakılır; uygulama bu bilgiyi tahmin edip banka verisi gibi göstermez. Oluşturulan rapor resmi banka dekontu değildir.</p></section></div>; })()}
     {biometricSetupOpen && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setBiometricSetupOpen(false); setBiometricPassphrase(""); } }}><section role="dialog" aria-modal="true" aria-labelledby="vault-biometric-title" className="w-full max-w-sm space-y-4 rounded-2xl border bg-background p-5 shadow-2xl"><div className="flex items-center gap-3"><span className="rounded-xl bg-primary/10 p-2 text-primary"><Fingerprint/></span><div><h2 id="vault-biometric-title" className="font-semibold">Biyometrik kasa açma</h2><p className="text-xs text-muted-foreground">Bu cihazda güvenli biçimde etkinleştir</p></div></div><p className="text-sm leading-relaxed text-muted-foreground">Parolan WebAuthn PRF ile üretilen cihaz anahtarı altında şifrelenir. Biyometri, bu anahtarı cihazda serbest bırakır; parolan sunucuya gönderilmez.</p><div className="space-y-2"><Label htmlFor="vault-bio-pass">Kasa parolanı doğrula</Label><Input id="vault-bio-pass" type="password" autoComplete="current-password" value={biometricPassphrase} onChange={(event) => setBiometricPassphrase(event.target.value)} /></div><div className="flex gap-2"><Button variant="outline" className="flex-1" onClick={() => { setBiometricSetupOpen(false); setBiometricPassphrase(""); }}>İptal</Button><Button className="flex-1" disabled={vaultBusy || !biometricPassphrase} onClick={() => { void vault.enableBiometric(biometricPassphrase).then(() => { toast.success("Bu cihaz için biyometrik kasa açma etkinleştirildi."); setBiometricSetupOpen(false); setBiometricPassphrase(""); }).catch((error) => toast.error(error instanceof Error ? error.message : "Biyometri etkinleştirilemedi.")); }}><Fingerprint/>Etkinleştir</Button></div></section></div>}
   </div>;
 }

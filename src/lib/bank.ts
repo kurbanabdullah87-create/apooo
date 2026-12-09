@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { isPositiveAmount, safeJsonParse, sanitizeText } from "@/lib/security/appGuard";
+import { isPositiveAmount, isValidTurkishIban, safeJsonParse, sanitizeText } from "@/lib/security/appGuard";
 import type { ImportedBankMovement } from "@/lib/bank-statement";
 
 export type BankDirection = "incoming" | "outgoing";
@@ -44,6 +44,8 @@ export interface BankAccountOption {
   bank_name: string;
   account_name: string;
   currency: string;
+  holder_name?: string;
+  iban?: string;
   account_kind?: "personal" | "business" | "ledger";
 }
 export interface BankDocument {
@@ -423,6 +425,20 @@ export function useBankAccounts(ownerId: string | null | undefined, unlocked: bo
   });
 }
 
+export async function updateBankAccountDetails(ownerId: string, accountId: string, details: { bank_name: string; account_name: string; holder_name: string; iban: string }) {
+  const bankName = sanitizeText(details.bank_name).trim().slice(0, 100);
+  const accountName = sanitizeText(details.account_name).trim().slice(0, 100);
+  const holderName = sanitizeText(details.holder_name).trim().slice(0, 120);
+  const iban = details.iban.replace(/\s+/g, "").toLocaleUpperCase("en-US");
+  if (!bankName || !accountName || !holderName) throw new Error("Banka, hesap etiketi ve hesap sahibi zorunludur.");
+  if (iban && !isValidTurkishIban(iban)) throw new Error("Geçerli bir TR IBAN girin.");
+  const vault = await readVault(ownerId);
+  const account = vault.accounts.find((item) => item.id === accountId);
+  if (!account || account.account_kind === "ledger") throw new Error("Düzenlenebilir banka hesabı bulunamadı.");
+  Object.assign(account, { bank_name: bankName, account_name: accountName, holder_name: holderName, iban });
+  await writeVault(ownerId, vault);
+}
+
 export function useBankMovements(ownerId: string | null | undefined, accountId: string | null | undefined, unlocked: boolean) {
   return useQuery({
     queryKey: ["bank-movements", ownerId, accountId, unlocked], enabled: Boolean(ownerId && accountId && unlocked), staleTime: 0,
@@ -578,51 +594,6 @@ export async function importBankStatementFile(ownerId: string, accountId: string
 }
 
 /** Store only extracted transaction fields in the already encrypted, device-local vault. */
-export async function importEmailBankMovements(ownerId: string, accountId: string, rows: ImportedBankMovement[], includePossibleDuplicates = false) {
-  const { data: auth, error } = await supabase.auth.getUser();
-  if (error || auth.user?.id !== ownerId) throw new Error("Oturum değişti. Yeniden giriş yap.");
-  if (rows.length === 0) return { importedCount: 0, duplicateCount: 0 };
-  const vault = await readVault(ownerId);
-  const account = vault.accounts.find((candidate) => candidate.id === accountId);
-  if (!account) throw new Error("Aktarım hesabı bulunamadı.");
-  const existing = new Set(vault.transactions.map((row) => bankMovementFingerprint(row.account_id, row)));
-  const seenInEmail = new Set<string>();
-  const now = new Date().toISOString();
-  let importedCount = 0;
-  for (const row of rows) {
-    const reference = row.reference?.trim().toLocaleLowerCase("tr-TR");
-    if (!(row.amount > 0) || !Number.isFinite(row.amount) || !row.date || !["incoming", "outgoing"].includes(row.direction)) continue;
-    const fingerprint = bankMovementFingerprint(account.id, row);
-    if (seenInEmail.has(fingerprint)) continue;
-    seenInEmail.add(fingerprint);
-    if (existing.has(fingerprint) && (reference || !includePossibleDuplicates)) continue;
-    existing.add(fingerprint);
-    vault.transactions.unshift({
-      id: crypto.randomUUID(), owner_id: ownerId, account_id: account.id,
-      direction: row.direction, amount: row.amount, date: row.date,
-      counterparty: row.counterparty.slice(0, 120), description: row.description.slice(0, 500),
-      ...(reference ? { reference: reference.slice(0, 120) } : {}),
-      ...(row.balance_after !== undefined && Number.isFinite(row.balance_after) ? { balance_after: row.balance_after } : {}),
-      ...(row.counterparty_iban ? { counterparty_iban: row.counterparty_iban.slice(0, 64) } : {}),
-      ...(row.transaction_reason ? { transaction_reason: row.transaction_reason.slice(0, 300) } : {}),
-      ...(row.transaction_type ? { transaction_type: row.transaction_type.slice(0, 120) } : {}),
-      ...(row.channel ? { channel: row.channel.slice(0, 120) } : {}),
-      ...(row.location ? { location: row.location.slice(0, 160) } : {}),
-      ...(row.fee_amount !== undefined && Number.isFinite(row.fee_amount) ? { fee_amount: row.fee_amount } : {}),
-      ...(row.currency ? { currency: row.currency.slice(0, 8) } : {}),
-      ...(row.value_date ? { value_date: row.value_date.slice(0, 40) } : {}),
-      ...(row.source_fields ? { source_fields: Object.fromEntries(Object.entries(row.source_fields).slice(0, 30).map(([key, value]) => [key.slice(0, 80), value.slice(0, 500)])) } : {}),
-      ...(row.source_document_name ? { source_document_name: row.source_document_name.slice(0, 180) } : {}),
-      ...(row.bank_name ? { bank_name: row.bank_name.slice(0, 120) } : { bank_name: account.bank_name }),
-      ...(row.raw_source_snippet ? { raw_source_snippet: row.raw_source_snippet.slice(0, 4000) } : {}),
-      status: "completed", source: row.source_document_name ? "email_attachment" : "email_auto", created_at: now,
-    });
-    importedCount++;
-  }
-  if (importedCount) await writeVault(ownerId, vault);
-  return { importedCount, duplicateCount: rows.length - importedCount };
-}
-
 export function bankMovementFingerprint(accountId: string, row: Pick<BankMovement, "reference" | "date" | "direction" | "amount" | "counterparty" | "description">) {
   const normalize = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
   const reference = row.reference?.trim();

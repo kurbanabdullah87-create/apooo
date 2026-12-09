@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { LockKeyhole, Fingerprint } from "lucide-react";
+import { LockKeyhole, Fingerprint, Delete, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { getPinLockout, verifyPin, verifyBiometric } from "@/lib/device-lock";
+import { getPinLockout, verifyPin, verifyPattern, verifyBiometric } from "@/lib/device-lock";
+import { PatternGrid } from "@/components/app/PatternGrid";
 import { APP_NAME } from "@/config/app";
 import { supabase } from "@/integrations/supabase/client";
 import { clearClientStorage } from "@/lib/security/appGuard";
@@ -12,12 +12,19 @@ export function DeviceLock({ user }: { user: string }) {
   const [error, setError] = useState("");
   const [bio, setBio] = useState(false);
   const [remaining, setRemaining] = useState(0);
+  const [pattern, setPattern] = useState("");
+  const [patternMode, setPatternMode] = useState(false);
+  const [patternAvailable, setPatternAvailable] = useState(false);
+  const [verified, setVerified] = useState(false);
   useEffect(() => {
     function enable() {
       setBio(Boolean(localStorage.getItem("saha-biometric:" + user)));
+      setPatternAvailable(Boolean(localStorage.getItem("saha-pattern:" + user)));
+      setPatternMode(Boolean(localStorage.getItem("saha-pattern:" + user)));
       setLocked(
         Boolean(
           localStorage.getItem("saha-lock:" + user) ||
+          localStorage.getItem("saha-pattern:" + user) ||
           localStorage.getItem("saha-biometric:" + user),
         ),
       );
@@ -43,6 +50,7 @@ export function DeviceLock({ user }: { user: string }) {
     return () => window.clearInterval(timer);
   }, [user]);
   if (!locked) return null;
+  const unlock = () => { setVerified(true); window.setTimeout(() => { setLocked(false); setPin(""); setPattern(""); setError(""); setVerified(false); }, 500); };
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background p-6">
       <form
@@ -53,32 +61,30 @@ export function DeviceLock({ user }: { user: string }) {
             setError(`${remaining} saniye sonra tekrar deneyin.`);
             return;
           }
-          if (await verifyPin(user, pin)) {
-            setLocked(false);
-            setPin("");
-            setError("");
+          if (patternMode ? await verifyPattern(user, pattern) : await verifyPin(user, pin)) {
+            unlock();
           } else {
             const lockout = getPinLockout(user);
             setRemaining(Math.ceil(lockout.remainingMs / 1000));
-            setError(lockout.remainingMs > 0 ? `${Math.ceil(lockout.remainingMs / 1000)} saniye kilitlendi.` : "PIN hatalı");
+            setError(lockout.remainingMs > 0 ? `${Math.ceil(lockout.remainingMs / 1000)} saniye kilitlendi.` : patternMode ? "Desen eşleşmedi" : "PIN hatalı");
           }
         }}
       >
-        <LockKeyhole className="mx-auto size-10 text-primary" />
+        <div className={`pin-success-ring mx-auto grid size-16 place-items-center rounded-full border-2 transition-all duration-300 ${verified ? "is-verified scale-110 border-emerald-500 bg-emerald-500/15 text-emerald-500" : "border-primary/30 bg-primary/10 text-primary"}`}>{verified ? <Check className="size-7 animate-in zoom-in duration-300"/> : <LockKeyhole className="size-7"/>}</div>
         <h2 className="text-2xl font-bold">{APP_NAME} kilitli</h2>
-        <Input
-          aria-label="Kilit PIN kodu"
-          type="password"
-          inputMode="numeric"
-          maxLength={4}
-          value={pin}
-          onChange={(e) => setPin(e.target.value)}
-          autoFocus
-        />
+        {patternMode ? <div className="space-y-3"><PatternGrid value={pattern} onChange={(next) => { setPattern(next); setError(""); }} disabled={remaining > 0 || verified} label="Kilidi açma deseni" tone={verified ? "success" : error ? "error" : "neutral"}/><Button type="button" variant="ghost" onClick={() => { setPattern(""); setError(""); }}>Deseni temizle</Button></div> : <div className="mx-auto w-full max-w-[18rem] space-y-4">
+          <div role="group" aria-label="Girilen PIN haneleri" className={`pin-code-sequence relative grid grid-cols-4 gap-3 ${verified ? "is-verified" : ""}`}>
+            {Array.from({ length: 4 }, (_, index) => <span key={index} aria-label={pin[index] ? "Hane girildi" : "Boş hane"} style={{ animationDelay: `${index * 70}ms` }} className={`pin-digit grid h-14 place-items-center rounded-xl border-2 text-2xl font-bold transition-colors ${error ? "border-destructive bg-destructive/10 text-destructive" : pin.length === 4 ? "border-primary bg-primary/10 text-primary" : "border-border bg-card"}`}>{pin[index] ? "•" : ""}</span>)}
+          </div>
+          <div role="group" aria-label="Güvenli sayısal PIN tuş takımı" className="grid grid-cols-3 gap-2">
+            {["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "delete"].map((key) => <Button key={key} type="button" variant="secondary" disabled={remaining > 0 || (key !== "delete" && key !== "clear" && pin.length >= 4)} aria-label={key === "delete" ? "Son haneyi sil" : key === "clear" ? "PIN'i temizle" : `PIN ${key}`} className="h-12 rounded-xl text-lg" onClick={() => { setError(""); setPin((value) => key === "delete" ? value.slice(0, -1) : key === "clear" ? "" : value.length < 4 ? value + key : value); }}>{key === "delete" ? <Delete className="size-4"/> : key === "clear" ? "C" : key}</Button>)}
+          </div>
+        </div>}
         <p className="text-destructive text-sm">{error}</p>
-        <Button type="submit" className="w-full" disabled={remaining > 0}>
-          {remaining > 0 ? `Tekrar dene (${remaining} sn)` : "Kilidi aç"}
+        <Button type="submit" className="w-full" disabled={remaining > 0 || verified || (patternMode ? pattern.length < 4 : pin.length !== 4)}>
+          {remaining > 0 ? `Tekrar dene (${remaining} sn)` : verified ? "Doğrulandı" : "Kilidi aç"}
         </Button>
+        {patternAvailable && <Button type="button" variant="ghost" className="w-full" onClick={() => { setPatternMode(!patternMode); setPattern(""); setPin(""); setError(""); }}>{patternMode ? "PIN ile devam et" : "Desen ile devam et"}</Button>}
         {bio && (
           <Button
             type="button"

@@ -19,6 +19,8 @@ import { getLiveCurrencyRates } from "@/lib/currency.functions";
 import { useRecords } from "@/lib/work";
 import { CodeScanner } from "@/components/app/CodeScanner";
 import { calculatePeriodFinance, periodDateBounds, type FinancePeriod } from "@/lib/finance-period";
+import { AnimatedNumber } from "@/components/app/AnimatedNumber";
+import { SwipeActionRow } from "@/components/app/SwipeActionRow";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
 import { useUpcomingInstallments } from "@/lib/reminders";
@@ -346,9 +348,9 @@ function Panel() {
           <button type="button" onClick={() => setScannerOpen(true)} className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-secondary text-sm font-medium transition-transform active:scale-95"><QrCode className="size-7 text-primary"/>QR Tara</button>
         </div></div>
       </section>
-      {!focusMode && <section aria-label="Hesaplama aracı"><Link to="/hesaplayici" className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-semibold transition hover:border-primary/40 hover:bg-primary/5"><WalletCards className="size-4 text-primary"/>Maliyet hesaplayıcı</Link></section>}
+      {!focusMode && <section aria-label="Araçlar" className="flex flex-wrap gap-2"><Link to="/hesaplayici" className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-semibold transition hover:border-primary/40 hover:bg-primary/5"><WalletCards className="size-4 text-primary"/>Maliyet hesaplayıcı</Link><Link to="/muzik" className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-semibold transition hover:border-primary/40 hover:bg-primary/5"><Music2 className="size-4 text-primary"/>Müzik çalar</Link></section>}
       {!focusMode && <section className="dashboard-reveal rounded-2xl border bg-card p-4"><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-semibold">Son Hareketler</h2><p className="text-xs text-muted-foreground">İşler, tahsilatlar ve giderler</p></div><Link to="/isler" className="flex items-center gap-1 text-xs font-semibold text-primary">Tümünü gör <ArrowUpRight className="size-3.5"/></Link></div>
-        {data.activity.length ? <ul className="animate-in slide-in-from-bottom-2 space-y-1 duration-300">{data.activity.map((item) => <li key={`${item.kind}-${item.id}`} className="flex items-center gap-3 rounded-xl px-2 py-2"><span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${activityTone(item.kind)}`}>{item.kind === "job" ? <HardHat className="size-4"/> : item.kind === "expense" ? <TrendingDown className="size-4"/> : <Wallet className="size-4"/>}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{item.title}</p><p className="flex items-center gap-1 text-[10px] text-muted-foreground"><Clock3 className="size-3"/>{relativeTime(item.date)}</p></div><span className={`num whitespace-nowrap text-xs font-semibold ${item.kind === "expense" ? "text-destructive" : "text-foreground"}`}>{item.kind === "expense" ? "−" : item.kind === "job" ? "" : "+"}{formatTL(item.amount)}</span></li>)}</ul> : <div className="dashboard-empty-state"><span className="dashboard-empty-icon"><ClipboardList className="size-5"/></span><div><p className="font-semibold">Henüz hareket yok</p><p className="mt-1 text-sm text-muted-foreground">İlk iş, tahsilat veya gider kaydınızı eklediğinizde burada görünecek.</p></div></div>}
+        {data.activity.length ? <ul className="dashboard-stagger-list space-y-1">{data.activity.map((item) => <SwipeActionRow key={`${item.kind}-${item.id}`} label="Aç" onAction={() => void navigate({ to: item.kind === "job" ? "/isler" : item.kind === "expense" ? "/giderler" : "/cari" })}><span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${activityTone(item.kind)}`}>{item.kind === "job" ? <HardHat className="size-4"/> : item.kind === "expense" ? <TrendingDown className="size-4"/> : <Wallet className="size-4"/>}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{item.title}</p><p className="flex items-center gap-1 text-[10px] text-muted-foreground"><Clock3 className="size-3"/>{relativeTime(item.date)}</p></div><span className={`num whitespace-nowrap text-xs font-semibold ${item.kind === "expense" ? "text-destructive" : "text-foreground"}`}>{item.kind === "expense" ? "−" : item.kind === "job" ? "" : "+"}{formatTL(item.amount)}</span></SwipeActionRow>)}</ul> : <div className="dashboard-empty-state"><span className="dashboard-empty-icon"><ClipboardList className="size-5"/></span><div><p className="font-semibold">Henüz hareket yok</p><p className="mt-1 text-sm text-muted-foreground">İlk iş, tahsilat veya gider kaydınızı eklediğinizde burada görünecek.</p></div></div>}
       </section>}
       {data.overdue.length > 0 && (
         <div className="rounded-2xl border border-destructive/50 bg-destructive/10 p-4">
@@ -457,7 +459,7 @@ function activityTone(kind: string) { return kind === "job" ? "bg-sky-500/10 tex
 function SummaryCard({ label, value, helper, tone }: { label: string; value: number; helper: string; tone: string }) {
   return <div className="dashboard-stat-card min-w-0 rounded-2xl border bg-background/70 p-3 sm:p-4">
     <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-    <p className={`num mt-2 break-words text-xl font-bold sm:text-2xl ${tone}`}>{formatTL(value)}</p>
+    <p className={`num mt-2 break-words text-xl font-bold sm:text-2xl ${tone}`}><AnimatedNumber value={formatTL(value)} /></p>
     <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{helper}</p>
   </div>;
 }

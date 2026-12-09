@@ -13,6 +13,11 @@ export async function savePin(user: string, pin: string) {
     JSON.stringify({ salt, hash: await hashPin(pin, salt) }),
   );
 }
+export async function savePattern(user: string, pattern: string) {
+  if (!/^(?:[0-8]){4,9}$/.test(pattern) || new Set(pattern).size !== pattern.length) throw new Error("Desen en az 4 farklı noktadan oluşmalı");
+  const salt = crypto.randomUUID();
+  localStorage.setItem(`saha-pattern:${user}`, JSON.stringify({ salt, hash: await hashPin(pattern, salt) }));
+}
 const pinLockKey = (user: string) => `saha-pin-lock:${user}`;
 export function getPinLockout(user: string) {
   try {
@@ -27,6 +32,19 @@ export async function verifyPin(user: string, pin: string) {
   let data: PinRecord | null = null;
   try { data = JSON.parse(localStorage.getItem("saha-lock:" + user) ?? "null") as PinRecord | null; } catch { /* Treat damaged local state as a failed attempt. */ }
   const valid = Boolean(data && typeof data.salt === "string" && typeof data.hash === "string" && (await hashPin(pin, data.salt)) === data.hash);
+  if (valid) { localStorage.removeItem(pinLockKey(user)); return true; }
+  const failures = state.failures + 1;
+  const until = failures >= 5 ? Date.now() + Math.min(15 * 60_000, 60_000 * 2 ** Math.floor((failures - 5) / 2)) : 0;
+  localStorage.setItem(pinLockKey(user), JSON.stringify({ failures, until }));
+  return false;
+}
+export async function verifyPattern(user: string, pattern: string) {
+  const state = getPinLockout(user);
+  if (state.remainingMs > 0) return false;
+  type Record = { salt?: unknown; hash?: unknown };
+  let data: Record | null = null;
+  try { data = JSON.parse(localStorage.getItem(`saha-pattern:${user}`) ?? "null") as Record | null; } catch { /* damaged state is a failed attempt */ }
+  const valid = Boolean(data && typeof data.salt === "string" && typeof data.hash === "string" && (await hashPin(pattern, data.salt)) === data.hash);
   if (valid) { localStorage.removeItem(pinLockKey(user)); return true; }
   const failures = state.failures + 1;
   const until = failures >= 5 ? Date.now() + Math.min(15 * 60_000, 60_000 * 2 ** Math.floor((failures - 5) / 2)) : 0;

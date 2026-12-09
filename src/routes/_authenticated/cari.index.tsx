@@ -7,7 +7,7 @@ import { SwipeRow } from "@/components/app/SwipeRow";
 import { CustomerForm } from "@/components/app/forms/CustomerForm";
 import { useCustomers, useTransactions, useUndoableDelete } from "@/lib/data";
 import { customerBalance, formatTL, overdueAmount } from "@/lib/finance";
-import { pageHead, useRecords } from "@/lib/work";
+import { pageHead } from "@/lib/work";
 import { useMe } from "@/hooks/use-me";
 import type { Tx } from "@/lib/finance";
 
@@ -16,12 +16,10 @@ export const Route = createFileRoute("/_authenticated/cari/")({
   component: CariList,
 });
 
-function CariList() {
+export function CariList() {
   const customers = useCustomers();
   const txs = useTransactions();
-  const jobs = useRecords("job");
   const transactionRows = txs.data;
-  const jobRows = jobs.data;
   const me = useMe();
   const del = useUndoableDelete("customers");
   const [open, setOpen] = useState(false);
@@ -55,26 +53,17 @@ function CariList() {
         bucket.push(tx);
         transactionsByCustomer.set(tx.customer_id, bucket);
       }
-      const jobsByCustomer = new Map<string, { count: number; lastActivity: string }>();
-      for (const job of jobRows ?? []) {
-        const customerId = String(job.payload.customer_id ?? "");
-        if (!customerId || job.payload.status === "İptal") continue;
-        const activity = String(job.payload.completed_at ?? job.payload.date ?? job.created_at).slice(0, 10);
-        const current = jobsByCustomer.get(customerId);
-        jobsByCustomer.set(customerId, { count: (current?.count ?? 0) + 1, lastActivity: !current || activity > current.lastActivity ? activity : current.lastActivity });
-      }
       return (customers.data ?? [])
         .filter(c => !q || c.name.toLocaleLowerCase("tr-TR").includes(q.toLocaleLowerCase("tr-TR")))
         .map((c) => {
         const ct = transactionsByCustomer.get(c.id) ?? [];
-        const customerJobs = jobsByCustomer.get(c.id);
-        const lastActivity = customerJobs?.lastActivity ?? c.created_at.slice(0, 10);
+        const lastActivity = ct.reduce((latest, tx) => tx.occurred_on > latest ? tx.occurred_on : latest, c.created_at.slice(0, 10));
         const silentDays = Math.max(0, Math.floor((Date.now() - new Date(`${lastActivity}T12:00:00`).getTime()) / 86_400_000));
         const lifetimeCollected = ct.filter((tx) => tx.kind === "payment").reduce((sum, tx) => sum + Number(tx.amount), 0);
-        const segment = silentDays >= 90 ? "Kayıp riski" : silentDays >= 60 ? "Geri kazanım" : (customerJobs?.count ?? 0) >= 3 && lifetimeCollected > 0 ? "Sadık" : "Yeni / gelişen";
+        const segment = silentDays >= 90 ? "Kayıp riski" : silentDays >= 60 ? "Geri kazanım" : ct.length >= 3 && lifetimeCollected > 0 ? "Sadık" : "Yeni / gelişen";
         return { c, balance: customerBalance(ct), overdue: me.data?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(ct, new Date(), c.payment_due_days ?? 15) : 0, silentDays, segment };
       });
-    }, [customers.data, transactionRows, jobRows, me.data, q]);
+    }, [customers.data, transactionRows, me.data, q]);
   const total = rows.reduce((s, r) => s + Math.max(0, r.balance), 0);
   const changeView = (next: typeof view) => { setView(next); try { localStorage.setItem("saha-customer-view", next); } catch { /* preference is optional */ } };
 
@@ -113,9 +102,7 @@ function CariList() {
             Toplam alacak <span className="num text-warning">{formatTL(total)}</span>
           </p>
         </div>
-        <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-          <UserPlus /> Müşteri
-        </Button>
+        <CustomerForm open={open} onOpenChange={setOpen} trigger={<Button type="button" variant="secondary" size="sm" aria-label="Yeni müşteri ekle"><UserPlus /> Yeni müşteri</Button>} />
       </div>
       <div className="flex flex-wrap gap-1 rounded-xl border bg-card p-1" role="group" aria-label="Müşteri görünümü">{([ ["list", "Liste"], ["grid2", "2 sütun"], ["grid3", "3 sütun"], ["compact", "Kompakt"] ] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => changeView(key)} className={`min-h-9 flex-1 rounded-lg px-3 text-xs font-semibold transition ${view === key ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
       {customers.isLoading ? null : rows.length === 0 ? (
@@ -143,7 +130,6 @@ function CariList() {
         </div>
       )}
       {visibleLimit < rows.length && <Button type="button" variant="outline" className="w-full" onClick={() => setVisibleLimit((current) => current + 50)}>Daha fazla müşteri yükle ({rows.length - visibleLimit} kaldı)</Button>}
-      <CustomerForm open={open} onOpenChange={setOpen} />
     </div>
   );
 }

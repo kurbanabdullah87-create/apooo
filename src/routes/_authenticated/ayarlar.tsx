@@ -15,16 +15,20 @@ import { clearClientStorage } from "@/lib/security/appGuard";
 import { useRecords, useSaveRecord, pageHead, type Payload } from "@/lib/work";
 import { useCustomers, useExpenses, useTemplates, useUpsert, useTransactions } from "@/lib/data";
 import { createApprentice } from "@/lib/team.functions";
-import { savePin, registerBiometric } from "@/lib/device-lock";
+import { savePin, savePattern, registerBiometric } from "@/lib/device-lock";
+import { PatternGrid } from "@/components/app/PatternGrid";
 import { supabase } from "@/integrations/supabase/client";
 import { todayISO, formatTL } from "@/lib/finance";
 import { pendingCount, flushQueue } from "@/lib/offline";
 import { IbanInput } from "@/components/app/IbanInput";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { LanguageSelect, useLanguage } from "@/lib/language";
+import { SoundEffectsSetting } from "@/components/app/SoundEffectsSetting";
+import { feedback } from "@/utils/feedback";
 import { defaultBrandMark, useAppBranding, useSaveAppLogo } from "@/lib/app-branding";
 import { paymentThanksEnabled, setPaymentThanksEnabled } from "@/lib/payment-thanks";
 import { authRedirectTo } from "@/lib/auth-redirect";
+import { saveFile } from "@/lib/file-transfer";
 export const Route = createFileRoute("/_authenticated/ayarlar")({
   head: () => pageHead("Ayarlar", "Ekip, mesaj şablonları ve cihaz güvenliği."),
   component: Settings,
@@ -48,12 +52,7 @@ async function exportPersonalData(payload: Record<string, unknown>, format: "jso
       }
       blob = pdf.output("blob");
     }
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `yevmiye-verilerim-${new Date().toISOString().slice(0, 10)}.${format}`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    await saveFile(blob, `yevmiye-verilerim-${new Date().toISOString().slice(0, 10)}.${format}`);
     toast.success("Veri dışa aktarma indirildi.");
   } catch (error) { toast.error(error instanceof Error ? error.message : "Veriler dışa aktarılamadı."); }
 }
@@ -74,12 +73,16 @@ function Settings() {
   const navigate = useNavigate();
   const [form, setForm] = useState<Payload>({ business: APP_NAME, target: 0 });
   const [pin, setPin] = useState("");
+  const [pattern, setPattern] = useState("");
+  const [patternConfirm, setPatternConfirm] = useState("");
+  const [patternStep, setPatternStep] = useState<"create" | "confirm">("create");
   const [team, setTeam] = useState({ username: "", password: "", name: "" });
   const [busy, setBusy] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
   const [count, setCount] = useState(0);
   const [fieldMode, setFieldMode] = useState(() => { try { return localStorage.getItem("saha-field-mode") === "sunlight"; } catch { return false; } });
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem("saha-theme") ?? "ocean"; } catch { return "ocean"; } });
+  const [appMode, setAppMode] = useState(() => { try { return localStorage.getItem("saha-app-mode") ?? "dark"; } catch { return "dark"; } });
   const [autoPaymentThanks, setAutoPaymentThanks] = useState(true);
   useEffect(() => { if (me.data?.id) setAutoPaymentThanks(paymentThanksEnabled(me.data.id)); }, [me.data?.id]);
   const settingsRecord = settings.data?.find((row) => row.payload.key !== "navigation-preferences");
@@ -101,6 +104,12 @@ function Settings() {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#4fd1b5";
   }, [theme]);
+  useEffect(() => {
+    document.documentElement.dataset.appMode = appMode;
+    try { localStorage.setItem("saha-app-mode", appMode); } catch { /* device storage can be disabled */ }
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) meta.content = appMode === "dark" ? "#080b0a" : "#f6f3f2";
+  }, [appMode]);
   const completed = (jobs.data ?? []).filter((j) => j.payload.status === "Tamamlandı").length;
   const income = (txs.data ?? [])
     .filter((t) => t.kind === "payment" && t.occurred_on.startsWith(todayISO().slice(0, 7)))
@@ -129,7 +138,8 @@ function Settings() {
           <AuditHistory />
           <section className="space-y-3">
             <AccessibilitySettings />
-            <ThemeSettings value={theme} onChange={setTheme} />
+            <SoundEffectsSetting />
+            <ThemeSettings value={theme} onChange={setTheme} mode={appMode} onModeChange={setAppMode} />
             <NavigationSettings />
             <BusinessHoursSettings value={String(form.working_hours_json ?? "")} onChange={(value) => setForm({ ...form, working_hours_json: value })}/>
             <h2 className="font-semibold">İşletme</h2>
@@ -324,11 +334,15 @@ function Settings() {
             <Fingerprint />
             FaceID / Parmak izi
           </Button>
+          <Button type="button" variant="secondary" onClick={() => { setPattern(""); setPatternConfirm(""); setPatternStep("create"); }}>
+            Desen kilidi kur
+          </Button>
           <Button
             variant="ghost"
             onClick={() => {
               if (me.data) {
                 localStorage.removeItem("saha-lock:" + me.data.id);
+                localStorage.removeItem("saha-pattern:" + me.data.id);
                 localStorage.removeItem("saha-biometric:" + me.data.id);
                 toast.success("Cihaz kilidi kapatıldı");
               }
@@ -336,6 +350,17 @@ function Settings() {
           >
             Kilidi kapat
           </Button>
+        </div>
+        <div className="space-y-3 rounded-2xl border bg-card/60 p-4">
+          <div><p className="font-medium">Güvenlik deseni</p><p className="text-xs text-muted-foreground">En az 4 farklı noktayı birleştirin. Desen cihazda tuzlanmış özet olarak saklanır.</p></div>
+          <PatternGrid value={patternStep === "create" ? pattern : patternConfirm} onChange={patternStep === "create" ? setPattern : setPatternConfirm} label={patternStep === "create" ? "Yeni güvenlik deseni" : "Güvenlik desenini doğrula"}/>
+          <p aria-live="polite" className="text-center text-xs text-muted-foreground">{patternStep === "create" ? "Yeni deseni çizin" : "Aynı deseni tekrar çizin"}</p>
+          <div className="flex justify-center gap-2"><Button type="button" variant="ghost" onClick={() => { if (patternStep === "confirm") { setPattern(""); setPatternStep("create"); } setPatternConfirm(""); }}>Temizle</Button><Button type="button" disabled={(patternStep === "create" ? pattern : patternConfirm).length < 4} onClick={async () => {
+            if (patternStep === "create") { setPatternStep("confirm"); return; }
+            if (!me.data || pattern !== patternConfirm) { toast.error("Desenler aynı değil; yeniden deneyin."); setPattern(""); setPatternConfirm(""); setPatternStep("create"); return; }
+            try { await savePattern(me.data.id, pattern); setPattern(""); setPatternConfirm(""); setPatternStep("create"); toast.success("Desen kilidi etkinleştirildi"); window.dispatchEvent(new Event("saha-lock")); }
+            catch (error) { toast.error(error instanceof Error ? error.message : "Desen kaydedilemedi"); }
+          }}>{patternStep === "create" ? "Devam et" : "Deseni etkinleştir"}</Button></div>
         </div>
         <p className="text-xs text-muted-foreground">
           Cihaz kilidi bu cihazdaki oturuma ek koruma sağlar; başka cihazlarda hesabınla yeniden doğrulama gerekir.
@@ -580,7 +605,7 @@ function AdminFreeFeatureManager() {
   const groups = [...new Set(Object.values(freeFeatureLabels).map((item) => item.group))];
   return <section id="admin-free-features" className="scroll-mt-24 space-y-4 rounded-2xl border border-sky-500/20 bg-card p-4">
     <div className="flex items-start gap-3"><span className="rounded-xl bg-sky-500/10 p-2 text-sky-600"><SlidersHorizontal className="size-5"/></span><div><h2 className="font-semibold">Ücretsiz plan · modül ve alt özellik erişimi</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Modül erişimini ve alt başlıkları ayrı ayrı belirle. Örneğin gider kaydı ücretsiz kalırken yemek sınıflandırması, fiş, işe bağlama ve limitleri Premium’da tutabilirsin. Bu seçimler bütün ücretsiz hesaplara uygulanır; Premium/yönetici hesapları etkilenmez ve kayıtları silmez.</p></div></div>
-    {features.isLoading ? <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Özellik ayarları yükleniyor…</p> : features.error ? <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><p>Özellik matrisi alınamadı. Vercel build’inde `0034_free_feature_subcontrols.sql` migration’ının uygulandığını doğrulayın, ardından yenileyin.</p><Button type="button" size="sm" variant="outline" disabled={features.isFetching} onClick={() => void features.refetch()}>Yeniden dene</Button></div> : <>
+    {features.isLoading ? <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Özellik ayarları yükleniyor…</p> : features.error ? <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><p>Özellik matrisi alınamadı. uygulama’inde `0034_free_feature_subcontrols.sql` migration’ının uygulandığını doğrulayın, ardından yenileyin.</p><Button type="button" size="sm" variant="outline" disabled={features.isFetching} onClick={() => void features.refetch()}>Yeniden dene</Button></div> : <>
       <div className="grid gap-4 lg:grid-cols-2">{groups.map((group) => <div key={group} className="space-y-2"><h3 className="text-sm font-semibold">{group}</h3>{Object.entries(freeFeatureLabels).filter(([, item]) => item.group === group).map(([key, item]) => {
         const setting = features.data?.find((feature) => feature.feature_key === key);
         const locked = change.isPending || !setting;
@@ -764,15 +789,6 @@ const launchChecklistGroups = [
     ],
   },
   {
-    title: "Vercel ve alan adı",
-    items: [
-      ["vercel-project", "Doğru GitHub deposu ve main dalı bağlı", "Vercel Project Settings → Git bölümünde doğrulayın."],
-      ["deployment", "Son production deployment Ready ve doğru commit", "Deployment ayrıntısındaki commit ile main dalındaki son commit aynı olmalı."],
-      ["env", "Production ortam değişkenleri güncel", "Supabase URL/anahtarları ve Google OAuth ayarlarını production ortamında kontrol edin."],
-      ["domain", "Canlı alan adı, HTTPS ve yönlendirmeler çalışıyor", "Giriş, çıkış, geri dönüş adresleri ve hata sayfalarını deneyin."],
-    ],
-  },
-  {
     title: "Veritabanı ve güvenlik",
     items: [
       ["migrations", "Bekleyen Supabase migrasyonları uygulandı", "Migration geçmişi ile kod deposundaki SQL dosyalarını karşılaştırın."],
@@ -784,7 +800,7 @@ const launchChecklistGroups = [
   {
     title: "Oturum ve dayanıklılık",
     items: [
-      ["auth", "Google ve parola girişi ile kalıcı oturum denendi", "Tarayıcıyı kapatıp açın; OAuth dönüş ve çıkış akışını da kontrol edin."],
+      ["auth", "Apple, Google ve parola girişi ile kalıcı oturum denendi", "Android uygulamasında OAuth dönüşünü, tarayıcıyı kapatıp açmayı ve çıkışı kontrol edin."],
       ["device-lock", "Cihaz kilidi ve biyometrik yedek akışı denendi", "Desteklenmeyen cihazda PIN/parola geri dönüşünü doğrulayın."],
       ["offline", "Çevrimdışı kuyruk yeniden deneme ve çift kayıt açısından denendi", "Bağlantı kesip kayıt oluşturun; yeniden bağlanınca bir kez eşitlendiğini doğrulayın."],
       ["monitoring", "Hata kayıtları ve izleme kişisel veriyi açığa çıkarmıyor", "İstemci ve sunucu loglarında parola, token ve finans verisi olmadığını kontrol edin."],
@@ -797,6 +813,7 @@ const launchChecklistGroups = [
       ["a11y", "Klavye, kontrast ve azaltılmış hareket kontrol edildi", "Telefon ve masaüstünde temel ekranları gözden geçirin."],
       ["finance", "Finans hesapları ve PDF raporları örneklerle mutabık", "Bilinen gelir, gider, yevmiye ve banka örneklerini çıktıyla karşılaştırın."],
       ["privacy", "KVKK, saklama, dışa aktarma ve silme süreçleri gözden geçirildi", "Gerekli aydınlatma, saklama süresi ve kullanıcı taleplerini doğrulayın."],
+      ["play-financial", "Google Play finansal özellik beyanı ve Data safety eşleştirildi", "Play Console beyanlarını uygulamanın gerçek işlevleriyle karşılaştırıp yanlış finansal hizmet iddiası olmadığını doğrulayın."],
     ],
   },
   {
@@ -897,7 +914,7 @@ function AccessibilitySettings() {
 
 const mobileNavigationChoices = [
   ["/panel", "Panel"], ["/isler", "İşler"], ["/cari", "Cari"], ["/yevmiye", "Yevmiye"], ["/ekipman", "Ekipman"], ["/doviz", "Döviz"],
-  ["/randevu", "Randevular"], ["/rapor", "Rapor"], ["/banka", "Banka"], ["/giderler", "Giderler"], ["/hava", "Hava"], ["/borc", "Borç"], ["/ayarlar", "Ayarlar"], ["/alim", "Alım & stok"], ["/puantaj", "Puantaj"], ["/hesaplayici", "Maliyet"],
+  ["/randevu", "Randevular"], ["/rapor", "Rapor"], ["/banka", "Banka"], ["/giderler", "Giderler"], ["/hava", "Hava"], ["/borc", "Borç"], ["/ayarlar", "Ayarlar"], ["/alim", "Alım & stok"], ["/puantaj", "Puantaj"], ["/hesaplayici", "Maliyet"], ["/muzik", "Müzik"],
 ] as const;
 const defaultMobileNavigation = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
 function NavigationSettings() {
@@ -1031,9 +1048,10 @@ const themeChoices = [
   ["dawn", "Şafak", "Mercan · canlı"],
   ["twilight", "Alacakaranlık", "Çivit · sakin"],
   ["gold", "Altın", "Sarı · enerjik"],
+  ["burgundy", "Bordo", "Şarap · sofistike"],
 ] as const;
-function ThemeSettings({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return <div className="space-y-3 rounded-2xl border bg-card p-4"><div><h3 className="font-semibold">Renk teması</h3><p className="text-xs text-muted-foreground">Seçiminiz bu cihazda anında uygulanır.</p></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{themeChoices.map(([id, label, description]) => <button key={id} type="button" onClick={() => onChange(id)} aria-pressed={value === id} className={`flex min-h-14 items-center gap-2 rounded-xl border px-3 text-left transition active:scale-[.98] ${value === id ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "bg-background/40 hover:bg-accent/60"}`}><span className="size-4 shrink-0 rounded-full shadow-sm" style={{ background: `var(--theme-${id}, var(--primary))` }}/><span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className="block truncate text-[10px] text-muted-foreground">{description}</span></span></button>)}</div></div>;
+function ThemeSettings({ value, onChange, mode, onModeChange }: { value: string; onChange: (value: string) => void; mode: string; onModeChange: (value: string) => void }) {
+  return <div className="space-y-3 rounded-2xl border bg-card p-4"><div><h3 className="font-semibold">Görünüm</h3><p className="text-xs text-muted-foreground">Açık veya koyu görünümü seçin; tercih bu cihazda saklanır.</p></div><div className="grid grid-cols-2 gap-2">{([["dark", "Koyu"], ["light", "Açık"]] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => { onModeChange(id); window.requestAnimationFrame(() => feedback.toggle()); }} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold transition active:scale-[.98] ${mode === id ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "bg-background/40 hover:bg-accent/60"}`}>{label}</button>)}</div><div><h3 className="mb-2 font-semibold">Vurgu rengi</h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{themeChoices.map(([id, label, description]) => <button key={id} type="button" onClick={() => { onChange(id); window.requestAnimationFrame(() => feedback.toggle()); }} aria-pressed={value === id} className={`group flex min-h-14 items-center gap-2 rounded-xl border px-3 text-left transition duration-200 active:scale-[.98] motion-reduce:transition-none ${value === id ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "bg-background/40 hover:bg-accent/60"}`}><span className="size-4 shrink-0 rounded-full shadow-sm transition-transform duration-200 group-active:scale-125" style={{ background: `var(--theme-${id}, var(--primary))` }}/><span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className="block truncate text-[10px] text-muted-foreground">{description}</span></span></button>)}</div></div></div>;
 }
 type WorkDay = { open: boolean; start: string; end: string };
 type WorkHours = { days: WorkDay[]; holidays: Array<{ date: string; label: string }> };

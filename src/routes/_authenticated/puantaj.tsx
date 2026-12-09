@@ -1,6 +1,7 @@
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { saveFile } from "@/lib/file-transfer";
 import { CalendarDays, Clock3, Download, MapPin, Play, Square, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -75,7 +76,7 @@ function Attendance() {
     }
   }
 
-  function exportCsv() {
+  async function exportCsv() {
     const quote = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
     const lines = [["Tarih", "Çalışan", "Giriş", "Çıkış", "Süre", "Giriş enlem", "Giriş boylam", "Çıkış enlem", "Çıkış boylam"], ...rows.map((row) => [
       String(row.payload.date ?? ""), members.find((member) => member.id === row.owner_id)?.username ?? "Çalışan",
@@ -83,8 +84,7 @@ function Attendance() {
       row.payload.clock_out_at ? new Date(String(row.payload.clock_out_at)).toLocaleTimeString(getAppLocale()) : "Devam ediyor",
       elapsedLabel(shiftDuration(row, now)), row.payload.clock_in_lat ?? "", row.payload.clock_in_lng ?? "", row.payload.clock_out_lat ?? "", row.payload.clock_out_lng ?? "",
     ])].map((line) => line.map(quote).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\uFEFF", lines], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `yevmiye-finans-puantaj-${month}.csv`; anchor.click(); URL.revokeObjectURL(url);
+    await saveFile(new Blob(["\uFEFF", lines], { type: "text/csv;charset=utf-8" }), `yevmiye-finans-puantaj-${month}.csv`);
   }
 
   const selectedName = members.find((member) => member.id === ownerId)?.username ?? me.data?.profile?.display_name ?? "Çalışan";

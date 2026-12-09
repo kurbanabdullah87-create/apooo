@@ -1,6 +1,6 @@
 # Google Play release setup
 
-The web app already uses its PWA manifest and Google Play Digital Goods API. Google Play payments are enabled only inside a Play-installed Android Trusted Web Activity; the normal web site never opens a payment flow.
+The Android app packages its interface locally with Capacitor. App data and authentication still use the configured Supabase project.
 
 ## Play Console
 
@@ -11,13 +11,9 @@ The web app already uses its PWA manifest and Google Play Digital Goods API. Goo
 
 ## Supabase purchase verification
 
-1. Store the service-account JSON as the Supabase Edge Function secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Do not put the JSON, private key, or service-role key in Vercel variables or client code.
+1. Store the service-account JSON as the Supabase Edge Function secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Do not put the JSON, private key, or service-role key in client code.
 2. Deploy `supabase/functions/verify-google-play-purchase` to the same Supabase project used by the app.
-3. Vercel's production build runs `scripts/migrate-db.mjs`, which applies the Google Play purchase schema and bank PDF subfeature migration when needed.
+3. Apply database migrations through the project's controlled Supabase migration workflow; Android builds do not run database migrations.
 4. Verify a purchase using a Play internal-testing track before publishing. The app validates the package as `com.sahav2.app`; changing the Play package name requires updating the verifier too.
 
-## Trusted Web Activity verification
-
-Serve the PWA from the verified HTTPS production domain. After Play App Signing has issued the app-signing certificate, publish its SHA-256 fingerprint in `/.well-known/assetlinks.json` for package `com.sahav2.app`. The Digital Asset Links statement must use the actual Play signing fingerprint; a placeholder will not verify the app.
-
-Google Play requires its billing system for digital subscriptions and app features in Play-distributed apps. See [Google Play payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) and [Trusted Web Activity setup](https://developer.chrome.com/docs/android/trusted-web-activity/integration-guide/).
+Google Play requires its billing system for digital subscriptions and app features in Play-distributed apps. See [Google Play payments policy](https://support.google.com/googleplay/android-developer/answer/9858738).

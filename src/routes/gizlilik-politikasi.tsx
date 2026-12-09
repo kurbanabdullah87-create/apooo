@@ -1,5 +1,5 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/gizlilik-politikasi")({
-  beforeLoad: () => { throw redirect({ to: "/gizlilik" }); },
+  component: () => <Navigate to="/gizlilik" replace />,
 });

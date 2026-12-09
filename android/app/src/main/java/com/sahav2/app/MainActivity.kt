@@ -22,14 +22,32 @@ class MainActivity : BridgeActivity() {
         }
     }
 
+    companion object {
+        @Volatile private var crashLoggerInstalled = false
+
+        @Synchronized private fun installCrashLogger() {
+            if (crashLoggerInstalled) return
+            crashLoggerInstalled = true
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                android.util.Log.e("APP_CRASH_GUARD", "Unhandled exception on ${thread.name}", error)
+                if (previous != null) previous.uncaughtException(thread, error)
+                else {
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                    kotlin.system.exitProcess(10)
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        installCrashLogger()
         registerPlugin(NativeSecurityPlugin::class.java)
         if (!BuildConfig.DEBUG) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         super.onCreate(savedInstanceState)
         appUpdateManager = AppUpdateManagerFactory.create(this)
         appUpdateManager.registerListener(updateListener)
-        window.decorView.filterTouchesWhenObscured = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
     }
 

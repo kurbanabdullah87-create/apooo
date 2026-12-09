@@ -26,27 +26,33 @@ export async function initNativeAndroid() {
   initialized = true;
   document.documentElement.dataset.nativeShell = "true";
 
-  const status = await NativeSecurity.getStatus().catch(() => ({ compromised: false, reasons: [] }));
-  window.__NATIVE_SECURITY_STATUS__ = status;
-  if (status.compromised) {
-    window.dispatchEvent(new CustomEvent("saha-native-security", { detail: status }));
-    toast.warning("Cihaz güvenlik kontrolünde risk bulundu. Finans kayıtları sınırlandırıldı.");
-  }
-
-  await StatusBar.setStyle({ style: Style.Light }).catch(() => undefined);
-  await StatusBar.setBackgroundColor({ color: "#0c1d20" }).catch(() => undefined);
-  await SplashScreen.hide().catch(() => undefined);
+  // Never keep the native splash visible while waiting for optional security or
+  // system-bar plugins; either plugin may be slow on a cold Android launch.
+  void SplashScreen.hide().catch(() => undefined);
+  void StatusBar.setStyle({ style: Style.Light }).catch(() => undefined);
+  void StatusBar.setBackgroundColor({ color: "#0c1d20" }).catch(() => undefined);
+  void NativeSecurity.getStatus().then((status) => {
+    window.__NATIVE_SECURITY_STATUS__ = status;
+    if (status.compromised) {
+      window.dispatchEvent(new CustomEvent("saha-native-security", { detail: status }));
+      toast.warning("Cihaz güvenlik kontrolünde risk bulundu. Finans kayıtları sınırlandırıldı.");
+    }
+  }).catch(() => {
+    window.__NATIVE_SECURITY_STATUS__ = { compromised: false, reasons: [] };
+  });
 
   let lastAuthDeepLink = "";
   const handleAuthDeepLink = (value: string) => {
     try {
       const url = new URL(value);
-      if (url.protocol !== "com.sahav2.app:" || url.hostname !== "auth") return;
-      if (url.pathname !== "/callback" && url.pathname !== "/reset-password") return;
+      if (url.protocol !== "com.sahav2.app:") return;
+      const callback = url.hostname === "auth-callback" || (url.hostname === "auth" && url.pathname === "/callback");
+      const resetPassword = url.hostname === "auth" && url.pathname === "/reset-password";
+      if (!callback && !resetPassword) return;
       if (lastAuthDeepLink === value) return;
       lastAuthDeepLink = value;
       void Browser.close().catch(() => undefined);
-      const localUrl = new URL(`${url.pathname === "/callback" ? "/auth/callback" : "/auth/reset-password"}${url.search}${url.hash}`, window.location.origin);
+      const localUrl = new URL(`${callback ? "/auth/callback" : "/auth/reset-password"}${url.search}${url.hash}`, window.location.origin);
       window.location.replace(localUrl.toString());
     } catch { /* Ignore malformed or unrelated app links. */ }
   };
@@ -84,9 +90,9 @@ export async function initNativeAndroid() {
   requestAnimationFrame(() => void SplashScreen.hide().catch(() => undefined));
 }
 
-export async function triggerHaptic(type: "light" | "medium" | "success" = "light") {
+export async function triggerHaptic(type: "light" | "medium" | "success" | "warning" = "light") {
   if (!Capacitor.isNativePlatform()) return;
-  if (type === "success") await Haptics.notification({ type: NotificationType.Success }).catch(() => undefined);
+  if (type === "success" || type === "warning") await Haptics.notification({ type: type === "success" ? NotificationType.Success : NotificationType.Warning }).catch(() => undefined);
   else await Haptics.impact({ style: type === "medium" ? ImpactStyle.Medium : ImpactStyle.Light }).catch(() => undefined);
 }
 

@@ -1,7 +1,7 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { LayoutDashboard, Users, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DeviceLock } from "./DeviceLock";
@@ -34,6 +34,7 @@ const NAV = [
   { to: "/yevmiye", label: "Yevmiye", icon: CalendarDays },
   { to: "/ekipman", label: "Ekipman", icon: Wrench },
   { to: "/doviz", label: "Döviz", icon: Coins },
+  { to: "/muzik", label: "Müzik", icon: Music2 },
   { to: "/panel", label: "Panel", icon: LayoutDashboard },
 ] as const;
 
@@ -47,6 +48,7 @@ const MOBILE_NAV_OPTIONS = [
   { to: "/ayarlar", label: "Ayarlar", icon: Settings },
   { to: "/alim", label: "Alım & stok", icon: ShoppingCart }, { to: "/puantaj", label: "Puantaj", icon: ClipboardList },
   { to: "/hesaplayici", label: "Maliyet", icon: Calculator },
+  { to: "/muzik", label: "Müzik", icon: Music2 },
 ] as const;
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
 type ToolbarPosition = "top" | "bottom" | "left" | "right";
@@ -63,20 +65,31 @@ const ROUTE_MODULES: Record<string, string> = {
   "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
   "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "borc",
   "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
-  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici",
+  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/muzik": "muzik",
 };
 const moduleForPath = (path: string) => Object.entries(ROUTE_MODULES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 
 function ActiveJobClock({ startedAt }: { startedAt: string }) {
   const [now, setNow] = useState(() => Date.now());
+  const [expanded, setExpanded] = useState(false);
+  const pillRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (!expanded) return;
+    const closeOnOutsideTap = (event: PointerEvent) => { if (event.target instanceof Node && !pillRef.current?.contains(event.target)) setExpanded(false); };
+    document.addEventListener("pointerdown", closeOnOutsideTap);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideTap);
+  }, [expanded]);
   const seconds = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
   const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map((part) => String(part).padStart(2, "0")).join(":");
-  return <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary sm:inline-flex" role="timer"><span className="size-1.5 animate-pulse rounded-full bg-primary"/>{time}</span>;
+  return <div ref={pillRef} className={`live-activity-pill ${expanded ? "is-expanded" : ""}`}>
+    <button type="button" className="inline-flex items-center gap-2" aria-expanded={expanded} aria-label={`Aktif iş süresi ${time}`} onClick={() => { haptic.light(); setExpanded((value) => !value); }}><span className="live-activity-dot"/><span className="hidden sm:inline">Aktif iş</span><span className="num" role="timer">{time}</span><span aria-hidden="true">{expanded ? "−" : "+"}</span></button>
+    {expanded && <Link to="/isler" className="live-activity-detail" onClick={() => setExpanded(false)}>Açık işe git <span aria-hidden="true">→</span></Link>}
+  </div>;
 }
 
 export function AppShell() {
@@ -131,6 +144,8 @@ export function AppShell() {
     try { const value = localStorage.getItem("saha-toolbar-position"); return value === "bottom" || value === "left" || value === "right" ? value : "top"; } catch { return "top"; }
   });
   const [mobileQuickAdd, setMobileQuickAdd] = useState(() => { try { return localStorage.getItem("saha-mobile-quick-add") !== "false"; } catch { return true; } });
+  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [quickAddKind, setQuickAddKind] = useState<"customer" | "tx" | "expense" | null>(null);
   const customers = useCustomers();
   const openToday = (jobs.data ?? []).filter((job) => job.payload.date === new Date().toLocaleDateString("sv-SE") && job.payload.status !== "Tamamlandı" && job.payload.status !== "İptal");
   const activeJob = (jobs.data ?? []).filter((job) => Boolean(job.payload.started_at) && job.payload.status !== "Tamamlandı").sort((a, b) => String(b.payload.started_at).localeCompare(String(a.payload.started_at)))[0];
@@ -164,6 +179,7 @@ export function AppShell() {
   useEffect(() => {
     document.body.dataset.route = path.replace(/^\//, "") || "panel";
     try { document.documentElement.dataset.theme = localStorage.getItem("saha-theme") ?? "ocean"; } catch { /* use default theme */ }
+    try { document.documentElement.dataset.appMode = localStorage.getItem("saha-app-mode") ?? "dark"; } catch { document.documentElement.dataset.appMode = "dark"; }
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (themeColor) themeColor.content = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#4fd1b5";
   }, [path]);
@@ -241,7 +257,7 @@ export function AppShell() {
   }, [isUsta, me.data?.id, openToday.length]);
 
   useEffect(() => {
-    const pageName: Record<string, string> = { "/panel": "Panel", "/isler": "İşler", "/cari": "Cari", "/yevmiye": "Yevmiye", "/ekipman": "Ekipman", "/doviz": "Döviz", "/randevu": "Randevular", "/banka": "Banka" };
+    const pageName: Record<string, string> = { "/panel": "Panel", "/isler": "İşler", "/cari": "Cari", "/yevmiye": "Yevmiye", "/ekipman": "Ekipman", "/doviz": "Döviz", "/randevu": "Randevular", "/banka": "Banka", "/muzik": "Müzik" };
     const base = `${pageName[path] ?? "Panel"} — ${APP_NAME}`;
     if (!activeJob) { document.title = base; return; }
     const tick = () => {
@@ -383,7 +399,7 @@ export function AppShell() {
         <nav className="mt-3 hidden items-center gap-1 overflow-x-auto border-t border-white/10 pt-2 lg:flex" aria-label={t("Ana gezinme")}>{NAV.filter((item) => canUseModule(item.to)).map((item) => {
           const active = path.startsWith(item.to);
           const locked = !canUsePath(item.to);
-          return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors", active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}><item.icon className="size-4"/>{t(item.label)}{locked && <span className="text-[9px] font-bold text-primary">K</span>}</Link>;
+          return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}><item.icon className="size-4"/>{t(item.label)}{locked && <span className="text-[9px] font-bold text-primary">K</span>}</Link>;
         })}</nav>
       </header>
 
@@ -430,15 +446,32 @@ export function AppShell() {
             <p className="mt-2 text-sm text-muted-foreground">{t("Bu bölüm hesabınız için yönetici tarafından kapatılmış. Erişim gerekiyorsa lütfen yetkili ile iletişime geçin.")}</p>
           </div>
         ) : (
-          <div className="min-w-0">
+          <div key={path} className="app-page-enter min-w-0">
             <Outlet />
           </div>
         )}
       </main>
 
-      {isUsta && mobileQuickAdd && path !== "/ayarlar" && <Button aria-label="Hızlı ekle" onClick={() => { haptic(); setAddOpen(true); }} className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg active:scale-95 lg:bottom-5"><Plus className="size-6" /></Button>}
+      {isUsta && mobileQuickAdd && path !== "/ayarlar" && <div className="speed-dial fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 lg:bottom-5">
+        {quickMenuOpen && <><button type="button" aria-label="Hızlı menüyü kapat" className="speed-dial-backdrop fixed inset-0 -z-10" onClick={() => setQuickMenuOpen(false)}/><div className="speed-dial-actions absolute bottom-[4.4rem] right-0 flex w-52 flex-col gap-2">
+          <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); window.dispatchEvent(new Event("saha-request-job-form")); }} className="speed-dial-item"><HardHat className="size-4"/>Yeni iş başlat</button>
+          <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("customer"); setAddOpen(true); }} className="speed-dial-item"><UserPlus className="size-4"/>Yeni müşteri</button>
+          <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("tx"); setAddOpen(true); }} className="speed-dial-item"><HandCoins className="size-4"/>Tahsilat ekle</button>
+          <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("expense"); setAddOpen(true); }} className="speed-dial-item"><Receipt className="size-4"/>Gider kaydet</button>
+        </div></>}
+        <Button aria-label={path.startsWith("/cari") ? "Yeni müşteri ekle" : quickMenuOpen ? "Hızlı işlemleri kapat" : "Hızlı işlemler"} aria-haspopup="dialog" aria-expanded={path.startsWith("/cari") ? addOpen : quickMenuOpen} onClick={() => {
+          haptic.light();
+          if (path.startsWith("/cari")) {
+            setQuickMenuOpen(false);
+            setQuickAddKind("customer");
+            setAddOpen(true);
+            return;
+          }
+          setQuickMenuOpen((open) => !open);
+        }} className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform duration-300 active:scale-95"><Plus className={`size-6 transition-transform duration-300 ${quickMenuOpen ? "rotate-45" : ""}`} /></Button>
+      </div>}
 
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur lg:hidden">
+      <nav className="safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 shadow-2xl backdrop-blur-xl lg:hidden">
         <div className="mx-auto grid max-w-xl grid-cols-6">
           {mobileNav.filter((target) => canUseModule(target)).map((target) => {
             const n = MOBILE_NAV_OPTIONS.find((item) => item.to === target)!;
@@ -449,7 +482,7 @@ export function AppShell() {
                 to={n.to}
                 onClick={() => haptic(8)}
                 aria-current={active ? "page" : undefined}
-                className={cn("relative flex min-w-0 flex-col items-center gap-1 py-3 text-[11px] font-medium", active ? "text-primary" : "text-muted-foreground")}
+                className={cn("glass-nav-item relative flex min-w-0 flex-col items-center gap-1 py-3 text-[11px] font-medium", active ? "is-active text-primary" : "text-muted-foreground")}
               >
                 <span className="relative"><n.icon className="size-5" />{locked && <span className="absolute -right-2 -top-1 rounded-full bg-primary px-1 text-[7px] font-bold text-primary-foreground">K</span>}</span>
                 {t(n.label)}
@@ -462,7 +495,7 @@ export function AppShell() {
       </nav>
 
       {isUsta && <GlobalSearch open={searchOpen} initialQuery={searchSeed} onOpenChange={(open) => { setSearchOpen(open); if (!open) setSearchSeed(""); }} onPick={(id) => navigate({ to: "/cari/$id", params: { id } })} />}
-      {isUsta && <QuickAdd open={addOpen} onOpenChange={setAddOpen} />}
+      {isUsta && <QuickAdd open={addOpen} initialKind={quickAddKind} onOpenChange={(open) => { setAddOpen(open); if (!open) setQuickAddKind(null); }} />}
       {me.data && <DeviceLock user={me.data.id} />}
     </div>
   );

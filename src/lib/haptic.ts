@@ -1,8 +1,12 @@
 import { Capacitor } from "@capacitor/core";
+import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
+import { sound } from "@/utils/sound";
 
 export function haptic(ms: number | number[] = 12) {
+  try { if (typeof localStorage !== "undefined" && localStorage.getItem("isSoundEnabled") === "false") return; } catch { /* Feedback remains available if storage is blocked. */ }
   if (typeof window !== "undefined" && Capacitor.isNativePlatform()) {
-    void import("@/lib/native/androidBridge").then(({ triggerHaptic }) => triggerHaptic(Array.isArray(ms) ? "medium" : ms > 20 ? "medium" : "light"));
+    const style = Array.isArray(ms) || ms > 20 ? ImpactStyle.Medium : ImpactStyle.Light;
+    try { void Haptics.impact({ style }).catch(() => undefined); } catch { /* Haptics must never block a button action. */ }
     return;
   }
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -12,4 +16,25 @@ export function haptic(ms: number | number[] = 12) {
       /* ignore */
     }
   }
+}
+
+export namespace haptic {
+  export const light = () => { haptic(10); };
+  export const medium = () => { sound.swipe(); haptic(24); };
+  export const success = () => {
+    sound.success();
+    if (typeof window !== "undefined" && Capacitor.isNativePlatform()) {
+      try { void Haptics.notification({ type: NotificationType.Success }).catch(() => undefined); } catch { /* Haptics must never block a successful action. */ }
+      return;
+    }
+    haptic([8, 42, 12]);
+  };
+  export const warning = () => {
+    sound.delete();
+    if (typeof window !== "undefined" && Capacitor.isNativePlatform()) {
+      try { void Haptics.notification({ type: NotificationType.Warning }).catch(() => undefined); } catch { /* Haptics must never block a delete action. */ }
+      return;
+    }
+    haptic([20, 45, 20]);
+  };
 }

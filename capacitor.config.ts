@@ -10,6 +10,7 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
+    CapacitorHttp: { enabled: true },
     SplashScreen: {
       launchAutoHide: true,
       backgroundColor: "#080d0d",

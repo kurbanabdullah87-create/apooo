@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/lib/native/dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -244,7 +245,7 @@ export function CreditCardInstallments() {
                   </div>
                 </div>
                 <div className="mt-3 flex justify-end">
-                  <Button variant="ghost" size="sm" className="text-destructive" onClick={() => { if (window.confirm(card.name + " kartı silinsin mi?")) deleteRecord.mutate(card); }}>
+                  <Button variant="ghost" size="sm" className="text-destructive" onClick={async () => { if (await confirmAction(card.name + " kartı silinsin mi?")) deleteRecord.mutate(card); }}>
                     <Trash2 className="mr-1 size-3.5" />Kartı sil
                   </Button>
                 </div>

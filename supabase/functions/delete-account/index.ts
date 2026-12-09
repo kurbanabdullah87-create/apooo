@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const allowedOrigins = new Set(["https://localhost", "http://localhost", "capacitor://localhost", "https://sahav2full.vercel.app"]);
+const allowedOrigins = new Set(["https://localhost", "capacitor://localhost"]);
 function reply(request: Request, body: Record<string, unknown>, status = 200) {
   const origin = request.headers.get("origin") ?? "";
   const allowed = allowedOrigins.has(origin);

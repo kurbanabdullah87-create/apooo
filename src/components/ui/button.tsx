@@ -3,6 +3,13 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
+import { feedback } from "@/utils/feedback";
+import { toast } from "sonner";
+
+function reportButtonFailure(error: unknown) {
+  if (import.meta.env.DEV) console.error("[APP_BUTTON_FAILURE]", error);
+  toast.error("İşlem tamamlanamadı. Lütfen yeniden deneyin.");
+}
 
 const buttonVariants = cva(
   "app-button inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold cursor-pointer transition duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.975] [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 motion-reduce:transform-none motion-reduce:transition-none",
@@ -37,10 +44,19 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, onClick, disabled, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
     return (
-      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} disabled={disabled} onClick={(event) => {
+        if (disabled) return;
+        try {
+          const result = (onClick as ((event: React.MouseEvent<HTMLButtonElement>) => unknown) | undefined)?.(event as React.MouseEvent<HTMLButtonElement>);
+          if (result && typeof (result as { then?: unknown }).then === "function") void Promise.resolve(result).catch(reportButtonFailure);
+        } catch (error) {
+          reportButtonFailure(error);
+        }
+        window.requestAnimationFrame(() => { try { feedback.tap(); } catch { /* Optional haptics must never interrupt the button action. */ } });
+      }} {...props} />
     );
   },
 );

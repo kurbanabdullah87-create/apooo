@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as GizlilikRouteImport } from './routes/gizlilik'
 import { Route as GizlilikPolitikasiRouteImport } from './routes/gizlilik-politikasi'
+import { Route as HesapSilRouteImport } from './routes/hesap-sil'
 import { Route as HesapSilmeRouteImport } from './routes/hesap-silme'
 import { Route as KullanimKosullariRouteImport } from './routes/kullanim-kosullari'
 import { Route as KullanimSartlariRouteImport } from './routes/kullanim-sartlari'
@@ -28,6 +29,7 @@ import { Route as AuthenticatedGiderlerRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedHavaRouteImport } from './routes/_authenticated/hava'
 import { Route as AuthenticatedHesaplayiciRouteImport } from './routes/_authenticated/hesaplayici'
 import { Route as AuthenticatedIslerRouteImport } from './routes/_authenticated/isler'
+import { Route as AuthenticatedMuzikRouteImport } from './routes/_authenticated/muzik'
 import { Route as AuthenticatedPanelRouteImport } from './routes/_authenticated/panel'
 import { Route as AuthenticatedPremiumRouteImport } from './routes/_authenticated/premium'
 import { Route as AuthenticatedPuantajRouteImport } from './routes/_authenticated/puantaj'
@@ -61,6 +63,11 @@ const GizlilikRoute = GizlilikRouteImport.update({
 const GizlilikPolitikasiRoute = GizlilikPolitikasiRouteImport.update({
   id: '/gizlilik-politikasi',
   path: '/gizlilik-politikasi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HesapSilRoute = HesapSilRouteImport.update({
+  id: '/hesap-sil',
+  path: '/hesap-sil',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HesapSilmeRoute = HesapSilmeRouteImport.update({
@@ -134,6 +141,11 @@ const AuthenticatedIslerRoute = AuthenticatedIslerRouteImport.update({
   path: '/isler',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMuzikRoute = AuthenticatedMuzikRouteImport.update({
+  id: '/muzik',
+  path: '/muzik',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPanelRoute = AuthenticatedPanelRouteImport.update({
   id: '/panel',
   path: '/panel',
@@ -190,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRouteWithChildren
   '/gizlilik': typeof GizlilikRoute
   '/gizlilik-politikasi': typeof GizlilikPolitikasiRoute
+  '/hesap-sil': typeof HesapSilRoute
   '/hesap-silme': typeof HesapSilmeRoute
   '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
@@ -204,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/isler': typeof AuthenticatedIslerRoute
+  '/muzik': typeof AuthenticatedMuzikRoute
   '/panel': typeof AuthenticatedPanelRoute
   '/premium': typeof AuthenticatedPremiumRoute
   '/puantaj': typeof AuthenticatedPuantajRoute
@@ -220,6 +234,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRouteWithChildren
   '/gizlilik': typeof GizlilikRoute
   '/gizlilik-politikasi': typeof GizlilikPolitikasiRoute
+  '/hesap-sil': typeof HesapSilRoute
   '/hesap-silme': typeof HesapSilmeRoute
   '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
@@ -234,6 +249,7 @@ export interface FileRoutesByTo {
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/isler': typeof AuthenticatedIslerRoute
+  '/muzik': typeof AuthenticatedMuzikRoute
   '/panel': typeof AuthenticatedPanelRoute
   '/premium': typeof AuthenticatedPremiumRoute
   '/puantaj': typeof AuthenticatedPuantajRoute
@@ -252,6 +268,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRouteWithChildren
   '/gizlilik': typeof GizlilikRoute
   '/gizlilik-politikasi': typeof GizlilikPolitikasiRoute
+  '/hesap-sil': typeof HesapSilRoute
   '/hesap-silme': typeof HesapSilmeRoute
   '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
@@ -266,6 +283,7 @@ export interface FileRoutesById {
   '/_authenticated/hava': typeof AuthenticatedHavaRoute
   '/_authenticated/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/_authenticated/isler': typeof AuthenticatedIslerRoute
+  '/_authenticated/muzik': typeof AuthenticatedMuzikRoute
   '/_authenticated/panel': typeof AuthenticatedPanelRoute
   '/_authenticated/premium': typeof AuthenticatedPremiumRoute
   '/_authenticated/puantaj': typeof AuthenticatedPuantajRoute
@@ -284,6 +302,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/gizlilik'
     | '/gizlilik-politikasi'
+    | '/hesap-sil'
     | '/hesap-silme'
     | '/kullanim-kosullari'
     | '/kullanim-sartlari'
@@ -298,6 +317,7 @@ export interface FileRouteTypes {
     | '/hava'
     | '/hesaplayici'
     | '/isler'
+    | '/muzik'
     | '/panel'
     | '/premium'
     | '/puantaj'
@@ -314,6 +334,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/gizlilik'
     | '/gizlilik-politikasi'
+    | '/hesap-sil'
     | '/hesap-silme'
     | '/kullanim-kosullari'
     | '/kullanim-sartlari'
@@ -328,6 +349,7 @@ export interface FileRouteTypes {
     | '/hava'
     | '/hesaplayici'
     | '/isler'
+    | '/muzik'
     | '/panel'
     | '/premium'
     | '/puantaj'
@@ -345,6 +367,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/gizlilik'
     | '/gizlilik-politikasi'
+    | '/hesap-sil'
     | '/hesap-silme'
     | '/kullanim-kosullari'
     | '/kullanim-sartlari'
@@ -359,6 +382,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hava'
     | '/_authenticated/hesaplayici'
     | '/_authenticated/isler'
+    | '/_authenticated/muzik'
     | '/_authenticated/panel'
     | '/_authenticated/premium'
     | '/_authenticated/puantaj'
@@ -377,6 +401,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   GizlilikRoute: typeof GizlilikRoute
   GizlilikPolitikasiRoute: typeof GizlilikPolitikasiRoute
+  HesapSilRoute: typeof HesapSilRoute
   HesapSilmeRoute: typeof HesapSilmeRoute
   KullanimKosullariRoute: typeof KullanimKosullariRoute
   KullanimSartlariRoute: typeof KullanimSartlariRoute
@@ -418,6 +443,13 @@ declare module '@tanstack/react-router' {
       path: '/gizlilik-politikasi'
       fullPath: '/gizlilik-politikasi'
       preLoaderRoute: typeof GizlilikPolitikasiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hesap-sil': {
+      id: '/hesap-sil'
+      path: '/hesap-sil'
+      fullPath: '/hesap-sil'
+      preLoaderRoute: typeof HesapSilRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hesap-silme': {
@@ -518,6 +550,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIslerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/muzik': {
+      id: '/_authenticated/muzik'
+      path: '/muzik'
+      fullPath: '/muzik'
+      preLoaderRoute: typeof AuthenticatedMuzikRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/panel': {
       id: '/_authenticated/panel'
       path: '/panel'
@@ -602,6 +641,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHavaRoute: typeof AuthenticatedHavaRoute
   AuthenticatedHesaplayiciRoute: typeof AuthenticatedHesaplayiciRoute
   AuthenticatedIslerRoute: typeof AuthenticatedIslerRoute
+  AuthenticatedMuzikRoute: typeof AuthenticatedMuzikRoute
   AuthenticatedPanelRoute: typeof AuthenticatedPanelRoute
   AuthenticatedPremiumRoute: typeof AuthenticatedPremiumRoute
   AuthenticatedPuantajRoute: typeof AuthenticatedPuantajRoute
@@ -623,6 +663,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHavaRoute: AuthenticatedHavaRoute,
   AuthenticatedHesaplayiciRoute: AuthenticatedHesaplayiciRoute,
   AuthenticatedIslerRoute: AuthenticatedIslerRoute,
+  AuthenticatedMuzikRoute: AuthenticatedMuzikRoute,
   AuthenticatedPanelRoute: AuthenticatedPanelRoute,
   AuthenticatedPremiumRoute: AuthenticatedPremiumRoute,
   AuthenticatedPuantajRoute: AuthenticatedPuantajRoute,
@@ -654,6 +695,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   GizlilikRoute: GizlilikRoute,
   GizlilikPolitikasiRoute: GizlilikPolitikasiRoute,
+  HesapSilRoute: HesapSilRoute,
   HesapSilmeRoute: HesapSilmeRoute,
   KullanimKosullariRoute: KullanimKosullariRoute,
   KullanimSartlariRoute: KullanimSartlariRoute,

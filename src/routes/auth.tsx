@@ -157,8 +157,7 @@ function AuthPage() {
       if (captchaRequired && !captchaToken) { toast.error("Devam etmek için güvenlik doğrulamasını tamamlayın."); return; }
       setBusy(true);
       try {
-        // Keep the callback on the exact origin where PKCE started. Browser
-        // storage is origin-scoped, so forcing a Vercel alias here loses the verifier.
+        // Keep the callback on the exact origin where PKCE started; storage is origin-scoped.
         const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: authRedirectTo("/auth/reset-password"), ...(captchaToken ? { captchaToken } : {}) });
         if (error) throw error;
         setResetEmailSent(true);
@@ -291,7 +290,7 @@ function AuthPage() {
       <div className="relative mx-auto grid min-h-dvh w-full max-w-[1440px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_520px]">
         <aside className="auth-intro relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex xl:px-20 xl:py-12">
           <div className="relative flex items-center gap-3">
-            <img src={appLogo} alt={`${APP_NAME} logosu`} className="size-12 rounded-2xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
+            <img src={appLogo} alt={`${APP_NAME} logosu`} className="auth-brand-mark size-12 rounded-2xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
             <div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div>
           </div>
           <div className="relative max-w-xl py-12">
@@ -311,7 +310,7 @@ function AuthPage() {
           <section className="auth-card relative w-full max-w-[440px] overflow-visible rounded-2xl border border-border p-7 sm:p-9">
             <div className="mb-4 flex justify-end"><LanguageSelect/></div>
             <div className="relative mb-7 flex items-center justify-between gap-4 sm:mb-8 lg:hidden">
-              <div className="flex items-center gap-3"><img src={appLogo} alt={`${APP_NAME} logosu`} className="size-12 rounded-xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/><div><p className="text-lg font-bold tracking-tight">{APP_NAME}</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>
+              <div className="flex items-center gap-3"><img src={appLogo} alt={`${APP_NAME} logosu`} className="auth-brand-mark size-12 rounded-xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/><div><p className="text-lg font-bold tracking-tight">{APP_NAME}</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>
               <ShieldCheck className="size-5 text-primary" aria-label="Hesap güvenliği"/>
             </div>
 
