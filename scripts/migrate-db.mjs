@@ -7,8 +7,22 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const databaseUrl = process.env.LOVABLE_DB_MIGRATION_URL || process.env.POSTGRES_URL_NON_POOLING;
 
 if (!databaseUrl) {
+  if (process.env.VERCEL_ENV === "production") {
+    throw new Error("[db:migrate] Production Vercel requires POSTGRES_URL_NON_POOLING or LOVABLE_DB_MIGRATION_URL.");
+  }
   console.log("[db:migrate] No direct database URL configured; skipping migrations for this local build.");
   process.exit(0);
+}
+
+const appSupabaseUrl = process.env.VITE_SUPABASE_URL;
+if (!appSupabaseUrl) throw new Error("[db:migrate] VITE_SUPABASE_URL is required to verify the migration target.");
+const expectedProjectRef = new URL(appSupabaseUrl).hostname.split(".")[0];
+const dbUrl = new URL(databaseUrl);
+const directDbProjectRef = dbUrl.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/i)?.[1];
+const poolerDbProjectRef = decodeURIComponent(dbUrl.username).match(/^postgres\.([a-z0-9]+)$/i)?.[1];
+const databaseProjectRef = directDbProjectRef ?? poolerDbProjectRef;
+if (!databaseProjectRef || databaseProjectRef !== expectedProjectRef) {
+  throw new Error(`[db:migrate] Database target does not match VITE_SUPABASE_URL project ${expectedProjectRef}; refusing migrations.`);
 }
 
 const client = postgres(databaseUrl, {
@@ -673,6 +687,48 @@ try {
       await applyMigration(tx, "supabase/migrations/202612020001_payment_email_indexes.sql", "payment email and query indexes");
     } else {
       console.log("[db:migrate] Customer email, payment email rate limits and query indexes are ready.");
+    }
+
+    const [{ bankVaultRlsReady }] = await tx`
+      SELECT NOT EXISTS (
+        SELECT 1
+        FROM pg_class relation
+        JOIN pg_namespace schema ON schema.oid = relation.relnamespace
+        WHERE schema.nspname = 'public'
+          AND relation.relname = ANY(ARRAY['bank_accounts', 'bank_transactions', 'bank_documents'])
+          AND relation.relkind IN ('r', 'p')
+          AND (
+            NOT relation.relrowsecurity
+            OR NOT relation.relforcerowsecurity
+            OR (SELECT count(*) FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = relation.relname) <> 1
+            OR NOT EXISTS (
+              SELECT 1 FROM pg_policies p
+              WHERE p.schemaname = 'public'
+                AND p.tablename = relation.relname
+                AND p.policyname = relation.relname || '_owner_only'
+                AND p.cmd = 'ALL'
+                AND p.roles @> ARRAY['authenticated']::name[]
+                AND regexp_replace(coalesce(p.qual, ''), '[[:space:]()]', '', 'g') = 'auth.uid=owner_id'
+                AND regexp_replace(coalesce(p.with_check, ''), '[[:space:]()]', '', 'g') = 'auth.uid=owner_id'
+            )
+          )
+      )
+      AND (
+        to_regclass('public.bank_transactions') IS NULL
+        OR NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'bank_transactions' AND column_name = 'amount'
+        )
+        OR EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = to_regclass('public.bank_transactions') AND conname = 'bank_transactions_amount_positive'
+        )
+      ) AS "bankVaultRlsReady"
+    `;
+    if (!bankVaultRlsReady) {
+      await applyMigration(tx, "supabase/migrations/202612080001_bank_vault_rls.sql", "bank vault row-level security");
+    } else {
+      console.log("[db:migrate] Bank vault row-level security is ready.");
     }
     await applyMigration(tx, "0048_hash_chained_audit_events.sql", "0048_hash_chained_audit_events");
 
