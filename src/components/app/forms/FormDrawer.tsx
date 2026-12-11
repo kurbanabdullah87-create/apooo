@@ -32,7 +32,7 @@ export function FormDrawer({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className="mx-auto flex max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl p-0">
+      <DialogContent disableFocusScope className="mx-auto flex max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl p-0">
         <DialogHeader className="shrink-0 p-4 pr-12">
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

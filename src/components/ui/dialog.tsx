@@ -33,15 +33,25 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+function dialogLabel(children: React.ReactNode): string | undefined {
+  for (const child of React.Children.toArray(children)) {
+    if (!React.isValidElement<{ children?: React.ReactNode }>(child)) continue;
+    if (child.type === DialogTitle && typeof child.props.children === "string") return child.props.children;
+    const nested = dialogLabel(child.props.children);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, onCloseAutoFocus, onOpenAutoFocus, ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { disableFocusScope?: boolean }
+>(({ className, children, disableFocusScope = false, onCloseAutoFocus, onOpenAutoFocus, ...props }, ref) => {
+  const content = (
     <div
       ref={ref}
       role="dialog"
+      aria-label={dialogLabel(children)}
       tabIndex={-1}
       data-state="open"
       className={cn(
@@ -56,8 +66,19 @@ const DialogContent = React.forwardRef<
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
     </div>
-  </DialogPortal>
-));
+  );
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      {disableFocusScope ? content : (
+        <DialogPrimitive.Content ref={ref} className={cn("fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border bg-background p-6 shadow-2xl duration-200 sm:rounded-[1.5rem]", className)} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={(event) => { onOpenAutoFocus?.(event); event.preventDefault(); }} {...props}>
+          {children}
+          <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background cursor-pointer transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"><X className="h-4 w-4" /><span className="sr-only">Close</span></DialogPrimitive.Close>
+        </DialogPrimitive.Content>
+      )}
+    </DialogPortal>
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
