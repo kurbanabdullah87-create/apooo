@@ -804,7 +804,8 @@ html[data-native-shell="true"] body { overscroll-behavior-y: none; -webkit-tap-h
 html[data-native-shell="true"] :is(button, a, [role="button"], [role="tab"]) { touch-action: manipulation; }
 html[data-native-shell="true"] :is(button, a, [role="button"]):active:not(:disabled) { transform: scale(.96); transition: transform 90ms cubic-bezier(.2,.75,.25,1); }
 @keyframes auth-card-enter { from { opacity: 0; transform: translateY(18px) scale(.985); filter: blur(5px); } to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
-@keyframes auth-login-arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes auth-login-arrive { from { opacity: 0; transform: translate3d(0,12px,0) scale(.985); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
+@keyframes auth-intro-arrive { from { opacity: 0; transform: translate3d(-8px,0,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
 body[data-route] main .app-page-enter { animation: page-enter 360ms cubic-bezier(.2,.75,.25,1) both !important; }
 @media (prefers-reduced-motion: no-preference) {
   body[data-route] main .app-page-enter > * { animation: page-content-reveal 320ms cubic-bezier(.2,.75,.25,1) both; }
@@ -822,10 +823,11 @@ body[data-route] main .app-page-enter { animation: page-enter 360ms cubic-bezier
   background: linear-gradient(150deg, rgb(255 255 255 / .075), rgb(255 255 255 / .025)) !important;
   box-shadow: 0 32px 90px -48px rgb(0 0 0 / .9), inset 0 1px 0 rgb(255 255 255 / .1) !important;
   backdrop-filter: blur(18px);
-  animation: auth-login-arrive 280ms cubic-bezier(.2,.7,.3,1) both;
+  animation: auth-login-arrive 420ms cubic-bezier(.22,1,.36,1) 40ms both;
   isolation: isolate;
   overflow: hidden;
 }
+.auth-shell .auth-intro { animation: auth-intro-arrive 420ms cubic-bezier(.22,1,.36,1) both; }
 .auth-shell .auth-card > * { position: relative; z-index: 1; }
 .auth-shell .auth-card::after {
   position: absolute;
@@ -843,6 +845,16 @@ body[data-route] main .app-page-enter { animation: page-enter 360ms cubic-bezier
 .auth-shell .auth-brand-mark { box-shadow: 0 0 0 1px rgb(91 224 187 / .2), 0 0 18px rgb(91 224 187 / .1); animation: none; }
 .auth-shell .auth-feature-card { background: rgb(255 255 255 / .045); border-color: rgb(255 255 255 / .085); }
 .auth-shell .auth-feature-card:hover { transform: translateY(-3px); border-color: rgb(215 139 152 / .38); background: rgb(169 79 98 / .12); }
+.app-loading-stage { position: relative; display: grid; width: 4.75rem; height: 4.75rem; place-items: center; }
+.app-loading-stage::before { position: absolute; inset: -.45rem; border: 1px solid color-mix(in oklch, var(--primary) 30%, transparent); border-radius: 1.55rem; content: ""; animation: app-loading-breathe 2.6s ease-in-out infinite; }
+.app-loading-stage::after { position: absolute; inset: -.16rem; border: 2px solid color-mix(in oklch, var(--primary) 16%, transparent); border-top-color: var(--primary); border-right-color: color-mix(in oklch, var(--primary) 52%, transparent); border-radius: 1.3rem; content: ""; animation: app-loading-spin 2.8s linear infinite; }
+.app-loading-mark { display: grid; width: 4rem; height: 4rem; place-items: center; border: 1px solid color-mix(in oklch, var(--foreground) 12%, transparent); border-radius: 1.2rem; background: linear-gradient(145deg, color-mix(in oklch, var(--card) 92%, var(--primary) 8%), var(--card)); box-shadow: 0 14px 36px -24px color-mix(in oklch, var(--primary) 54%, transparent), inset 0 1px 0 color-mix(in oklch, var(--foreground) 10%, transparent); animation: app-loading-arrive 420ms cubic-bezier(.22,1,.36,1) both; }
+.app-loading-mark img { width: 2.9rem; height: 2.9rem; object-fit: contain; }
+@keyframes app-loading-arrive { from { opacity: 0; transform: translate3d(0,7px,0) scale(.94); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
+@keyframes app-loading-breathe { 0%,100% { opacity: .38; transform: scale(.985); } 50% { opacity: .78; transform: scale(1.02); } }
+@keyframes app-loading-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .app-loading-stage::before, .app-loading-stage::after, .app-loading-mark, .auth-shell .auth-intro { animation: none !important; } }
+html.no-animations .app-loading-stage::before, html.no-animations .app-loading-stage::after, html.no-animations .app-loading-mark, html.no-animations .auth-shell .auth-intro { animation: none !important; opacity: 1 !important; transform: none !important; }
 @media (max-width: 767px) and (max-height: 760px) {
   .auth-shell > div.relative > div.relative { align-items: flex-start; padding-top: max(.75rem, env(safe-area-inset-top)); padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
   .auth-shell .auth-card { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1.5rem); overflow-y: auto; overscroll-behavior: contain; }
