@@ -82,7 +82,8 @@ function Settings() {
   const [count, setCount] = useState(0);
   const [fieldMode, setFieldMode] = useState(() => { try { return localStorage.getItem("saha-field-mode") === "sunlight"; } catch { return false; } });
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem("saha-theme") ?? "ocean"; } catch { return "ocean"; } });
-  const [appMode, setAppMode] = useState(() => { try { return localStorage.getItem("saha-app-mode") ?? "dark"; } catch { return "dark"; } });
+  const [appMode, setAppMode] = useState(() => { try { return (localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode")) === "light" ? "light" : "dark"; } catch { return "dark"; } });
+  const [animationsEnabled, setAnimationsEnabled] = useState(() => { try { return localStorage.getItem("app_animations") !== "off"; } catch { return true; } });
   const [autoPaymentThanks, setAutoPaymentThanks] = useState(true);
   useEffect(() => { if (me.data?.id) setAutoPaymentThanks(paymentThanksEnabled(me.data.id)); }, [me.data?.id]);
   const settingsRecord = settings.data?.find((row) => row.payload.key !== "navigation-preferences");
@@ -106,10 +107,14 @@ function Settings() {
   }, [theme]);
   useEffect(() => {
     document.documentElement.dataset.appMode = appMode;
-    try { localStorage.setItem("saha-app-mode", appMode); } catch { /* device storage can be disabled */ }
+    try { localStorage.setItem("app_theme", appMode); localStorage.setItem("saha-app-mode", appMode); } catch { /* device storage can be disabled */ }
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (meta) meta.content = appMode === "dark" ? "#080b0a" : "#f6f3f2";
   }, [appMode]);
+  useEffect(() => {
+    document.documentElement.classList.toggle("no-animations", !animationsEnabled);
+    try { localStorage.setItem("app_animations", animationsEnabled ? "on" : "off"); } catch { /* device storage can be disabled */ }
+  }, [animationsEnabled]);
   const completed = (jobs.data ?? []).filter((j) => j.payload.status === "Tamamlandı").length;
   const income = (txs.data ?? [])
     .filter((t) => t.kind === "payment" && t.occurred_on.startsWith(todayISO().slice(0, 7)))
@@ -139,7 +144,7 @@ function Settings() {
           <section className="space-y-3">
             <AccessibilitySettings />
             <SoundEffectsSetting />
-            <ThemeSettings value={theme} onChange={setTheme} mode={appMode} onModeChange={setAppMode} />
+            <ThemeSettings value={theme} onChange={setTheme} mode={appMode} onModeChange={setAppMode} animationsEnabled={animationsEnabled} onAnimationsChange={setAnimationsEnabled} />
             <NavigationSettings />
             <BusinessHoursSettings value={String(form.working_hours_json ?? "")} onChange={(value) => setForm({ ...form, working_hours_json: value })}/>
             <h2 className="font-semibold">İşletme</h2>
@@ -1050,8 +1055,8 @@ const themeChoices = [
   ["gold", "Altın", "Sarı · enerjik"],
   ["burgundy", "Bordo", "Şarap · sofistike"],
 ] as const;
-function ThemeSettings({ value, onChange, mode, onModeChange }: { value: string; onChange: (value: string) => void; mode: string; onModeChange: (value: string) => void }) {
-  return <div className="space-y-3 rounded-2xl border bg-card p-4"><div><h3 className="font-semibold">Görünüm</h3><p className="text-xs text-muted-foreground">Açık veya koyu görünümü seçin; tercih bu cihazda saklanır.</p></div><div className="grid grid-cols-2 gap-2">{([["dark", "Koyu"], ["light", "Açık"]] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => { onModeChange(id); window.requestAnimationFrame(() => feedback.toggle()); }} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold transition active:scale-[.98] ${mode === id ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "bg-background/40 hover:bg-accent/60"}`}>{label}</button>)}</div><div><h3 className="mb-2 font-semibold">Vurgu rengi</h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{themeChoices.map(([id, label, description]) => <button key={id} type="button" onClick={() => { onChange(id); window.requestAnimationFrame(() => feedback.toggle()); }} aria-pressed={value === id} className={`group flex min-h-14 items-center gap-2 rounded-xl border px-3 text-left transition duration-200 active:scale-[.98] motion-reduce:transition-none ${value === id ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "bg-background/40 hover:bg-accent/60"}`}><span className="size-4 shrink-0 rounded-full shadow-sm transition-transform duration-200 group-active:scale-125" style={{ background: `var(--theme-${id}, var(--primary))` }}/><span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className="block truncate text-[10px] text-muted-foreground">{description}</span></span></button>)}</div></div></div>;
+function ThemeSettings({ value, onChange, mode, onModeChange, animationsEnabled, onAnimationsChange }: { value: string; onChange: (value: string) => void; mode: string; onModeChange: (value: string) => void; animationsEnabled: boolean; onAnimationsChange: (value: boolean) => void }) {
+  return <div className="space-y-3 rounded-2xl border bg-card p-4"><div><h3 className="font-semibold">Görünüm</h3><p className="text-xs text-muted-foreground">Tema ve hareket tercihleri bu cihazda saklanır.</p></div><div className="grid grid-cols-2 gap-2">{([["dark", "Koyu Tema"], ["light", "Açık Tema"]] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => { onModeChange(id); window.requestAnimationFrame(() => feedback.toggle()); }} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold transition active:scale-[.98] ${mode === id ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "bg-background/40 hover:bg-accent/60"}`}>{label}</button>)}</div><button type="button" role="switch" aria-checked={animationsEnabled} onClick={() => { onAnimationsChange(!animationsEnabled); window.requestAnimationFrame(() => feedback.toggle()); }} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border bg-background/40 px-3 text-left"><span><span className="block text-sm font-semibold">Animasyonlar</span><span className="block text-xs text-muted-foreground">{animationsEnabled ? "Açık" : "Kapalı"}</span></span><span aria-hidden="true" className={`relative h-6 w-11 rounded-full transition-colors ${animationsEnabled ? "bg-primary" : "bg-muted"}`}><span className={`absolute top-1 size-4 rounded-full bg-white transition-transform ${animationsEnabled ? "translate-x-6" : "translate-x-1"}`}/></span></button><div><h3 className="mb-2 font-semibold">Vurgu rengi</h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{themeChoices.map(([id, label, description]) => <button key={id} type="button" onClick={() => { onChange(id); window.requestAnimationFrame(() => feedback.toggle()); }} aria-pressed={value === id} className={`group flex min-h-14 items-center gap-2 rounded-xl border px-3 text-left transition duration-200 active:scale-[.98] motion-reduce:transition-none ${value === id ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "bg-background/40 hover:bg-accent/60"}`}><span className="size-4 shrink-0 rounded-full shadow-sm transition-transform duration-200 group-active:scale-125" style={{ background: `var(--theme-${id}, var(--primary))` }}/><span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className="block truncate text-[10px] text-muted-foreground">{description}</span></span></button>)}</div></div></div>;
 }
 type WorkDay = { open: boolean; start: string; end: string };
 type WorkHours = { days: WorkDay[]; holidays: Array<{ date: string; label: string }> };

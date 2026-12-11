@@ -952,6 +952,14 @@ body[data-route] .app-page-enter .dashboard-empty-state { animation: dashboard-c
   body[data-route] [data-vaul-drawer][data-state="open"],
   body[data-route] .app-page-enter .dashboard-empty-state { animation: none !important; transition-duration: .01ms !important; }
 }
+html.no-animations,
+html.no-animations body { scroll-behavior: auto !important; }
+html.no-animations *,
+html.no-animations *::before,
+html.no-animations *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+html.no-animations body[data-route] main .app-page-enter,
+html.no-animations body :is([class*="enter"], [class*="reveal"], [class*="arrive"], .dashboard-stagger-list > li, .dashboard-empty-state, .animated-number-digit, .auth-shell .auth-card) { opacity: 1 !important; filter: none !important; transform: none !important; animation: none !important; }
+html.no-animations .shimmer-skeleton::after { display: none !important; }
 @media (hover: none) {
   .dashboard-studio > section[aria-label="Günlük özet"] a:hover { transform: none; }
 }

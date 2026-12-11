@@ -1,5 +1,5 @@
 import { getAppLocale } from "@/lib/locale";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { AlertTriangle, MapPin, MessageCircle, Wallet, HardHat, WalletCards, TrendingUp, TrendingDown, UserPlus, Camera, QrCode, RefreshCw, ArrowUpRight, Clock3, FileText, Info, CalendarDays, Eye, EyeOff, Users, Wrench, Coins, Landmark, HandCoins, Receipt, CalendarClock, Calculator, ShoppingCart, Cloud, Settings, Award, ClipboardList, Music2 } from "lucide-react";
 import { Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -28,7 +28,12 @@ import { useUpcomingInstallments } from "@/lib/reminders";
 export const Route = createFileRoute("/_authenticated/panel")({
   head: () => pageHead("Panel", "Aylık gelir, gider ve kâr özeti."),
   component: Panel,
+  errorComponent: PanelErrorComponent,
 });
+
+function PanelErrorComponent({ error }: ErrorComponentProps) {
+  return <main className="flex min-h-[60dvh] items-center justify-center px-4 py-10"><section role="alert" className="w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-xl"><div className="mx-auto grid size-12 place-items-center rounded-2xl bg-destructive/10 text-destructive"><AlertTriangle className="size-6"/></div><h1 className="mt-4 text-xl font-bold">Panel açılamadı</h1><p className="mt-2 text-sm text-muted-foreground">Beklenmeyen bir hata oluştu. Paneli yenileyerek tekrar deneyebilirsiniz.</p>{error instanceof Error && error.message && <p className="mt-2 break-words text-xs text-muted-foreground">{error.message}</p>}<Button type="button" className="mt-5" onClick={() => window.location.reload()}><RefreshCw className="size-4"/>Paneli Yenile</Button></section></main>;
+}
 
 type CustomerRow = NonNullable<ReturnType<typeof useCustomers>["data"]>[number];
 
@@ -275,12 +280,12 @@ function Panel() {
   }
 
   function openJobs(mode: "job" | "camera") {
+    if (mode === "job") { void navigate({ to: "/isler", search: { action: "new" } } as never); return; }
     try { sessionStorage.setItem("saha.openJobForm", mode); } catch { /* navigation still works if storage is disabled */ }
     void navigate({ to: "/isler" });
   }
   function openCustomers() {
-    try { sessionStorage.setItem("saha.openCustomerForm", "1"); } catch { /* navigation still works if storage is disabled */ }
-    void navigate({ to: "/cari" });
+    void navigate({ to: "/cari", search: { action: "new" } } as never);
   }
 
   return (

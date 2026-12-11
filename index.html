@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0c1d20" />
+    <script>
+      (() => {
+        try {
+          const root = document.documentElement;
+          const savedTheme = localStorage.getItem("app_theme") || localStorage.getItem("saha-app-mode");
+          root.dataset.appMode = savedTheme === "light" ? "light" : "dark";
+          root.classList.toggle("no-animations", localStorage.getItem("app_animations") === "off");
+        } catch { /* Appearance preferences are optional when storage is disabled. */ }
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Yevmiyelerim</title>
   </head>

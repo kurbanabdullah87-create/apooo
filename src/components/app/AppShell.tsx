@@ -185,7 +185,11 @@ export function AppShell() {
   useEffect(() => {
     document.body.dataset.route = path.replace(/^\//, "") || "panel";
     try { document.documentElement.dataset.theme = localStorage.getItem("saha-theme") ?? "ocean"; } catch { /* use default theme */ }
-    try { document.documentElement.dataset.appMode = localStorage.getItem("saha-app-mode") ?? "dark"; } catch { document.documentElement.dataset.appMode = "dark"; }
+    try {
+      const root = document.documentElement;
+      root.dataset.appMode = (localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode")) === "light" ? "light" : "dark";
+      root.classList.toggle("no-animations", localStorage.getItem("app_animations") === "off");
+    } catch { document.documentElement.dataset.appMode = "dark"; }
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (themeColor) themeColor.content = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#4fd1b5";
   }, [path]);
