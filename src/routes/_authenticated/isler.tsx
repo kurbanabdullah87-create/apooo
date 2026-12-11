@@ -477,7 +477,7 @@ function Jobs() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">İşler</h1>
-        {me.data?.isUsta && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => edit(undefined, { status: "Teklif" })}><FileText className="size-4"/>Teklif hazırla</Button><Button onClick={() => edit()}><Plus/>İş ekle</Button></div>}
+        {me.data?.isUsta && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => edit(undefined, { status: "Teklif" })}><FileText className="size-4"/>Teklif hazırla</Button><Button type="button" onClick={() => edit()}><Plus/>İş ekle</Button></div>}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

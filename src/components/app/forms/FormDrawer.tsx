@@ -31,7 +31,7 @@ export function FormDrawer({
   const { t } = useLanguage();
   const formRef = useRef<HTMLFormElement>(null);
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) haptic.light(); onOpenChange(next); }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!next) { try { haptic.light(); } catch { /* Feedback cannot prevent a dialog from closing. */ } } onOpenChange(next); }}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="mx-auto flex max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl p-0">
         <DialogHeader className="shrink-0 p-4 pr-12">

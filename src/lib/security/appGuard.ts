@@ -34,10 +34,8 @@ export function userCacheKey(userId: string, name: string): string {
 
 export function installAppGuards(): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
-  if (window.top !== window.self) {
-    document.documentElement.replaceChildren(document.createTextNode("Bu uygulama başka bir sayfanın içinde açılamaz."));
-    return;
-  }
+  // Do not replace the document in embedded previews/WebViews. Frame protection
+  // must be configured with CSP headers so it cannot blank the interactive UI.
   document.documentElement.dataset.automation = String(navigator.webdriver === true);
 }
 
