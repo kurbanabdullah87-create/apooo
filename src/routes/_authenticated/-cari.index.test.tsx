@@ -2,10 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-const mutate = vi.hoisted(() => vi.fn());
+const { mutate, useTransactions } = vi.hoisted(() => ({ mutate: vi.fn(), useTransactions: vi.fn(() => ({ data: [] })) }));
 vi.mock("@/lib/data", () => ({
   useCustomers: () => ({ data: [], isLoading: false }),
-  useTransactions: () => ({ data: [] }),
+  useTransactions,
   useUndoableDelete: () => vi.fn(),
   useUpsert: () => ({ isPending: false, mutate }),
 }));
@@ -25,5 +25,11 @@ describe("CariList müşteri ekleme", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yeni müşteri ekle" }));
 
     expect(screen.getByRole("dialog", { name: "Yeni müşteri" })).toBeTruthy();
+  });
+
+  it("müşteri yokken cari hareketlerinin tamamını sorgulamaz", () => {
+    render(<CariList />);
+
+    expect(useTransactions).toHaveBeenCalledWith(false);
   });
 });

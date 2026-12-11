@@ -18,7 +18,9 @@ export const Route = createFileRoute("/_authenticated/cari/")({
 
 export function CariList() {
   const customers = useCustomers();
-  const txs = useTransactions();
+  // Cari hareketlerini yalnızca müşteri varsa yükle. Boş müşteri hesabında
+  // tüm işlem geçmişini indirmek telefonda gereksiz ağ ve ana iş parçacığı işi yaratır.
+  const txs = useTransactions(!customers.isLoading && (customers.data?.length ?? 0) > 0);
   const transactionRows = txs.data;
   const me = useMe();
   const del = useUndoableDelete("customers");
@@ -47,13 +49,15 @@ export function CariList() {
   useEffect(() => setVisibleLimit(50), [q, view]);
 
   const rows = useMemo(() => {
+      const customerRows = customers.data ?? [];
+      if (customerRows.length === 0) return [];
       const transactionsByCustomer = new Map<string, Tx[]>();
       for (const tx of transactionRows ?? []) {
         const bucket = transactionsByCustomer.get(tx.customer_id) ?? [];
         bucket.push(tx);
         transactionsByCustomer.set(tx.customer_id, bucket);
       }
-      return (customers.data ?? [])
+      return customerRows
         .filter(c => !q || c.name.toLocaleLowerCase("tr-TR").includes(q.toLocaleLowerCase("tr-TR")))
         .map((c) => {
         const ct = transactionsByCustomer.get(c.id) ?? [];
