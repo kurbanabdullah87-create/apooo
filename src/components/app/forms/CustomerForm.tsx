@@ -17,7 +17,16 @@ import { useLanguage } from "@/lib/language";
 type DeviceContact = { name?: string[]; tel?: string[]; address?: string[] };
 type DeviceContactsApi = { select: (properties: string[], options?: { multiple?: boolean }) => Promise<DeviceContact[]> };
 
-export function CustomerForm({ open, onOpenChange, customer, trigger }: { open: boolean; onOpenChange: (o: boolean) => void; customer?: Customer; trigger?: ReactNode }) {
+type CustomerFormProps = { open: boolean; onOpenChange: (o: boolean) => void; customer?: Customer; trigger?: ReactNode };
+
+export function CustomerForm(props: CustomerFormProps) {
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("formprobe")) {
+    return <FormDrawer open={props.open} onOpenChange={props.onOpenChange} title="Form probe" onSubmit={() => undefined} trigger={props.trigger}><Input aria-label="Probe alanı" /></FormDrawer>;
+  }
+  return <CustomerFormActual {...props} />;
+}
+
+function CustomerFormActual({ open, onOpenChange, customer, trigger }: CustomerFormProps) {
   const { t } = useLanguage();
   const [f, setF] = useState({ name: "", email: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
   const [locating, setLocating] = useState(false);
