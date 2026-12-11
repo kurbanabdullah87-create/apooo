@@ -19,11 +19,7 @@ type DeviceContactsApi = { select: (properties: string[], options?: { multiple?:
 
 type CustomerFormProps = { open: boolean; onOpenChange: (o: boolean) => void; customer?: Customer; trigger?: ReactNode };
 
-export function CustomerForm(props: CustomerFormProps) {
-  return <CustomerFormActual {...props} />;
-}
-
-function CustomerFormActual({ open, onOpenChange, customer, trigger }: CustomerFormProps) {
+export function CustomerForm({ open, onOpenChange, customer, trigger }: CustomerFormProps) {
   const { t } = useLanguage();
   const [f, setF] = useState({ name: "", email: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
   const [locating, setLocating] = useState(false);

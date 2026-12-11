@@ -1,5 +1,5 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2, Sparkles, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -100,24 +100,6 @@ export function AppShell() {
   const me = useMe();
   const appBranding = useAppBranding();
   const appLogo = appBranding.data || defaultBrandMark;
-  const accessProbe = useQuery({
-    queryKey: ["access-sync", me.data?.id],
-    enabled: Boolean(me.data?.id),
-    staleTime: 60_000,
-    refetchInterval: 60_000,
-    refetchIntervalInBackground: false,
-    retry: false,
-    queryFn: async () => {
-      const [{ data: access, error: accessError }, { data: modules, error: modulesError }] = await Promise.all([
-        supabase.rpc("get_current_access"),
-        supabase.rpc("get_current_module_access"),
-      ]);
-      if (accessError) throw accessError;
-      if (modulesError) throw modulesError;
-      return { access: access?.[0], modules: (modules ?? {}) as Record<string, boolean> };
-    },
-  });
-  const lastAccessSync = useRef<string | null>(null);
   const businessProfile = useBusinessProfile();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -201,16 +183,6 @@ export function AppShell() {
     if (themeColor) themeColor.content = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#4fd1b5";
   }, [path]);
   const isUsta = me.data?.isUsta ?? false;
-  useEffect(() => {
-    const snapshot = accessProbe.data;
-    if (!me.data || !snapshot?.access) return;
-    const snapshotKey = JSON.stringify([me.data.id, snapshot.access, snapshot.modules]);
-    if (lastAccessSync.current === snapshotKey) return;
-    lastAccessSync.current = snapshotKey;
-    const accessChanged = snapshot.access.is_admin !== me.data.isAdmin || snapshot.access.is_premium !== me.data.hasFullAccess;
-    const modulesChanged = Object.entries(snapshot.modules).some(([key, enabled]) => me.data?.moduleAccess[key] !== enabled);
-    if (accessChanged || modulesChanged) void qc.invalidateQueries({ queryKey: ["me"] });
-  }, [accessProbe.data, me.data, qc]);
   const canUseModule = (target: string) => {
     const module = moduleForPath(target);
     return !module || me.data?.canUseModule(module) !== false;

@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/language";
 
@@ -28,22 +29,13 @@ export function FormDrawer({
 }) {
   const { t } = useLanguage();
   const formRef = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onOpenChange(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, busy, onOpenChange]);
-
   return (
-    <>
-      {trigger && <span onClick={() => onOpenChange(true)}>{trigger}</span>}
-      {open && (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-2" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onOpenChange(false); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="form-drawer-title" tabIndex={-1} className="relative mx-auto flex max-h-[92dvh] w-full max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl border bg-background shadow-2xl">
-        <header className="shrink-0 p-4 pr-12"><h2 id="form-drawer-title" className="text-lg font-semibold leading-none tracking-tight">{title}</h2><button type="button" aria-label={t("Kapat")} disabled={busy} onClick={() => onOpenChange(false)} className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring"><span aria-hidden="true">×</span></button></header>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      <DialogContent className="mx-auto flex max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl p-0">
+        <DialogHeader className="shrink-0 p-4 pr-12">
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
         <form
           ref={formRef}
           className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4 pt-2"
@@ -75,8 +67,7 @@ export function FormDrawer({
             {busy && <Loader2 className="animate-spin" />}{submitLabel}
           </Button>
         </div>
-        </section>
-      </div>)}
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }
