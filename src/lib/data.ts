@@ -37,11 +37,12 @@ function isUnchangedSnapshot<T>(current: T[] | undefined, snapshot: T[]) {
   return current !== undefined && current.length === snapshot.length && current.every((row, index) => row === snapshot[index]);
 }
 
-export const useCustomers = () => {
+export const useCustomers = (enabled = true) => {
   const qc = useQueryClient();
   const queryKey = ["customers"] as const;
   return useQuery({
     queryKey,
+    enabled,
     networkMode: "always",
     queryFn: () => cachedRead("customers", async () => check(await supabase.from("customers").select("*").order("name")) as Customer[], (rows, snapshot) => {
       if (isUnchangedSnapshot(qc.getQueryData<Customer[]>(queryKey), snapshot)) qc.setQueryData(queryKey, rows);

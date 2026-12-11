@@ -6,10 +6,20 @@ import { useNavigate } from "@tanstack/react-router";
 import { useRecords } from "@/lib/work";
 import { useMe } from "@/hooks/use-me";
 
+const MAX_SEARCH_RESULTS_PER_SECTION = 20;
+function firstMatches<T>(rows: T[], predicate: (row: T) => boolean): T[] {
+  const result: T[] = [];
+  for (const row of rows) {
+    if (predicate(row)) result.push(row);
+    if (result.length >= MAX_SEARCH_RESULTS_PER_SECTION) break;
+  }
+  return result;
+}
+
 export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: { open: boolean; initialQuery?: string; onOpenChange: (open: boolean) => void; onPick: (customerId: string) => void }) {
-  const customers = useCustomers(); const txs = useTransactions(); const expenses = useExpenses();
+  const customers = useCustomers(open); const txs = useTransactions(open); const expenses = useExpenses(open);
   const me = useMe();
-  const jobs = useRecords("job"); const equipment = useRecords("equipment"); const navigate = useNavigate();
+  const jobs = useRecords("job", open); const equipment = useRecords("equipment", open); const navigate = useNavigate();
   const [query, setQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   useEffect(() => { if (open) { setQuery(initialQuery); setDebouncedQuery(initialQuery); } }, [open, initialQuery]);
@@ -34,30 +44,30 @@ export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: 
     if (["bu-hafta", "hafta"].includes(value)) { const today = new Date(); const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7)); return date.slice(0, 10) >= monday.toLocaleDateString("sv-SE") && date.slice(0, 10) <= today.toLocaleDateString("sv-SE"); }
     return matches(date);
   }, [matches, value]);
-  const filteredCustomers = useMemo(() => (customers.data ?? []).filter((customer) => {
+  const filteredCustomers = useMemo(() => !open ? [] : firstMatches(customers.data ?? [], (customer) => {
     const text = `${customer.name} ${customer.phone ?? ""} ${customer.address ?? ""} ${customer.notes ?? ""}`;
     return operator === "müşteri" || operator === "musteri" ? matches(text) : !operator && matches(text);
-  }), [customers.data, matches, operator]);
-  const filteredJobs = useMemo(() => (jobs.data ?? []).filter((job) => {
+  }), [open, customers.data, matches, operator]);
+  const filteredJobs = useMemo(() => !open ? [] : firstMatches(jobs.data ?? [], (job) => {
     if (operator === "durum") return String(job.payload.status ?? "Bekliyor").toLocaleLowerCase("tr-TR").includes(value) || (value === "bekliyor" && (job.payload.status === "Bekliyor" || !job.payload.status));
     if (operator === "tarih") return datePredicate(String(job.payload.date ?? ""));
     if (operator === "iş" || operator === "is") return matches(`${job.payload.title} ${job.payload.notes}`);
     if (operator) return false;
     return matches(`${job.payload.title} ${job.payload.notes} ${job.payload.date} ${nameOf(String(job.payload.customer_id ?? ""))}`);
-  }), [jobs.data, datePredicate, matches, nameOf, operator, value]);
-  const filteredEquipment = useMemo(() => (equipment.data ?? []).filter((row) => (operator === "ekipman" || !operator) && matches(`${row.payload.name} ${row.payload.code}`)), [equipment.data, matches, operator]);
-  const filteredTxs = useMemo(() => (txs.data ?? []).filter((transaction) => {
+  }), [open, jobs.data, datePredicate, matches, nameOf, operator, value]);
+  const filteredEquipment = useMemo(() => !open ? [] : firstMatches(equipment.data ?? [], (row) => (operator === "ekipman" || !operator) && matches(`${row.payload.name} ${row.payload.code}`)), [open, equipment.data, matches, operator]);
+  const filteredTxs = useMemo(() => !open ? [] : firstMatches(txs.data ?? [], (transaction) => {
     if (operator === "tutar") return amountPredicate(transaction.amount);
     if (operator === "tarih") return datePredicate(transaction.occurred_on);
     if (operator) return false;
     return matches(`${nameOf(transaction.customer_id)} ${transaction.description ?? ""} ${transaction.amount} ${transaction.occurred_on}`);
-  }), [txs.data, amountPredicate, datePredicate, matches, nameOf, operator]);
-  const filteredExpenses = useMemo(() => (expenses.data ?? []).filter((expense) => {
+  }), [open, txs.data, amountPredicate, datePredicate, matches, nameOf, operator]);
+  const filteredExpenses = useMemo(() => !open ? [] : firstMatches(expenses.data ?? [], (expense) => {
     if (operator === "tutar") return amountPredicate(expense.amount);
     if (operator === "tarih") return datePredicate(expense.occurred_on);
     if (operator) return false;
     return matches(`${canUseCategory(expense.category) ? EXPENSE_LABELS[expense.category] : ""} ${expense.description ?? ""} ${expense.amount} ${expense.occurred_on}`);
-  }), [amountPredicate, canUseCategory, datePredicate, expenses.data, matches, operator]);
+  }), [open, amountPredicate, canUseCategory, datePredicate, expenses.data, matches, operator]);
 
   const pick = (id: string) => { onOpenChange(false); onPick(id); };
   return <CommandDialog open={open} onOpenChange={onOpenChange} shouldFilter={false}>
@@ -67,8 +77,8 @@ export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: 
       {filteredJobs.length > 0 && <CommandGroup heading="İşler">{filteredJobs.map((job) => <CommandItem key={job.id} value={job.id} onSelect={() => { onOpenChange(false); void navigate({ to: "/isler" }); }}>{job.payload.title} <span className="ml-auto text-xs text-muted-foreground">{String(job.payload.status ?? "Bekliyor")} · {String(job.payload.date ?? "")}</span></CommandItem>)}</CommandGroup>}
       {filteredEquipment.length > 0 && <CommandGroup heading="Ekipman">{filteredEquipment.map((row) => <CommandItem key={row.id} value={row.id} onSelect={() => { onOpenChange(false); void navigate({ to: "/ekipman" }); }}>{String(row.payload.name)} <span className="ml-auto text-xs text-muted-foreground">{String(row.payload.code ?? "")}</span></CommandItem>)}</CommandGroup>}
       {filteredCustomers.length > 0 && <CommandGroup heading="Müşteriler">{filteredCustomers.map((customer) => <CommandItem key={customer.id} value={customer.id} onSelect={() => pick(customer.id)}>{customer.name}<span className="ml-auto text-xs text-muted-foreground">{customer.phone}</span></CommandItem>)}</CommandGroup>}
-      {filteredTxs.length > 0 && <CommandGroup heading="İşlemler">{filteredTxs.slice(0, 200).map((transaction) => <CommandItem key={transaction.id} value={transaction.id} onSelect={() => transaction.customer_id ? pick(transaction.customer_id) : void navigate({ to: "/borc" })}>{nameOf(transaction.customer_id)} · {transaction.description || (transaction.kind === "debt" ? "Borç" : "Tahsilat")}<span className="num ml-auto text-xs">{formatTL(transaction.amount)}</span></CommandItem>)}</CommandGroup>}
-      {filteredExpenses.length > 0 && <CommandGroup heading="Giderler">{filteredExpenses.slice(0, 200).map((expense) => <CommandItem key={expense.id} value={expense.id} onSelect={() => { onOpenChange(false); void navigate({ to: "/giderler" }); }}>{canUseCategory(expense.category) ? EXPENSE_LABELS[expense.category] : "Premium kategorisi"} · {expense.description || formatDate(expense.occurred_on)}<span className="num ml-auto text-xs">{formatTL(expense.amount)}</span></CommandItem>)}</CommandGroup>}
+      {filteredTxs.length > 0 && <CommandGroup heading="İşlemler">{filteredTxs.map((transaction) => <CommandItem key={transaction.id} value={transaction.id} onSelect={() => transaction.customer_id ? pick(transaction.customer_id) : void navigate({ to: "/borc" })}>{nameOf(transaction.customer_id)} · {transaction.description || (transaction.kind === "debt" ? "Borç" : "Tahsilat")}<span className="num ml-auto text-xs">{formatTL(transaction.amount)}</span></CommandItem>)}</CommandGroup>}
+      {filteredExpenses.length > 0 && <CommandGroup heading="Giderler">{filteredExpenses.map((expense) => <CommandItem key={expense.id} value={expense.id} onSelect={() => { onOpenChange(false); void navigate({ to: "/giderler" }); }}>{canUseCategory(expense.category) ? EXPENSE_LABELS[expense.category] : "Premium kategorisi"} · {expense.description || formatDate(expense.occurred_on)}<span className="num ml-auto text-xs">{formatTL(expense.amount)}</span></CommandItem>)}</CommandGroup>}
     </CommandList>
   </CommandDialog>;
 }
