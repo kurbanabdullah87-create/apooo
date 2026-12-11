@@ -16,11 +16,14 @@ type Notice = { id: string; title: string; detail: string; kind: "money" | "equi
 export function NotificationCenter() {
   const me = useMe();
   const navigate = useNavigate();
-  const customers = useCustomers();
-  const transactions = useTransactions();
-  const equipment = useRecords("equipment");
-  const jobs = useRecords("job");
-  const appointments = useRecords("appointment");
+  const [open, setOpen] = useState(false);
+  // This component is mounted in the global app shell. Load its potentially
+  // large business datasets only when the user actually opens notifications.
+  const customers = useCustomers(open);
+  const transactions = useTransactions(open);
+  const equipment = useRecords("equipment", open);
+  const jobs = useRecords("job", open);
+  const appointments = useRecords("appointment", open);
   const canSeeDebt = me.data?.canUseFeature("taksitler") === true;
   const today = todayISO();
   const recentOverdueDate = new Date(`${today}T12:00:00`);
@@ -29,27 +32,26 @@ export function NotificationCenter() {
   const debtWindowEndDate = new Date(`${today}T12:00:00`);
   debtWindowEndDate.setDate(debtWindowEndDate.getDate() + 7);
   const debtWindowEnd = `${debtWindowEndDate.getFullYear()}-${String(debtWindowEndDate.getMonth() + 1).padStart(2, "0")}-${String(debtWindowEndDate.getDate()).padStart(2, "0")}`;
-  const debtRows = useQuery({ queryKey: ["debt-records"], enabled: canSeeDebt, queryFn: async () => {
+  const debtRows = useQuery({ queryKey: ["debt-records"], enabled: canSeeDebt && open, staleTime: 5 * 60_000, queryFn: async () => {
     const { data, error } = await supabase.from("debt_records").select("id,name,direction").limit(500);
     if (error) throw error;
     return data ?? [];
   }});
-  const debtInstallments = useQuery({ queryKey: ["debt-notification-installments", debtWindowStart, debtWindowEnd], enabled: canSeeDebt, staleTime: 5 * 60_000, queryFn: async () => {
+  const debtInstallments = useQuery({ queryKey: ["debt-notification-installments", debtWindowStart, debtWindowEnd], enabled: canSeeDebt && open, staleTime: 5 * 60_000, queryFn: async () => {
     const { data, error } = await supabase.from("debt_installments").select("id,debt_id,installment_no,amount,paid_amount,due_on").gte("due_on", debtWindowStart).lte("due_on", debtWindowEnd).order("due_on").limit(500);
     if (error) throw error;
     return data ?? [];
   }});
-  const debtPromises = useQuery({ queryKey: ["debt-notification-promises", debtWindowStart, debtWindowEnd], enabled: canSeeDebt, staleTime: 5 * 60_000, queryFn: async () => {
+  const debtPromises = useQuery({ queryKey: ["debt-notification-promises", debtWindowStart, debtWindowEnd], enabled: canSeeDebt && open, staleTime: 5 * 60_000, queryFn: async () => {
     const { data, error } = await supabase.from("debt_payment_promises").select("id,debt_id,amount,paid_amount,promised_on,note,status").eq("status", "open").gte("promised_on", debtWindowStart).lte("promised_on", debtWindowEnd).limit(500);
     if (error) throw error;
     return data ?? [];
   }});
-  const creditPlans = useQuery({ queryKey: ["credit-card-records"], enabled: canSeeDebt, staleTime: 5 * 60_000, queryFn: async () => {
+  const creditPlans = useQuery({ queryKey: ["credit-card-records"], enabled: canSeeDebt && open, staleTime: 5 * 60_000, queryFn: async () => {
     const { data, error } = await supabase.from("credit_card_records").select("id,name,payload").eq("record_kind", "purchase").limit(500);
     if (error) throw error;
     return data ?? [];
   }});
-  const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const storageKey = `saha-notifications-read:${me.data?.id ?? "guest"}`;
 
