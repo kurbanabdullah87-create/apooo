@@ -6,10 +6,7 @@ import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-// Keep modal visuals and dismissal while avoiding global focus/scroll isolation.
-const Dialog = ({ modal: _modal, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) => (
-  <DialogPrimitive.Root modal={false} {...props} />
-);
+const Dialog = DialogPrimitive.Root;
 
 const DialogTrigger = DialogPrimitive.Trigger;
 
@@ -21,43 +18,37 @@ const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
 >(({ className, ...props }, ref) => (
-  <div
+  <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
       "fixed inset-0 z-50 bg-black/55 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className,
     )}
-    aria-hidden="true"
     {...props}
   />
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
-function dialogLabel(children: React.ReactNode): string | undefined {
-  for (const child of React.Children.toArray(children)) {
-    if (!React.isValidElement<{ children?: React.ReactNode }>(child)) continue;
-    if (child.type === DialogTitle && typeof child.props.children === "string") return child.props.children;
-    const nested = dialogLabel(child.props.children);
-    if (nested) return nested;
-  }
-  return undefined;
-}
-
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { disableFocusScope?: boolean }
->(({ className, children, disableFocusScope = false, onCloseAutoFocus, onOpenAutoFocus, ...props }, ref) => {
-  const content = (
-    <div
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
+>(({ className, children, onCloseAutoFocus, ...props }, ref) => (
+  <DialogPortal>
+    <DialogOverlay />
+    <DialogPrimitive.Content
       ref={ref}
-      role="dialog"
-      aria-label={dialogLabel(children)}
-      tabIndex={-1}
-      data-state="open"
       className={cn(
         "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border bg-background p-6 shadow-2xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-[1.5rem]",
         className,
       )}
+      onCloseAutoFocus={(event) => {
+        onCloseAutoFocus?.(event);
+        window.requestAnimationFrame(() => {
+          if (document.querySelector('[role="dialog"][data-state="open"], [data-vaul-drawer][data-state="open"]')) return;
+          document.body.style.pointerEvents = "";
+          document.body.style.overflow = "";
+        });
+      }}
       {...props}
     >
       {children}
@@ -65,20 +56,9 @@ const DialogContent = React.forwardRef<
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
-    </div>
-  );
-  return (
-    <DialogPortal>
-      <DialogOverlay />
-      {disableFocusScope ? content : (
-        <DialogPrimitive.Content ref={ref} className={cn("fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border bg-background p-6 shadow-2xl duration-200 sm:rounded-[1.5rem]", className)} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={(event) => { onOpenAutoFocus?.(event); event.preventDefault(); }} {...props}>
-          {children}
-          <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background cursor-pointer transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"><X className="h-4 w-4" /><span className="sr-only">Close</span></DialogPrimitive.Close>
-        </DialogPrimitive.Content>
-      )}
-    </DialogPortal>
-  );
-});
+    </DialogPrimitive.Content>
+  </DialogPortal>
+));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

@@ -88,9 +88,6 @@ export function CustomerForm({ open, onOpenChange, customer, trigger }: { open: 
         );
       }}
     >
-      {typeof window !== "undefined" && new URLSearchParams(window.location.search).has("formprobe") ? (
-      <div data-form-probe="minimal"><Label>Test adı</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-      ) : <>
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2"><Label>{t("Ad Soyad / Firma")}</Label><Button type="button" variant="outline" size="sm" onClick={() => void importContact()}><ContactRound className="size-4"/>{t("Rehberden al")}</Button></div>
         <Input className="h-12" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
@@ -129,7 +126,6 @@ export function CustomerForm({ open, onOpenChange, customer, trigger }: { open: 
         <Label>{t("Not")}</Label>
         <Textarea value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
       </div>
-      </>}
     </FormDrawer>
   );
 }

@@ -117,6 +117,7 @@ export function AppShell() {
       return { access: access?.[0], modules: (modules ?? {}) as Record<string, boolean> };
     },
   });
+  const lastAccessSync = useRef<string | null>(null);
   const businessProfile = useBusinessProfile();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -203,6 +204,9 @@ export function AppShell() {
   useEffect(() => {
     const snapshot = accessProbe.data;
     if (!me.data || !snapshot?.access) return;
+    const snapshotKey = JSON.stringify([me.data.id, snapshot.access, snapshot.modules]);
+    if (lastAccessSync.current === snapshotKey) return;
+    lastAccessSync.current = snapshotKey;
     const accessChanged = snapshot.access.is_admin !== me.data.isAdmin || snapshot.access.is_premium !== me.data.hasFullAccess;
     const modulesChanged = Object.entries(snapshot.modules).some(([key, enabled]) => me.data?.moduleAccess[key] !== enabled);
     if (accessChanged || modulesChanged) void qc.invalidateQueries({ queryKey: ["me"] });
