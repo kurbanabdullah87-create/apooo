@@ -1,5 +1,4 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/language";
@@ -41,7 +40,7 @@ export function FormDrawer({
   return (
     <>
       {trigger && <span onClick={() => onOpenChange(true)}>{trigger}</span>}
-      {open && typeof document !== "undefined" && createPortal(
+      {open && (
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-2" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onOpenChange(false); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="form-drawer-title" tabIndex={-1} className="relative mx-auto flex max-h-[92dvh] w-full max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl border bg-background shadow-2xl">
         <header className="shrink-0 p-4 pr-12"><h2 id="form-drawer-title" className="text-lg font-semibold leading-none tracking-tight">{title}</h2><button type="button" aria-label={t("Kapat")} disabled={busy} onClick={() => onOpenChange(false)} className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring"><span aria-hidden="true">×</span></button></header>
@@ -77,7 +76,7 @@ export function FormDrawer({
           </Button>
         </div>
         </section>
-      </div>, document.body)}
+      </div>)}
     </>
   );
 }
