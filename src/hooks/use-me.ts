@@ -4,12 +4,20 @@ import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
 
 /** Workspace ownership comes from the protected profile row. */
 const allFeaturesEnabled = (_feature: string): boolean => Boolean(true);
+function loadAccessSnapshot(userId: string, signal: AbortSignal) {
+  return Promise.all([
+    supabase.from("profiles").select("*").eq("id", userId).maybeSingle().abortSignal(signal),
+    supabase.rpc("get_current_access").abortSignal(signal),
+    supabase.rpc("get_current_feature_access").abortSignal(signal),
+    supabase.rpc("get_current_module_access").abortSignal(signal),
+  ]);
+}
 export function useMe() {
   return useQuery({
     queryKey: ["me"],
     networkMode: "always",
     staleTime: 15_000,
-    queryFn: async ({ client }) => {
+    queryFn: async ({ signal }) => {
       const offline = typeof navigator !== "undefined" && !navigator.onLine;
       const user = await getAuthenticatedUserWithin();
       if (!user) return null;
@@ -30,22 +38,32 @@ export function useMe() {
         canUseFeature: allFeaturesEnabled,
         hasFullAccess: false, premiumExpiresAt: null, isUsta: false, canUsePayroll: true,
       };
+      const requestController = new AbortController();
+      const abortForQuery = () => requestController.abort(signal.reason);
+      signal.addEventListener("abort", abortForQuery, { once: true });
       let timeout: ReturnType<typeof setTimeout> | undefined;
-      const snapshot = await Promise.race([
-        Promise.all([
-          supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-          supabase.rpc("get_current_access"),
-          supabase.rpc("get_current_feature_access"),
-          supabase.rpc("get_current_module_access"),
-        ]).then((results) => ({ timedOut: false as const, results })),
-        new Promise<{ timedOut: true }>((resolve) => { timeout = setTimeout(() => resolve({ timedOut: true }), 3_000); }),
-      ]);
-      if (timeout) clearTimeout(timeout);
+      let completed = false;
+      let snapshot: { timedOut: true } | { timedOut: false; results: Awaited<ReturnType<typeof loadAccessSnapshot>> };
+      try {
+        snapshot = await Promise.race([
+          loadAccessSnapshot(user.id, requestController.signal).then((results) => ({ timedOut: false as const, results })),
+          new Promise<{ timedOut: true }>((resolve) => {
+            timeout = setTimeout(() => {
+              resolve({ timedOut: true });
+              requestController.abort();
+            }, 3_000);
+          }),
+        ]);
+        completed = true;
+      } finally {
+        if (timeout) clearTimeout(timeout);
+        signal.removeEventListener("abort", abortForQuery);
+        if (!completed) requestController.abort();
+      }
+      if (signal.aborted) throw new DOMException("Permission request cancelled", "AbortError");
       if (snapshot.timedOut) {
-        // Let the workspace shell open immediately, then retry permissions and
-        // profile data once connectivity has had time to recover. Database RLS
-        // remains authoritative for every operation during this fallback.
-        window.setTimeout(() => { void client.invalidateQueries({ queryKey: ["me"] }); }, 12_000);
+        // Do not start an automatic retry loop or leave timed out requests alive.
+        // TanStack Query will refresh on reconnect or when the user returns to the tab.
         return {
         id: user.id, email: user.email ?? "", profile: null, isAdmin: false,
         accessCheckError: "Sunucu yavaş yanıt verdi; uygulama yerel oturumla açıldı.",
