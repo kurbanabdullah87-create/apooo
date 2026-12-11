@@ -1004,3 +1004,21 @@ html.no-animations .ai-thinking-dots i { animation: none !important; }
 @media (hover: none) {
   .dashboard-studio > section[aria-label="Günlük özet"] a:hover { transform: none; }
 }
+
+/* Calm glass surfaces and saved appearance presets. */
+:root[data-app-theme="obsidian"] { color-scheme: dark; --background: #070b14; --foreground: #e8edf5; --card: #0f172a; --card-foreground: #e8edf5; --popover: #111b30; --popover-foreground: #e8edf5; --muted: #182237; --muted-foreground: #9aa8bb; --border: #263247; --input: #263247; --sidebar: #0a101c; }
+:root[data-app-theme="emerald"] { color-scheme: dark; --background: #071610; --foreground: #e3f1ea; --card: #0d211a; --card-foreground: #e3f1ea; --popover: #10271f; --popover-foreground: #e3f1ea; --muted: #173127; --muted-foreground: #9ab6a9; --border: #29483b; --input: #29483b; --primary: #54d6ad; --primary-foreground: #062016; --ring: #54d6ad; --chart-1: #54d6ad; --chart-2: #9bdc8b; --sidebar: #091b14; }
+:root[data-app-theme="soft-light"] { color-scheme: light; --background: #f4f6f9; --foreground: #263142; --card: #e9eef4; --card-foreground: #263142; --popover: #edf1f6; --popover-foreground: #263142; --muted: #e2e8ef; --muted-foreground: #667386; --border: #d4dce6; --input: #d4dce6; --primary: #267253; --primary-foreground: #f5faf7; --ring: #267253; --sidebar: #e9eef4; --sidebar-foreground: #263142; --sidebar-primary: #267253; }
+:root[data-app-theme="obsidian"], :root[data-app-theme="emerald"] { --chart-3: #70a6e8; --chart-4: #ec7886; }
+body[data-route] main .app-page-enter :is(section, article, form).border.bg-card,
+body[data-route] main .dashboard-studio > section { border-top-color: rgb(255 255 255 / .09); box-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 16px 38px -34px rgb(0 0 0 / .65); backdrop-filter: blur(16px); }
+.dashboard-finance-hero { isolation: isolate; }
+.dashboard-ambient-glow { opacity: .18; pointer-events: none; }
+body[data-route] main .app-page-enter :is(button:not(:disabled), [role="button"], [role="tab"], a.border.bg-card) { transition: transform 180ms cubic-bezier(.22,1,.36,1), box-shadow 220ms ease, border-color 220ms ease, background-color 180ms ease; }
+body[data-route] main .app-page-enter :is(button:not(:disabled), [role="button"], [role="tab"]):active { transform: scale(.97); }
+body[data-route] main .app-page-enter :is(tbody tr, [data-list-row]) { min-height: 44px; transition: background-color 180ms ease, border-color 180ms ease; }
+body[data-route] main .app-page-enter tbody tr:hover { background: color-mix(in oklch, var(--primary) 7%, transparent); }
+html.subtle-animations :is(.dashboard-enter, .dashboard-reveal, .dashboard-stagger-list > li, [class*="app-page-enter"]) { animation: none !important; opacity: 1 !important; transform: none !important; }
+html.no-animations *, html.no-animations *::before, html.no-animations *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+html.no-animations :is([data-animate], .dashboard-enter, .dashboard-reveal, .dashboard-stagger-list > li, .dashboard-empty-state, .animated-number-digit, .auth-shell .auth-card) { opacity: 1 !important; filter: none !important; transform: none !important; }
+html[data-app-theme="soft-light"] body[data-route] main .app-page-enter :is(section, article, form).border.bg-card { box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 12px 30px -28px rgb(26 42 62 / .3); }

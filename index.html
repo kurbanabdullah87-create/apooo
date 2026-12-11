@@ -9,8 +9,12 @@
         try {
           const root = document.documentElement;
           const savedTheme = localStorage.getItem("app_theme") || localStorage.getItem("saha-app-mode");
-          root.dataset.appMode = savedTheme === "light" ? "light" : "dark";
-          root.classList.toggle("no-animations", localStorage.getItem("app_animations") === "off");
+          const theme = ["obsidian", "emerald", "soft-light"].includes(savedTheme || "") ? savedTheme : "obsidian";
+          root.dataset.appTheme = theme;
+          root.dataset.appMode = theme === "soft-light" ? "light" : "dark";
+          const motion = localStorage.getItem("app_animations") || "full";
+          root.classList.toggle("no-animations", motion === "off");
+          root.classList.toggle("subtle-animations", motion === "subtle");
         } catch { /* Appearance preferences are optional when storage is disabled. */ }
       })();
     </script>

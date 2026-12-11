@@ -1,7 +1,7 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
-import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2, Sparkles } from "lucide-react";
+import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2, Sparkles, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DeviceLock } from "./DeviceLock";
@@ -189,8 +189,12 @@ export function AppShell() {
     try { document.documentElement.dataset.theme = localStorage.getItem("saha-theme") ?? "ocean"; } catch { /* use default theme */ }
     try {
       const root = document.documentElement;
-      root.dataset.appMode = (localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode")) === "light" ? "light" : "dark";
-      root.classList.toggle("no-animations", localStorage.getItem("app_animations") === "off");
+      const storedTheme = localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode");
+      root.dataset.appTheme = storedTheme === "emerald" || storedTheme === "soft-light" ? storedTheme : "obsidian";
+      root.dataset.appMode = root.dataset.appTheme === "soft-light" ? "light" : "dark";
+      const motion = localStorage.getItem("app_animations") || "full";
+      root.classList.toggle("no-animations", motion === "off");
+      root.classList.toggle("subtle-animations", motion === "subtle");
     } catch { document.documentElement.dataset.appMode = "dark"; }
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (themeColor) themeColor.content = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#4fd1b5";
@@ -383,6 +387,10 @@ export function AppShell() {
       </aside>
 
       <header className="sticky top-0 z-50 border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur">
+        <div className="mb-2 flex justify-end gap-2">
+          <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const next = root.dataset.appTheme === "obsidian" ? "emerald" : root.dataset.appTheme === "emerald" ? "soft-light" : "obsidian"; root.dataset.appTheme = next; root.dataset.appMode = next === "soft-light" ? "light" : "dark"; localStorage.setItem("app_theme", next); }}><Palette className="size-3.5"/>Tema</Button>
+          <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const next = root.classList.contains("no-animations") ? "full" : root.classList.contains("subtle-animations") ? "off" : "subtle"; root.classList.toggle("no-animations", next === "off"); root.classList.toggle("subtle-animations", next === "subtle"); localStorage.setItem("app_animations", next); }}><Sparkles className="size-3.5"/>Hareket</Button>
+        </div>
         <div className={cn("flex flex-wrap items-center gap-1.5", !isOnline && "text-destructive", activeJob && "text-primary")}><Link to="/panel" className="mr-1 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/15" aria-label="Panele dön"><img src={appLogo} alt="" className="size-full object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/></Link><Button variant="ghost"
           onClick={() => setSearchOpen(true)}
           className="flex h-10 min-w-0 basis-36 flex-1 justify-start gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-white/[0.06] lg:basis-auto"
