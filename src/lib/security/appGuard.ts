@@ -33,10 +33,7 @@ export function userCacheKey(userId: string, name: string): string {
 }
 
 export function installAppGuards(): void {
-  if (typeof window === "undefined" || typeof document === "undefined") return;
-  // Do not replace the document in embedded previews/WebViews. Frame protection
-  // must be configured with CSP headers so it cannot blank the interactive UI.
-  document.documentElement.dataset.automation = String(navigator.webdriver === true);
+  // Compatibility export: app-wide DOM/event guards are intentionally disabled.
 }
 
 export function isValidTurkishIban(value: string): boolean {

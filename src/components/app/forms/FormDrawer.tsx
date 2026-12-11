@@ -2,7 +2,6 @@ import { useRef, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { haptic } from "@/lib/haptic";
 import { useLanguage } from "@/lib/language";
 
 export function FormDrawer({
@@ -31,7 +30,7 @@ export function FormDrawer({
   const { t } = useLanguage();
   const formRef = useRef<HTMLFormElement>(null);
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) { try { haptic.light(); } catch { /* Feedback cannot prevent a dialog from closing. */ } } onOpenChange(next); }}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="mx-auto flex max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl p-0">
         <DialogHeader className="shrink-0 p-4 pr-12">
@@ -58,12 +57,12 @@ export function FormDrawer({
               const isHours = /saat|süre|hours|duration/i.test(`${target.id} ${labelText}`);
               const value = Number(target.value || 0) + Number(amount) * (isHours ? 1 : index < 2 ? 1 : 0);
               const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-              setter?.call(target, String(Math.round(value * 100) / 100)); target.dispatchEvent(new Event("input", { bubbles: true })); target.dispatchEvent(new Event("change", { bubbles: true })); target.focus(); haptic(10);
+              setter?.call(target, String(Math.round(value * 100) / 100)); target.dispatchEvent(new Event("input", { bubbles: true })); target.dispatchEvent(new Event("change", { bubbles: true })); target.focus();
             }}>{t(String(label))}</Button>)}
           </div>
           {!canSubmit && submitHint && <p role="alert" className="text-center text-xs text-destructive">{submitHint}</p>}
           <Button type="submit" form={undefined} className="h-12 w-full text-base" disabled={busy || !canSubmit} onClick={() => {
-            const form = formRef.current; if (form) { if (!form.reportValidity()) { haptic.warning(); return; } form.requestSubmit(); }
+            const form = formRef.current; if (form) { if (!form.reportValidity()) return; form.requestSubmit(); }
           }}>
             {busy && <Loader2 className="animate-spin" />}{submitLabel}
           </Button>

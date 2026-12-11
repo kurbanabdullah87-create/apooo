@@ -10,19 +10,17 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { ArrowLeft, Compass, House } from "lucide-react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { PwaUpdateButton } from "@/components/app/PwaUpdateButton";
 import { supabase } from "@/integrations/supabase/client";
 import { initializeOffline } from "@/lib/pwa";
 import { clearQueriesForIdentityChange } from "@/lib/auth-cache";
 import { markUserActivity } from "@/lib/auth-activity";
-import { installFetchFirewall } from "@/lib/security/wafGuard";
-import { clearClientStorage, installAppGuards } from "@/lib/security/appGuard";
+import { clearClientStorage } from "@/lib/security/appGuard";
 import { LanguageProvider } from "@/lib/language";
 
 function NotFoundComponent() {
@@ -43,30 +41,45 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
+function ErrorComponent({ error }: ErrorComponentProps) {
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold text-foreground">Sayfa yüklenemedi</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{error instanceof Error && error.message ? error.message : "Bir sorun oluştu. Tekrar deneyin."}</p>
+        <pre role="alert" className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-left text-xs text-muted-foreground">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre>
         <button
           onClick={() => {
             router.invalidate();
-            reset();
+            window.location.reload();
           }}
           className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
         >
-          Tekrar dene
+          Sayfayı Sıfırla
         </button>
       </div>
     </div>
   );
+}
+
+class RuntimeErrorBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
+  state: { error: unknown } = { error: null };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Uygulama çalışma zamanı hatası:", error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.error) {
+      const error = this.state.error;
+      return <main className="flex min-h-dvh items-center justify-center bg-background px-4 text-foreground"><section className="w-full max-w-2xl space-y-4 rounded-2xl border bg-card p-6"><h1 className="text-xl font-semibold">Uygulama hatası</h1><pre role="alert" className="max-h-[50dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-xs">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre><button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground" onClick={() => window.location.reload()}>Sayfayı Sıfırla</button></section></main>;
+    }
+    return this.props.children;
+  }
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -117,9 +130,6 @@ function RootComponent() {
   const routeHref = useRouterState({ select: (state) => state.location.href });
 
   useEffect(() => {
-    installAppGuards();
-    installFetchFirewall();
-    void import("@/lib/native/androidBridge").then(({ initNativeAndroid }) => initNativeAndroid());
     try {
       document.documentElement.dataset.fieldMode = localStorage.getItem("saha-field-mode") === "sunlight" ? "sunlight" : "standard";
     } catch { /* Device storage can be disabled. */ }
@@ -156,7 +166,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
-        <Outlet />
+        <RuntimeErrorBoundary><Outlet /></RuntimeErrorBoundary>
         <PwaUpdateButton />
         <Toaster position="top-center" theme="dark" richColors />
       </LanguageProvider>

@@ -20,28 +20,8 @@ export function sanitizePayload<T>(input: T): T {
   return visit(input, 0) as T;
 }
 
-const trustedSuffixes = [
-  ".supabase.co", ".googleapis.com", ".youtube.com", ".youtube-nocookie.com", ".ytimg.com",
-];
-const trustedHosts = new Set([
-  "challenges.cloudflare.com", "api.frankfurter.dev", "api.fxapi.com",
-  "api.open-meteo.com", "geocoding-api.open-meteo.com",
-]);
-
 export function installFetchFirewall() {
-  if (typeof window === "undefined" || window.fetch.name === "sahaFetchFirewall") return;
-  const originalFetch = window.fetch.bind(window);
-  const protectedFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    const requestUrl = input instanceof Request ? input.url : String(input);
-    const url = new URL(requestUrl, window.location.origin);
-    const trustedDataImage = url.protocol === "data:" && /^data:image\/(?:png|jpeg|webp);/i.test(requestUrl);
-    const trusted = trustedDataImage || url.origin === window.location.origin || trustedHosts.has(url.hostname) || trustedSuffixes.some((suffix) => url.hostname.endsWith(suffix));
-    if (url.protocol !== "https:" && url.origin !== window.location.origin && !trustedDataImage) return Promise.reject(new TypeError("Güvenli olmayan dış bağlantı engellendi."));
-    if (!trusted) return Promise.reject(new TypeError("İzin verilmeyen dış bağlantı engellendi."));
-    return originalFetch(input, init);
-  }) as typeof window.fetch;
-  Object.defineProperty(protectedFetch, "name", { value: "sahaFetchFirewall" });
-  window.fetch = protectedFetch;
+  // Keep the compatibility export without patching the browser's fetch API.
 }
 
 const rateAttempts = new Map<string, number[]>();

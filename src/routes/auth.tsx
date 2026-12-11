@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Check, Loader2, LockKeyhole, Mail, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,6 @@ import { APP_NAME, PRIVACY_NOTICE_VERSION, TERMS_VERSION } from "@/config/app";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InstallButton } from "@/components/app/InstallButton";
-import { TurnstileCaptcha } from "@/components/app/TurnstileCaptcha";
 import { supabase } from "@/integrations/supabase/client";
 import { safeJsonParse } from "@/lib/security/appGuard";
 import { LanguageSelect, useLanguage } from "@/lib/language";
@@ -61,23 +60,15 @@ function AuthPage() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const showPasswordRef = useRef(false);
-  showPasswordRef.current = showPassword;
-  const emailRef = useRef(email);
-  emailRef.current = email;
   const [loginCooldown, setLoginCooldown] = useState(0);
   const [remember, setRemember] = useState(getRememberMe);
   const [busy, setBusy] = useState(false);
   const [confirmationSent, setConfirmationSent] = useState(false);
   const [resetEmailSent, setResetEmailSent] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState("");
-  const [captchaResetKey, setCaptchaResetKey] = useState(0);
-  const captchaRequired = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim()) && !Capacitor.isNativePlatform() && typeof window !== "undefined" && !["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
-
   useEffect(() => {
     if (mode !== "login" || resetMode) return;
     const read = () => {
-      const key = `login-attempts:${emailRef.current.trim().toLowerCase()}`;
+      const key = `login-attempts:${email.trim().toLowerCase()}`;
       try {
         const state = safeJsonParse<{ failures?: number; until?: number } | null>(localStorage.getItem(key) || "null");
         if (state?.failures && (state.until ?? 0) > 0 && (state.until ?? 0) <= Date.now()) localStorage.setItem(key, JSON.stringify({ failures: state.failures, until: 0 }));
@@ -87,22 +78,7 @@ function AuthPage() {
     read();
     const timer = window.setInterval(read, 1000);
     return () => window.clearInterval(timer);
-  }, [mode, resetMode]);
-
-  useEffect(() => {
-    if (mode !== "login" || resetMode) return;
-    const input = document.getElementById("password");
-    if (!(input instanceof HTMLInputElement)) return;
-    const observer = new MutationObserver(() => {
-      if (input.type === "text" && !showPasswordRef.current) {
-        input.type = "password";
-        input.value = "";
-        setPassword("");
-      }
-    });
-    observer.observe(input, { attributes: true, attributeFilter: ["type"] });
-    return () => observer.disconnect();
-  }, [mode, resetMode, showPassword]);
+  }, [mode, resetMode, email]);
 
   useEffect(() => {
     // OAuth can return through browser back/forward cache or an external auth
@@ -154,11 +130,10 @@ function AuthPage() {
     }
     if (resetMode) {
       if (!/^\S+@\S+\.\S+$/.test(address)) { toast.error("E-posta adresini kontrol et."); return; }
-      if (captchaRequired && !captchaToken) { toast.error("Devam etmek için güvenlik doğrulamasını tamamlayın."); return; }
       setBusy(true);
       try {
         // Keep the callback on the exact origin where PKCE started; storage is origin-scoped.
-        const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: authRedirectTo("/auth/reset-password"), ...(captchaToken ? { captchaToken } : {}) });
+        const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: authRedirectTo("/auth/reset-password") });
         if (error) throw error;
         setResetEmailSent(true);
       } catch (error) {
@@ -166,8 +141,6 @@ function AuthPage() {
         toast.error("Bağlantı gönderilemedi. Biraz sonra tekrar dene; sorun sürerse destekle iletişime geç.");
       } finally {
         setBusy(false);
-        setCaptchaToken("");
-        setCaptchaResetKey((key) => key + 1);
       }
       return;
     }
@@ -185,8 +158,6 @@ function AuthPage() {
       if (!password) { toast.error("Şifreni girin."); return; }
     }
 
-    if (captchaRequired && !captchaToken) { toast.error("Devam etmek için güvenlik doğrulamasını tamamlayın."); return; }
-
     const submittedPassword = password;
     setPassword("");
     setShowPassword(false);
@@ -201,7 +172,6 @@ function AuthPage() {
           options: {
             data: { full_name: fullName, display_name: fullName, privacy_notice_version: PRIVACY_NOTICE_VERSION, privacy_notice_acknowledged: acceptedPrivacy, terms_version: TERMS_VERSION, terms_accepted: acceptedTerms, legal_accepted_at: new Date().toISOString() },
             emailRedirectTo: authRedirectTo("/auth/callback"),
-            ...(captchaToken ? { captchaToken } : {}),
           },
         });
         if (error) throw error;
@@ -213,7 +183,7 @@ function AuthPage() {
         }
       } else {
         const loginEmail = legacy ? usernameToEmail(normalizeUsername(address)) : address;
-        const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: submittedPassword, options: captchaToken ? { captchaToken } : {} });
+        const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: submittedPassword });
         if (error) throw error;
         localStorage.removeItem(attemptKey);
         setPassword("");
@@ -248,8 +218,6 @@ function AuthPage() {
       }
     } finally {
       setBusy(false);
-      setCaptchaToken("");
-      setCaptchaResetKey((key) => key + 1);
     }
   }
 
@@ -341,9 +309,8 @@ function AuthPage() {
                   {!resetMode && <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="password">{t("Şifre")}</Label>{mode === "signup" && <span className="text-[11px] text-muted-foreground">{t("En az 12 karakter")}</span>}</div><div className="relative"><LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input id="password" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "signup" ? 12 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} required className="h-12 rounded-xl border-white/10 bg-black/20 pl-11 pr-11 focus-visible:ring-primary/40"/><button type="button" aria-label={t(showPassword ? "Şifreyi gizle" : "Şifreyi göster")} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)} className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-white/[0.07] hover:text-foreground">{showPassword ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</button></div></div>}
                   {!resetMode && mode === "login" && !legacy && <button type="button" onClick={() => setResetMode(true)} className="-mt-1 text-left text-xs font-medium text-primary hover:underline">{t("Şifremi unuttum")}</button>}
                   {!resetMode && mode === "signup" && <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs leading-relaxed"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={acceptedPrivacy} onChange={(event) => setAcceptedPrivacy(event.target.checked)} required/><span><Link to="/gizlilik" className="font-semibold text-primary underline">KVKK aydınlatma metnini</Link> okudum; gerekli veri işleme hakkında bilgilendirildim.</span></label><label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required/><span><Link to="/kullanim-sartlari" className="font-semibold text-primary underline">Kullanım şartlarını</Link> kabul ediyorum.</span></label></div>}
-                  {captchaRequired && <TurnstileCaptcha key={`${mode}:${resetMode}:${captchaResetKey}`} resetKey={captchaResetKey} onToken={setCaptchaToken}/>}
                   {!resetMode && <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 text-sm transition-colors ${remember ? "border-primary/30 bg-primary/[0.07]" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.045]"}`}><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)}/><span className="min-w-0 flex-1 font-medium">{t("Beni hatırla")}</span></label>}
-                  <Button type="submit" className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-emerald-400 text-base font-semibold text-slate-950 shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || loginCooldown > 0 || (captchaRequired && !captchaToken)}>{busy ? <Loader2 className="animate-spin"/> : <>{t(resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? loginCooldown > 0 ? `Tekrar dene (${loginCooldown} sn)` : "Giriş yap" : "Hesap oluştur")}<ArrowRight/></>}</Button>
+                  <Button type="submit" className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-emerald-400 text-base font-semibold text-slate-950 shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || loginCooldown > 0}>{busy ? <Loader2 className="animate-spin"/> : <>{t(resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? loginCooldown > 0 ? `Tekrar dene (${loginCooldown} sn)` : "Giriş yap" : "Hesap oluştur")}<ArrowRight/></>}</Button>
                 </form>
                 {!resetMode && <div className="mt-4"><InstallButton/></div>}
 
