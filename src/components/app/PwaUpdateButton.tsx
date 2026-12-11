@@ -13,12 +13,17 @@ export function PwaUpdateButton() {
     if (!("serviceWorker" in navigator)) return;
     let registration: ServiceWorkerRegistration | undefined;
     let active = true;
+    const currentController = navigator.serviceWorker.controller;
     const syncWaiting = () => {
       if (!active || !registration) return;
       setWorker(registration.waiting && navigator.serviceWorker.controller ? registration.waiting : null);
     };
     const onUpdateFound = () => registration?.installing?.addEventListener("statechange", syncWaiting);
-    const onControllerChange = () => { if (updatingRef.current) window.location.reload(); };
+    const onControllerChange = () => {
+      // A newly activated worker takes control without reloading existing tabs.
+      // Refresh controlled tabs so they stop running an older, incompatible bundle.
+      if (updatingRef.current || currentController) window.location.reload();
+    };
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
     void navigator.serviceWorker.ready.then((ready) => {
       if (!active) return;

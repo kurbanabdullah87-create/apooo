@@ -987,6 +987,30 @@ html.no-animations .ai-thinking-dots i { animation: none !important; }
   .dashboard-studio > section[aria-label="Günlük özet"] a:hover { transform: none; }
 }
 
+/* A focused, low-cost motion system for the AI workspace. */
+@keyframes ai-hub-arrive { from { opacity: 0; transform: translate3d(0,14px,0) scale(.985); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
+@keyframes ai-hub-glow { 50% { opacity: .72; transform: scale(1.08); } }
+.ai-hub-hero { isolation: isolate; }
+.ai-hub-hero::before { position: absolute; z-index: 0; top: -7rem; right: -4rem; width: 22rem; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklch, var(--primary) 17%, transparent), transparent 68%); content: ""; pointer-events: none; animation: ai-hub-glow 8s ease-in-out infinite; }
+.ai-hub-page > .ai-hub-hero,
+.ai-hub-page > section > div { animation: ai-hub-arrive 420ms cubic-bezier(.2,.75,.25,1) both; }
+.ai-hub-page > section > div:nth-child(2) { animation-delay: 60ms; }
+.ai-hub-page > section > div:nth-child(2) > div { animation: ai-hub-arrive 420ms cubic-bezier(.2,.75,.25,1) both; }
+.ai-hub-page > section > div:nth-child(2) > div:nth-child(2) { animation-delay: 100ms; }
+.ai-hub-page > section > div:nth-child(2) > div:nth-child(3) { animation-delay: 150ms; }
+.ai-hub-page button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 20%, transparent), 0 8px 22px -18px color-mix(in oklch, var(--primary) 72%, transparent); }
+.ai-hub-page .ai-thinking-dots i { box-shadow: 0 0 8px color-mix(in oklch, var(--primary) 48%, transparent); }
+html.no-animations .ai-hub-page > *,
+html.no-animations .ai-hub-page > section > div,
+html.no-animations .ai-hub-page > section > div:nth-child(2) > div,
+html.no-animations .ai-hub-hero::before { animation: none !important; opacity: 1 !important; transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ai-hub-page > *,
+  .ai-hub-page > section > div,
+  .ai-hub-page > section > div:nth-child(2) > div,
+  .ai-hub-hero::before { animation: none !important; opacity: 1 !important; transform: none !important; }
+}
+
 /* Calm glass surfaces and saved appearance presets. */
 :root[data-app-theme="obsidian"] { color-scheme: dark; --background: #070b14; --foreground: #e8edf5; --card: #0f172a; --card-foreground: #e8edf5; --popover: #111b30; --popover-foreground: #e8edf5; --muted: #182237; --muted-foreground: #9aa8bb; --border: #263247; --input: #263247; --sidebar: #0a101c; }
 :root[data-app-theme="emerald"] { color-scheme: dark; --background: #071610; --foreground: #e3f1ea; --card: #0d211a; --card-foreground: #e3f1ea; --popover: #10271f; --popover-foreground: #e3f1ea; --muted: #173127; --muted-foreground: #9ab6a9; --border: #29483b; --input: #29483b; --primary: #54d6ad; --primary-foreground: #062016; --ring: #54d6ad; --chart-1: #54d6ad; --chart-2: #9bdc8b; --sidebar: #091b14; }
