@@ -35,6 +35,7 @@ import { Route as AuthenticatedPremiumRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedPuantajRouteImport } from './routes/_authenticated/puantaj'
 import { Route as AuthenticatedRandevuRouteImport } from './routes/_authenticated/randevu'
 import { Route as AuthenticatedRaporRouteImport } from './routes/_authenticated/rapor'
+import { Route as AuthenticatedYapayZekaRouteImport } from './routes/_authenticated/yapay-zeka'
 import { Route as AuthenticatedYevmiyeRouteImport } from './routes/_authenticated/yevmiye'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
@@ -171,6 +172,11 @@ const AuthenticatedRaporRoute = AuthenticatedRaporRouteImport.update({
   path: '/rapor',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedYapayZekaRoute = AuthenticatedYapayZekaRouteImport.update({
+  id: '/yapay-zeka',
+  path: '/yapay-zeka',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedYevmiyeRoute = AuthenticatedYevmiyeRouteImport.update({
   id: '/yevmiye',
   path: '/yevmiye',
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/puantaj': typeof AuthenticatedPuantajRoute
   '/randevu': typeof AuthenticatedRandevuRoute
   '/rapor': typeof AuthenticatedRaporRoute
+  '/yapay-zeka': typeof AuthenticatedYapayZekaRoute
   '/yevmiye': typeof AuthenticatedYevmiyeRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/puantaj': typeof AuthenticatedPuantajRoute
   '/randevu': typeof AuthenticatedRandevuRoute
   '/rapor': typeof AuthenticatedRaporRoute
+  '/yapay-zeka': typeof AuthenticatedYapayZekaRoute
   '/yevmiye': typeof AuthenticatedYevmiyeRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -289,6 +297,7 @@ export interface FileRoutesById {
   '/_authenticated/puantaj': typeof AuthenticatedPuantajRoute
   '/_authenticated/randevu': typeof AuthenticatedRandevuRoute
   '/_authenticated/rapor': typeof AuthenticatedRaporRoute
+  '/_authenticated/yapay-zeka': typeof AuthenticatedYapayZekaRoute
   '/_authenticated/yevmiye': typeof AuthenticatedYevmiyeRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -323,6 +332,7 @@ export interface FileRouteTypes {
     | '/puantaj'
     | '/randevu'
     | '/rapor'
+    | '/yapay-zeka'
     | '/yevmiye'
     | '/auth/callback'
     | '/auth/reset-password'
@@ -355,6 +365,7 @@ export interface FileRouteTypes {
     | '/puantaj'
     | '/randevu'
     | '/rapor'
+    | '/yapay-zeka'
     | '/yevmiye'
     | '/auth/callback'
     | '/auth/reset-password'
@@ -388,6 +399,7 @@ export interface FileRouteTypes {
     | '/_authenticated/puantaj'
     | '/_authenticated/randevu'
     | '/_authenticated/rapor'
+    | '/_authenticated/yapay-zeka'
     | '/_authenticated/yevmiye'
     | '/auth/callback'
     | '/auth/reset-password'
@@ -592,6 +604,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRaporRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/yapay-zeka': {
+      id: '/_authenticated/yapay-zeka'
+      path: '/yapay-zeka'
+      fullPath: '/yapay-zeka'
+      preLoaderRoute: typeof AuthenticatedYapayZekaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/yevmiye': {
       id: '/_authenticated/yevmiye'
       path: '/yevmiye'
@@ -647,6 +666,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPuantajRoute: typeof AuthenticatedPuantajRoute
   AuthenticatedRandevuRoute: typeof AuthenticatedRandevuRoute
   AuthenticatedRaporRoute: typeof AuthenticatedRaporRoute
+  AuthenticatedYapayZekaRoute: typeof AuthenticatedYapayZekaRoute
   AuthenticatedYevmiyeRoute: typeof AuthenticatedYevmiyeRoute
   AuthenticatedCariIdRoute: typeof AuthenticatedCariIdRoute
   AuthenticatedCariIndexRoute: typeof AuthenticatedCariIndexRoute
@@ -669,6 +689,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPuantajRoute: AuthenticatedPuantajRoute,
   AuthenticatedRandevuRoute: AuthenticatedRandevuRoute,
   AuthenticatedRaporRoute: AuthenticatedRaporRoute,
+  AuthenticatedYapayZekaRoute: AuthenticatedYapayZekaRoute,
   AuthenticatedYevmiyeRoute: AuthenticatedYevmiyeRoute,
   AuthenticatedCariIdRoute: AuthenticatedCariIdRoute,
   AuthenticatedCariIndexRoute: AuthenticatedCariIndexRoute,

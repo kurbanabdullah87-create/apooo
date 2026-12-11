@@ -1,7 +1,7 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
-import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2 } from "lucide-react";
+import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DeviceLock } from "./DeviceLock";
@@ -35,6 +35,7 @@ const NAV = [
   { to: "/ekipman", label: "Ekipman", icon: Wrench },
   { to: "/doviz", label: "Döviz", icon: Coins },
   { to: "/muzik", label: "Müzik", icon: Music2 },
+  { to: "/yapay-zeka", label: "Yapay Zeka", icon: Sparkles },
   { to: "/panel", label: "Panel", icon: LayoutDashboard },
 ] as const;
 
@@ -49,6 +50,7 @@ const MOBILE_NAV_OPTIONS = [
   { to: "/alim", label: "Alım & stok", icon: ShoppingCart }, { to: "/puantaj", label: "Puantaj", icon: ClipboardList },
   { to: "/hesaplayici", label: "Maliyet", icon: Calculator },
   { to: "/muzik", label: "Müzik", icon: Music2 },
+  { to: "/yapay-zeka", label: "Yapay Zeka", icon: Sparkles },
 ] as const;
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
 type ToolbarPosition = "top" | "bottom" | "left" | "right";
@@ -65,7 +67,7 @@ const ROUTE_MODULES: Record<string, string> = {
   "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
   "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "borc",
   "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
-  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/muzik": "muzik",
+  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/muzik": "muzik", "/yapay-zeka": "panel",
 };
 const moduleForPath = (path: string) => Object.entries(ROUTE_MODULES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 
