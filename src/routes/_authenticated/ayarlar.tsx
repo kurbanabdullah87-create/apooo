@@ -128,6 +128,7 @@ function Settings() {
         </p>
         <p className="text-sm text-muted-foreground">{me.data?.isUsta ? "Usta" : "Çırak"}</p>
       </div>
+      <ThemeSettings value={theme} onChange={setTheme} mode={appMode} onModeChange={setAppMode} animationsEnabled={animationsEnabled} onAnimationsChange={setAnimationsEnabled} />
       {me.data?.isAdmin && <AdminAppBranding />}
       {me.data?.isAdmin && <AuthorizedAccounts />}
       {me.data?.isAdmin && <AdminUsageDashboard />}
@@ -144,7 +145,6 @@ function Settings() {
           <section className="space-y-3">
             <AccessibilitySettings />
             <SoundEffectsSetting />
-            <ThemeSettings value={theme} onChange={setTheme} mode={appMode} onModeChange={setAppMode} animationsEnabled={animationsEnabled} onAnimationsChange={setAnimationsEnabled} />
             <NavigationSettings />
             <BusinessHoursSettings value={String(form.working_hours_json ?? "")} onChange={(value) => setForm({ ...form, working_hours_json: value })}/>
             <h2 className="font-semibold">İşletme</h2>
