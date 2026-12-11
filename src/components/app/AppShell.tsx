@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -101,9 +101,10 @@ export function AppShell() {
   const accessProbe = useQuery({
     queryKey: ["access-sync", me.data?.id],
     enabled: Boolean(me.data?.id),
-    staleTime: 0,
-    refetchInterval: 15_000,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
     refetchIntervalInBackground: false,
+    retry: false,
     queryFn: async () => {
       const [{ data: access, error: accessError }, { data: modules, error: modulesError }] = await Promise.all([
         supabase.rpc("get_current_access"),
@@ -147,8 +148,13 @@ export function AppShell() {
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [quickAddKind, setQuickAddKind] = useState<"customer" | "tx" | "expense" | null>(null);
   const customers = useCustomers();
-  const openToday = (jobs.data ?? []).filter((job) => job.payload.date === new Date().toLocaleDateString("sv-SE") && job.payload.status !== "Tamamlandı" && job.payload.status !== "İptal");
-  const activeJob = (jobs.data ?? []).filter((job) => Boolean(job.payload.started_at) && job.payload.status !== "Tamamlandı").sort((a, b) => String(b.payload.started_at).localeCompare(String(a.payload.started_at)))[0];
+  const openToday = useMemo(() => {
+    const today = new Date().toLocaleDateString("sv-SE");
+    return (jobs.data ?? []).filter((job) => job.payload.date === today && job.payload.status !== "Tamamlandı" && job.payload.status !== "İptal");
+  }, [jobs.data]);
+  const activeJob = useMemo(() => (jobs.data ?? [])
+    .filter((job) => Boolean(job.payload.started_at) && job.payload.status !== "Tamamlandı")
+    .sort((a, b) => String(b.payload.started_at).localeCompare(String(a.payload.started_at)))[0], [jobs.data]);
 
   useEffect(() => {
     const preference = settings.data?.find((row) => row.payload.key === "navigation-preferences")?.payload;
