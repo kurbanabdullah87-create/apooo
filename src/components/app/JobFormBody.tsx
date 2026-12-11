@@ -160,11 +160,11 @@ export function JobFormBody({
   startingNow?: boolean;
   children?: ReactNode;
 }) {
-  const txs = useTransactions();
-  const payrollRows = useRecords("payroll");
-  const expenseRows = useExpenses();
-  const me = useMe();
   const chosen = machineChosen(form);
+  const me = useMe();
+  const txs = useTransactions(chosen && Boolean(form.customer_id) && Boolean(me.data?.canUseFeature("cari_kredi_kontrolu")));
+  const payrollRows = useRecords("payroll", Boolean(selfId));
+  const expenseRows = useExpenses(Boolean(selfId));
   const eqId = String(form.equipment_id ?? "");
   const planned = Math.max(0, Number(form.planned_hours ?? 0)) * 3600;
   const conflicts = eqId

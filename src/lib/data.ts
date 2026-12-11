@@ -49,14 +49,14 @@ export const useCustomers = () => {
   });
 };
 
-export const useTransactions = () => {
+export const useTransactions = (enabled = true) => {
   const profile = useBusinessProfile();
   const qc = useQueryClient();
   const scoped = profile.isUsta;
   const queryKey = scoped ? ["transactions", "profile", profile.activeProfileId] as const : ["transactions"] as const;
   return useQuery({
     queryKey,
-    enabled: !profile.loading && (!scoped || Boolean(profile.activeProfileId)),
+    enabled: enabled && !profile.loading && (!scoped || Boolean(profile.activeProfileId)),
     networkMode: "always",
     queryFn: () => cachedRead("transactions" + (scoped ? ":profile:" + profile.activeProfileId : ""), async () => {
       if (scoped && !profile.activeProfileId) return [];
@@ -70,14 +70,14 @@ export const useTransactions = () => {
   });
 };
 
-export const useExpenses = () => {
+export const useExpenses = (enabled = true) => {
   const profile = useBusinessProfile();
   const qc = useQueryClient();
   const scoped = profile.isUsta;
   const queryKey = scoped ? ["expenses", "profile", profile.activeProfileId] as const : ["expenses"] as const;
   return useQuery({
     queryKey,
-    enabled: !profile.loading && (!scoped || Boolean(profile.activeProfileId)),
+    enabled: enabled && !profile.loading && (!scoped || Boolean(profile.activeProfileId)),
     networkMode: "always",
     queryFn: () => cachedRead("expenses" + (scoped ? ":profile:" + profile.activeProfileId : ""), async () => {
       if (scoped && !profile.activeProfileId) return [];

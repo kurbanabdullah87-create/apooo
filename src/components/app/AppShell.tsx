@@ -239,7 +239,7 @@ export function AppShell() {
     };
     const onPanel = () => void navigate({ to: "/panel" });
     const onSearch = (event: Event) => { setSearchSeed(String((event as CustomEvent<string>).detail ?? "")); setSearchOpen(true); };
-    const onJob = () => { void navigate({ to: "/isler" }).then(() => window.setTimeout(() => window.dispatchEvent(new Event("saha-open-job-form")), 0)); };
+    const onJob = () => { void navigate({ to: "/isler", search: { action: "new" } } as never); };
     const onKeys = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       const key = event.key.toLocaleLowerCase("en-US");

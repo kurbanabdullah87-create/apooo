@@ -20,13 +20,13 @@ const visibleWorkRows = (kind: WorkKind, rows: WorkRecord[]) => {
 };
 const isUnchangedSnapshot = (current: WorkRecord[] | undefined, snapshot: WorkRecord[]) =>
   current !== undefined && current.length === snapshot.length && current.every((row, index) => row === snapshot[index]);
-export function useRecords(kind: WorkKind) {
+export function useRecords(kind: WorkKind, enabled = true) {
   const qc = useQueryClient();
   const profile = useBusinessProfile();
   const profileScoped = kind !== 'settings' && profile.isUsta;
   const scopeKey = profileScoped ? profile.activeProfileId : 'team';
   const queryKey = profileScoped ? ['work', kind, 'profile', scopeKey] as const : ['work', kind] as const;
-  return useQuery({networkMode:'always',enabled:!profile.loading && (!profileScoped || Boolean(profile.activeProfileId)),queryKey,queryFn:async () => {
+  return useQuery({networkMode:'always',enabled:enabled && !profile.loading && (!profileScoped || Boolean(profile.activeProfileId)),queryKey,queryFn:async () => {
     if (profileScoped && !profile.activeProfileId) return [];
     const rows = await cachedRead('work:'+dbKind(kind)+(profileScoped?':'+profile.activeProfileId:''), async () => {
       let query = supabase.from('work_records').select('*').eq('kind',dbKind(kind));
