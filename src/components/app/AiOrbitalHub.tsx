@@ -36,7 +36,7 @@ function classify(question: string): Scope {
   const q = normalize(question);
   if (/makine|ekipman|bakim/.test(q)) return "equipment";
   if (/puantaj|randevu|takvim/.test(q)) return "attendance";
-  if (/borc|taksit|alacak|bakiye|cari|musteri|tahsilat/.test(q)) return /borc|taksit|alacak/.test(q) ? "debt" : "customers";
+  if (/borc|taksit|alacak|alacag|bakiye|cari|musteri|tahsilat/.test(q)) return /borc|taksit|alacak|alacag/.test(q) ? "debt" : "customers";
   if (/gider|kasa|gelir|kar|finans|harcama|rapor/.test(q)) return "finance";
   return "work";
 }
