@@ -296,7 +296,7 @@ function Panel() {
         <Link to="/isler" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Bekleyen işler</p><p className="num mt-1 text-lg font-semibold">{jobs.isLoading ? "—" : briefing.openJobs}</p><p className="mt-0.5 text-xs text-muted-foreground">Tamamlanmamış saha kaydı · işlere git</p></Link>
       </section>}
       <section aria-labelledby="panel-finance-summary" className="dashboard-finance-hero relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.08] p-3.5 sm:p-6">
-        <span aria-hidden="true" className="dashboard-ambient-glow pointer-events-none absolute -right-12 -top-16 -z-0 size-64 rounded-full bg-emerald-400/20 blur-[48px]" />
+        <span aria-hidden="true" className="dashboard-ambient-glow pointer-events-none absolute -right-12 -top-16 -z-0 size-64 rounded-full" />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Finans özeti {kpiLive && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 tracking-normal text-emerald-700 dark:text-emerald-300"><span className="size-1.5 animate-pulse rounded-full bg-emerald-500"/>Canlı</span>}</p><h1 id="panel-finance-summary" className="mt-1 text-xl font-bold sm:text-2xl">Döneminin finans görünümü</h1><p className="mt-1 text-xs text-muted-foreground">{financeBounds.from === financeBounds.to ? financeBounds.from : `${financeBounds.from} – ${financeBounds.to}`} · kayıtlı operasyon verileri</p></div>
           <div className="flex items-center gap-2">

@@ -1023,10 +1023,10 @@ html.no-animations .ai-thinking-dots i { animation: none !important; }
 :root[data-app-theme="soft-light"] { color-scheme: light; --background: #f4f6f9; --foreground: #263142; --card: #e9eef4; --card-foreground: #263142; --popover: #edf1f6; --popover-foreground: #263142; --muted: #e2e8ef; --muted-foreground: #667386; --border: #d4dce6; --input: #d4dce6; --primary: #267253; --primary-foreground: #f5faf7; --ring: #267253; --sidebar: #e9eef4; --sidebar-foreground: #263142; --sidebar-primary: #267253; }
 :root[data-app-theme="obsidian"], :root[data-app-theme="emerald"] { --chart-3: #70a6e8; --chart-4: #ec7886; }
 body[data-route] main .app-page-enter :is(section, article, form).border.bg-card,
-body[data-route] main .dashboard-studio > section { border-top-color: rgb(255 255 255 / .09); box-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 16px 38px -34px rgb(0 0 0 / .65); backdrop-filter: blur(16px); }
+body[data-route] main .dashboard-studio > section { border-top-color: rgb(255 255 255 / .09); }
 .dashboard-finance-hero { isolation: isolate; }
-.dashboard-ambient-glow { opacity: .18; pointer-events: none; }
-body[data-route] main .app-page-enter :is(button:not(:disabled), [role="button"], [role="tab"], a.border.bg-card) { transition: transform 180ms cubic-bezier(.22,1,.36,1), box-shadow 220ms ease, border-color 220ms ease, background-color 180ms ease; }
+.dashboard-ambient-glow { opacity: .18; pointer-events: none; background: radial-gradient(circle, rgb(52 211 153 / .32), transparent 70%); }
+body[data-route] main .app-page-enter :is(button:not(:disabled), [role="button"], [role="tab"], a.border.bg-card) { transition: transform 150ms cubic-bezier(.22,1,.36,1); }
 body[data-route] main .app-page-enter :is(button:not(:disabled), [role="button"], [role="tab"]):active { transform: scale(.97); }
 body[data-route] main .app-page-enter :is(tbody tr, [data-list-row]) { min-height: 44px; transition: background-color 180ms ease, border-color 180ms ease; }
 body[data-route] main .app-page-enter tbody tr:hover { background: color-mix(in oklch, var(--primary) 7%, transparent); }
