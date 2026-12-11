@@ -21,7 +21,7 @@ type CustomerFormProps = { open: boolean; onOpenChange: (o: boolean) => void; cu
 
 export function CustomerForm(props: CustomerFormProps) {
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("formprobe")) {
-    return <FormDrawer open={props.open} onOpenChange={props.onOpenChange} title="Form probe" onSubmit={() => undefined} trigger={props.trigger}><Input aria-label="Probe alanı" /></FormDrawer>;
+    return <>{props.trigger && <span onClick={() => props.onOpenChange(true)}>{props.trigger}</span>}{props.open && <div role="dialog" aria-label="Form probe" className="fixed inset-0 z-[100] grid place-items-center bg-black/50"><div className="rounded-xl border bg-background p-6">Form probe</div></div>}</>;
   }
   return <CustomerFormActual {...props} />;
 }
