@@ -1,6 +1,5 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/language";
 
@@ -29,13 +28,34 @@ export function FormDrawer({
 }) {
   const { t } = useLanguage();
   const formRef = useRef<HTMLFormElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
+    } else if (!open && dialog.open) {
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
+    }
+  }, [open]);
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className="mx-auto flex max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl p-0">
-        <DialogHeader className="shrink-0 p-4 pr-12">
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
+    <>
+      {trigger && <span className="contents" onClick={() => onOpenChange(true)}>{trigger}</span>}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={titleId}
+        className="fixed left-1/2 top-1/2 m-0 flex max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl backdrop:bg-black/55"
+        onCancel={(event) => { event.preventDefault(); if (!busy) onOpenChange(false); }}
+        onClick={(event) => { if (event.target === dialogRef.current && !busy) onOpenChange(false); }}
+      >
+        <header className="shrink-0 p-4 pr-12">
+          <h2 id={titleId} className="text-lg font-semibold leading-none tracking-tight">{title}</h2>
+          <button type="button" aria-label={t("Kapat")} disabled={busy} onClick={() => onOpenChange(false)} className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring"><span aria-hidden="true">×</span></button>
+        </header>
         <form
           ref={formRef}
           className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4 pt-2"
@@ -67,7 +87,7 @@ export function FormDrawer({
             {busy && <Loader2 className="animate-spin" />}{submitLabel}
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </dialog>
+    </>
   );
 }
