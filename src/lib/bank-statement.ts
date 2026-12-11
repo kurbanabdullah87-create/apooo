@@ -247,8 +247,8 @@ export function isSupportedBankStatement(fileName: string) {
 export async function parseBankStatementFile(file: File): Promise<ImportedBankMovement[]> {
   if (!/\.pdf$/i.test(file.name)) return parseBankStatement(file.name, await file.text()).map((row) => ({ ...row, source_document_name: file.name.slice(0, 180) }));
   const [{ getDocument, GlobalWorkerOptions }, worker] = await Promise.all([
-    import("pdfjs-dist/legacy/build/pdf.mjs"),
-    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+    import("pdfjs-dist"),
+    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
   ]);
   GlobalWorkerOptions.workerSrc = worker.default;
   const pdf = await getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;

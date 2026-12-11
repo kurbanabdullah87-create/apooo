@@ -922,6 +922,7 @@ body[data-route] main .app-page-enter [role="switch"] {
   transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(.2,.75,.25,1);
 }
 body[data-route] main .app-page-enter [role="switch"]:active { transform: scale(.96); }
+body[data-route] main .app-page-enter [role="switch"][aria-checked="true"] { animation: toggle-confirm 260ms cubic-bezier(.34,1.56,.64,1); }
 body[data-route] main .app-page-enter input[type="checkbox"] {
   accent-color: var(--primary);
   transition: filter 180ms ease, transform 180ms cubic-bezier(.34,1.56,.64,1);

@@ -21,6 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { initializeOffline } from "@/lib/pwa";
 import { clearQueriesForIdentityChange } from "@/lib/auth-cache";
 import { markUserActivity } from "@/lib/auth-activity";
+import { installFetchFirewall } from "@/lib/security/wafGuard";
 import { clearClientStorage, installAppGuards } from "@/lib/security/appGuard";
 import { LanguageProvider } from "@/lib/language";
 
@@ -117,7 +118,7 @@ function RootComponent() {
 
   useEffect(() => {
     installAppGuards();
-    void import("@/lib/security/wafGuard").then(({ installFetchFirewall }) => installFetchFirewall());
+    installFetchFirewall();
     void import("@/lib/security/domShield").then(({ installDomShield }) => installDomShield());
     void import("@/lib/native/androidBridge").then(({ initNativeAndroid }) => initNativeAndroid());
     try {

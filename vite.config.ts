@@ -11,6 +11,15 @@ export default defineConfig({
     outDir: ".native-dist",
     emptyOutDir: true,
     sourcemap: false,
-    rolldownOptions: { output: { minify: { compress: { dropConsole: true, dropDebugger: true } } } },
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "react-vendor", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20 },
+          ],
+        },
+        minify: { compress: { dropConsole: true, dropDebugger: true } },
+      },
+    },
   },
 });
