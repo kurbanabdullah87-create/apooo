@@ -24,8 +24,14 @@ export function safeJsonParse<T = unknown>(raw: string): T {
 }
 
 export function clearClientStorage(): void {
-  try { localStorage.clear(); } catch { /* storage can be disabled */ }
-  try { sessionStorage.clear(); } catch { /* storage can be disabled */ }
+  // Remove only cached account data. Full storage clears also delete user
+  // preferences, auth-flow state, and device-local encrypted bank vaults.
+  try {
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith("saha_cache_")) localStorage.removeItem(key);
+    }
+  } catch { /* storage can be disabled */ }
 }
 
 export function userCacheKey(userId: string, name: string): string {

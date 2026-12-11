@@ -22,7 +22,11 @@
     "rolldown": "1.2.1",
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.12"
-    }
+    },
+    "@capacitor/cli": {
+      "tar": "^8.0.2"
+    },
+    "brace-expansion@^1.1.0": "^1.1.21"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
@@ -97,7 +101,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.3",
+    "@capacitor/cli": "^9.1.1",
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-tanstack-config": "2.26.5",
     "@testing-library/jest-dom": "^6.6.0",
