@@ -63,17 +63,35 @@ function ErrorComponent({ error }: ErrorComponentProps) {
 }
 
 class RuntimeErrorBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
-  state: { error: unknown } = { error: null };
+  override state: { error: unknown } = { error: null };
+
+  private handleRuntimeError = (event: ErrorEvent) => {
+    if (event.error) console.error("Uygulama çalışma zamanı hatası:", event.error);
+  };
+
+  private handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+    console.error("Uygulamada tamamlanmamış işlem:", event.reason);
+  };
 
   static getDerivedStateFromError(error: unknown) {
     return { error };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
+  override componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Uygulama çalışma zamanı hatası:", error, info.componentStack);
   }
 
-  render() {
+  override componentDidMount() {
+    window.addEventListener("error", this.handleRuntimeError);
+    window.addEventListener("unhandledrejection", this.handleUnhandledRejection);
+  }
+
+  override componentWillUnmount() {
+    window.removeEventListener("error", this.handleRuntimeError);
+    window.removeEventListener("unhandledrejection", this.handleUnhandledRejection);
+  }
+
+  override render() {
     if (this.state.error) {
       const error = this.state.error;
       return <main className="flex min-h-dvh items-center justify-center bg-background px-4 text-foreground"><section className="w-full max-w-2xl space-y-4 rounded-2xl border bg-card p-6"><h1 className="text-xl font-semibold">Uygulama hatası</h1><pre role="alert" className="max-h-[50dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-xs">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre><button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground" onClick={() => window.location.reload()}>Sayfayı Sıfırla</button></section></main>;

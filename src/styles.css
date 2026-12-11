@@ -973,45 +973,15 @@ html.no-animations body[data-route] main .app-page-enter,
 html.no-animations body :is([class*="enter"], [class*="reveal"], [class*="arrive"], .dashboard-stagger-list > li, .dashboard-empty-state, .animated-number-digit, .auth-shell .auth-card) { opacity: 1 !important; filter: none !important; transform: none !important; animation: none !important; }
 html.no-animations .shimmer-skeleton::after { display: none !important; }
 
-/* AI Hub: a quiet orbital motion that respects the global animation preference. */
-@keyframes ai-orbit-rotate { to { transform: rotate(360deg); } }
-@keyframes ai-orbit-counter { to { transform: rotate(-360deg); } }
-@keyframes ai-core-breathe { 50% { transform: scale(1.08); opacity: .55; } }
+/* AI Hub: lightweight feedback for pending replies. */
 @keyframes ai-thinking-pulse { 50% { opacity: .28; transform: translateY(2px); } }
-.ai-orbit-track { box-shadow: inset 0 0 28px hsl(var(--primary) / .04), 0 0 22px hsl(var(--primary) / .06); }
-.ai-orbit-track-inner { animation: ai-orbit-counter 26s linear infinite; }
-.ai-orbit-glow { background: radial-gradient(circle, hsl(var(--primary) / .13), transparent 70%); filter: blur(16px); }
-.ai-orbit-satellite { animation: ai-orbit-rotate 34s linear infinite; }
-.ai-orbit-dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; border-radius: 9999px; background: hsl(var(--primary) / .8); box-shadow: 0 0 12px hsl(var(--primary) / .6); transform: rotate(var(--dot-angle)) translateY(-46%); }
-.ai-orbit-node { animation: ai-orbit-counter 34s linear infinite; }
-.ai-orbit-nodes { animation: ai-orbit-rotate 34s linear infinite; }
-.ai-orbit-stage:has(.ai-orbit-node:hover) .ai-orbit-satellite,
-.ai-orbit-stage:has(.ai-orbit-node:focus-visible) .ai-orbit-satellite,
-.ai-orbit-stage.is-focused .ai-orbit-nodes,
-.ai-orbit-stage:has(.ai-orbit-node:hover) .ai-orbit-node,
-.ai-orbit-stage:has(.ai-orbit-node:focus-visible) .ai-orbit-node,
-.ai-orbit-stage:has(.ai-orbit-node:hover) .ai-orbit-nodes,
-.ai-orbit-stage:has(.ai-orbit-node:focus-visible) .ai-orbit-nodes,
-.ai-orbit-stage.is-focused .ai-orbit-satellite,
-.ai-orbit-stage.is-focused .ai-orbit-track-inner { animation-play-state: paused; }
-.ai-orbit-stage.is-static .ai-orbit-satellite,
-.ai-orbit-stage.is-static .ai-orbit-nodes,
-.ai-orbit-stage.is-static .ai-orbit-node,
-.ai-orbit-stage.is-static .ai-orbit-track-inner { animation: none !important; }
-.ai-orbit-core::after { position: absolute; inset: -8px; border: 1px solid hsl(var(--primary) / .26); border-radius: inherit; content: ""; animation: ai-core-breathe 3.5s ease-in-out infinite; }
-.ai-orbit-link { stroke: hsl(var(--primary) / .58); stroke-width: .8; stroke-dasharray: 2 2; filter: drop-shadow(0 0 2px hsl(var(--primary) / .5)); }
 .ai-thinking-dots { display: inline-flex; gap: 3px; margin-right: 6px; }
 .ai-thinking-dots i { width: 4px; height: 4px; border-radius: 50%; background: hsl(var(--primary)); animation: ai-thinking-pulse .85s ease-in-out infinite; }
 .ai-thinking-dots i:nth-child(2) { animation-delay: .15s; }
 .ai-thinking-dots i:nth-child(3) { animation-delay: .3s; }
-html.no-animations .ai-orbit-core::after,
 html.no-animations .ai-thinking-dots i { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .ai-orbit-satellite, .ai-orbit-node, .ai-orbit-track-inner, .ai-orbit-core::after, .ai-thinking-dots i { animation: none !important; }
-}
-@media (max-width: 420px) {
-  .ai-orbit-node { min-width: 64px; min-height: 54px; padding-inline: 5px; }
-  .ai-orbit-node span { max-width: 66px; font-size: 8px; }
+  .ai-thinking-dots i { animation: none !important; }
 }
 @media (hover: none) {
   .dashboard-studio > section[aria-label="Günlük özet"] a:hover { transform: none; }

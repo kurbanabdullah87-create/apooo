@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { Activity, Banknote, BriefcaseBusiness, CalendarDays, Check, ChevronRight, CircleHelp, Cpu, Gauge, Headphones, Landmark, Mic, MicOff, Send, ShieldCheck, Sparkles, Users, Wallet, Wrench, X, Cloud } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Activity, Banknote, BriefcaseBusiness, CalendarDays, Check, ChevronRight, CircleHelp, Gauge, Headphones, Landmark, Mic, MicOff, Send, ShieldCheck, Sparkles, Users, Wallet, Wrench, X, Cloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
@@ -112,7 +112,6 @@ export function AiOrbitalHub() {
   const business = useBusinessProfile();
   const members = useMembers();
   const [scope, setScope] = useState<Scope>("work");
-  const [orbitFocused, setOrbitFocused] = useState(false);
   const [geminiConsent, setGeminiConsent] = useState(false);
   const [geminiMode, setGeminiMode] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
@@ -247,15 +246,13 @@ export function AiOrbitalHub() {
   }
 
   const hasSpeech = typeof window !== "undefined" && Boolean((window as Window & { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition || (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition);
-  const animationOff = typeof document !== "undefined" && document.documentElement.classList.contains("no-animations");
-  const activeIndex = TABS.findIndex((tab) => tab.id === scope);
   const statusLabel = listening ? "DİNLİYOR" : pending ? "ANALİZ EDİYOR" : messages.length > 1 && messages.at(-1)?.role === "assistant" ? "TAMAMLANDI" : "HAZIR";
 
   return <div className="ai-hub-page app-page-enter mx-auto w-full max-w-6xl space-y-5 px-3 pb-8 sm:px-5">
     <header className="ai-hub-hero relative overflow-hidden rounded-[2rem] border border-primary/20 bg-gradient-to-br from-card via-card to-primary/10 p-5 sm:p-8">
-      <div className="absolute -right-16 -top-24 size-64 rounded-full bg-primary/15 blur-3xl" aria-hidden="true" />
+      <div className="absolute -right-16 -top-24 size-64 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/.12),transparent_68%)]" aria-hidden="true" />
       <div className="relative flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl"><span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"><Sparkles className="size-3.5"/> YAPAY ZEKA MERKEZİ</span><h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-4xl">İşinize dair yanıtlar, <span className="text-primary">tek bir merkezde.</span></h1><p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">İş, cari, kasa ve ekipman kayıtlarınızı anlayın; bir sonraki adımı güvenle seçin.</p></div>
+        <div className="max-w-2xl"><span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"><Sparkles className="size-3.5"/> İŞLETME ASİSTANI</span><h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-4xl">Kayıtlarınızı <span className="text-primary">kolayca anlayın.</span></h1><p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">İş, müşteri ve finans bilgilerinizi tek yerde inceleyin; işlemleri siz onaylayın.</p></div>
         <div className="flex items-center gap-2 rounded-2xl border bg-background/70 px-3 py-2 text-xs text-muted-foreground"><ShieldCheck className="size-4 text-emerald-500"/><span>Uygulama içi analiz<br/><strong className="text-foreground">Veriniz dış AI servisine gitmez</strong></span></div>
       </div>
       <div className="mt-5 grid grid-cols-3 gap-2 sm:max-w-xl sm:gap-3">
@@ -264,18 +261,10 @@ export function AiOrbitalHub() {
     </header>
 
     <section className="grid gap-4 lg:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.1fr)]" aria-label="Yapay zeka modülleri">
-      <div className="ai-orbit-panel relative overflow-hidden rounded-[2rem] border bg-card p-4 sm:p-6">
-        <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">Merkezi asistan</p><p className="text-xs text-muted-foreground">Bir alan seçin, birlikte inceleyelim</p></div><span className="flex items-center gap-1.5 text-[11px] text-emerald-600"><span className={`size-2 rounded-full bg-emerald-500 ${statusLabel === "DİNLİYOR" || statusLabel === "ANALİZ EDİYOR" ? "animate-pulse" : ""}`}/> {statusLabel}</span></div>
-        <div className={`ai-orbit-stage relative mx-auto mt-3 aspect-square w-full max-w-[370px] ${animationOff ? "is-static" : ""} ${orbitFocused ? "is-focused" : ""}`}>
-          <div className="ai-orbit-glow absolute inset-[14%] rounded-full" aria-hidden="true"/><div className="ai-orbit-track absolute inset-[7%] rounded-full border border-primary/20" aria-hidden="true"/><div className="ai-orbit-track ai-orbit-track-inner absolute inset-[20%] rounded-full border border-dashed border-primary/15" aria-hidden="true"/>
-          <div className="ai-orbit-satellite absolute inset-0" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((index) => <span key={index} className="ai-orbit-dot" style={{ "--dot-angle": `${index * 60}deg` } as CSSProperties}/>)}</div>
-          <button type="button" aria-label={hasSpeech ? "Asistanı dinlemeye başlat" : "Asistan mesaj alanına git"} title={hasSpeech ? "Dokun ve konuş" : "Mesaj yaz"} onClick={() => hasSpeech ? beginVoice() : composerInput.current?.focus()} className="ai-orbit-core absolute left-1/2 top-1/2 z-10 flex size-[28%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-primary/40 bg-background text-center shadow-[0_0_45px_hsl(var(--primary)/.2)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><div className="ai-core-ring absolute inset-1 rounded-full border border-primary/30"/><div className="relative rounded-2xl bg-primary/10 p-2.5 text-primary"><Cpu className="size-7"/></div><span className="relative mt-1 text-[9px] font-bold tracking-[.18em]">{listening ? "DİNLİYOR" : statusLabel === "ANALİZ EDİYOR" ? "ANALİZ" : "ASİSTAN"}</span></button>
-          <div className="ai-orbit-nodes absolute inset-0">
-            <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 100 100" aria-hidden="true"><line x1="50" y1="50" x2={50 + 39 * Math.cos((activeIndex * 60 - 90) * Math.PI / 180)} y2={50 + 39 * Math.sin((activeIndex * 60 - 90) * Math.PI / 180)} className="ai-orbit-link"/></svg>
-            {TABS.map((tab, index) => { const angle = index * 60 - 90; const x = 50 + 39 * Math.cos(angle * Math.PI / 180); const y = 50 + 39 * Math.sin(angle * Math.PI / 180); const selected = tab.id === scope; return <button key={tab.id} type="button" onClick={() => { setScope(tab.id); setPending(null); setOrbitFocused(true); }} aria-pressed={selected} className={`ai-orbit-node absolute z-20 flex min-h-[58px] min-w-[74px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-1.5 text-center ${selected ? "is-active border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25" : "border-border/80 bg-background/95 text-muted-foreground hover:border-primary/50 hover:text-foreground"}`} style={{ left: `${x}%`, top: `${y}%`, "--node-delay": `${index * -0.55}s` } as CSSProperties}><tab.icon className="size-4"/><span className="max-w-[78px] text-[9px] font-semibold leading-tight">{tab.label}</span></button>; })}
-          </div>
-        </div>
-        <div className="mt-1 rounded-2xl bg-muted/45 p-3 text-xs leading-5 text-muted-foreground"><strong className="text-foreground">{activeTab.label}:</strong> {activeTab.summary}</div>
+      <div className="relative overflow-hidden rounded-[1.5rem] border bg-card p-4 sm:p-6">
+        <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">İnceleme alanı</p><p className="text-xs text-muted-foreground">Bir konu seçerek başlayın</p></div><span className="flex items-center gap-1.5 text-[11px] text-emerald-600"><span className={`size-2 rounded-full bg-emerald-500 ${statusLabel === "DİNLİYOR" || statusLabel === "ANALİZ EDİYOR" ? "animate-pulse" : ""}`}/> {statusLabel}</span></div>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-2.5">{TABS.map((tab) => { const selected = tab.id === scope; return <button key={tab.id} type="button" onClick={() => { setScope(tab.id); setPending(null); }} aria-pressed={selected} className={`flex min-h-14 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${selected ? "border-primary/50 bg-primary/10 text-foreground" : "bg-background text-muted-foreground hover:border-primary/35 hover:text-foreground"}`}><span className={`grid size-8 shrink-0 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-muted"}`}><tab.icon className="size-4"/></span><span className="text-xs font-semibold leading-tight sm:text-sm">{tab.label}</span></button>; })}</div>
+        <div className="mt-3 rounded-xl border border-dashed bg-muted/30 p-3 text-xs leading-5 text-muted-foreground"><strong className="text-foreground">{activeTab.label}.</strong> {activeTab.summary}</div>
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
