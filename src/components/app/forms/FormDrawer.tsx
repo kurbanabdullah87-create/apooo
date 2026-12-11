@@ -48,7 +48,7 @@ export function FormDrawer({
       <dialog
         ref={dialogRef}
         aria-labelledby={titleId}
-        className="fixed left-1/2 top-1/2 m-0 flex max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl backdrop:bg-black/55"
+        className={`fixed left-1/2 top-1/2 m-0 ${open ? "flex" : "hidden"} max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl backdrop:bg-black/55`}
         onCancel={(event) => { event.preventDefault(); if (!busy) onOpenChange(false); }}
         onClick={(event) => { if (event.target === dialogRef.current && !busy) onOpenChange(false); }}
       >

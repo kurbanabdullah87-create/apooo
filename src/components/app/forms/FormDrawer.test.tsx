@@ -28,8 +28,11 @@ describe("FormDrawer native dialog", () => {
 
   it("opens, accepts input, and closes with Escape without Radix portal", async () => {
     render(<Harness />);
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    expect(dialog).not.toBeVisible();
+    expect(dialog).toHaveClass("hidden");
     fireEvent.click(screen.getByRole("button", { name: "Open form" }));
-    const dialog = screen.getByRole("dialog", { name: "Test form" });
+    expect(screen.getByRole("dialog", { name: "Test form" })).toBeVisible();
     await waitFor(() => expect(showModal).toHaveBeenCalledOnce());
     fireEvent.change(screen.getByLabelText("Customer"), { target: { value: "Test" } });
     expect(screen.getByLabelText("Customer")).toHaveValue("Test");
