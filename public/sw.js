@@ -1,4 +1,4 @@
-const CACHE_NAME = "saha-static-v7";
+const CACHE_NAME = "saha-static-v8";
 const OFFLINE_URL = "/offline.html";
 const ASSET_PATH = /^\/assets\/.*-[\w-]+\.(?:js|css|png|svg|woff2?)$/;
 

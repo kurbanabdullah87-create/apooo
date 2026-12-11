@@ -14,7 +14,6 @@ import { safeJsonParse } from "@/lib/security/appGuard";
 import { LanguageSelect, useLanguage } from "@/lib/language";
 import { getRememberMe, setRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
 import { normalizeUsername, USERNAME_RE, usernameToEmail } from "@/lib/username";
-import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
 import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
 import { authRedirectTo } from "@/lib/auth-redirect";
 
@@ -37,6 +36,20 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+function AuthBrandMark() {
+  return <span className="auth-brand-mark" aria-hidden="true">
+    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 12.5c5.6-2.5 11-1.5 16 2.2v22c-5-3.7-10.4-4.7-16-2.2v-22Z" fill="url(#brand-left)" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>
+      <path d="M40 12.5c-5.6-2.5-11-1.5-16 2.2v22c5-3.7 10.4-4.7 16-2.2v-22Z" fill="url(#brand-right)" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>
+      <path d="m28.5 25 3 3 6-7" stroke="#9FFFE0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M11.5 18.5c2.4-.6 4.7-.4 7 .7M11.5 23c2.4-.6 4.7-.4 7 .7M11.5 27.5c2.4-.6 4.7-.4 7 .7" stroke="#B7F7E4" strokeOpacity=".7" strokeWidth="1.4" strokeLinecap="round"/>
+      <circle cx="35.5" cy="13" r="5.5" fill="#D8B66F" stroke="#17170F" strokeWidth="1.5"/>
+      <path d="M35.5 10.5v5M37 11.4c-.4-.6-2.8-.8-3 0-.3 1.2 3.5.8 3 2.5-.3 1-2.5 1.2-3.3.2" stroke="#272015" strokeWidth=".85" strokeLinecap="round"/>
+      <defs><linearGradient id="brand-left" x1="8" y1="12" x2="25" y2="38" gradientUnits="userSpaceOnUse"><stop stopColor="#1A4437"/><stop offset="1" stopColor="#10251F"/></linearGradient><linearGradient id="brand-right" x1="40" y1="12" x2="24" y2="39" gradientUnits="userSpaceOnUse"><stop stopColor="#37C7A0"/><stop offset="1" stopColor="#126F59"/></linearGradient></defs>
+    </svg>
+  </span>;
+}
+
 function GoogleMark() {
   return <svg aria-hidden="true" viewBox="0 0 48 48" className="size-5"><path fill="#FFC107" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.7c3.9-3.6 6-8.8 6-15Z"/><path fill="#FF3D00" d="M24 44c5.5 0 10.2-1.8 13.6-4.9l-6.7-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.7v5.2A20 20 0 0 0 24 44Z"/><path fill="#4CAF50" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.2H5.7a20 20 0 0 0 0 17.6l6.9-5.2Z"/><path fill="#1976D2" d="M24 12c3 0 5.7 1 7.8 3.1l5.9-5.9C34.1 6 29.5 4 24 4A20 20 0 0 0 5.7 15.2l6.9 5.2C14.2 15.6 18.7 12 24 12Z"/></svg>;
 }
@@ -47,8 +60,6 @@ function AppleMark() {
 
 function AuthPage() {
   const { t } = useLanguage();
-  const appBranding = useAppBranding();
-  const appLogo = appBranding.data || defaultBrandMark;
   const navigate = useNavigate();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [resetMode, setResetMode] = useState(false);
@@ -258,7 +269,7 @@ function AuthPage() {
       <div className="relative mx-auto grid min-h-dvh w-full max-w-[1440px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_520px]">
         <aside className="auth-intro relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex xl:px-20 xl:py-12">
           <div className="relative flex items-center gap-3">
-            <img src={appLogo} alt={`${APP_NAME} logosu`} className="auth-brand-mark size-12 rounded-2xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
+            <AuthBrandMark />
             <div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div>
           </div>
           <div className="relative max-w-xl py-12">
@@ -278,7 +289,7 @@ function AuthPage() {
           <section className="auth-card relative w-full max-w-[440px] overflow-visible rounded-2xl border border-border p-7 sm:p-9">
             <div className="mb-4 flex justify-end"><LanguageSelect/></div>
             <div className="relative mb-7 flex items-center justify-between gap-4 sm:mb-8 lg:hidden">
-              <div className="flex items-center gap-3"><img src={appLogo} alt={`${APP_NAME} logosu`} className="auth-brand-mark size-12 rounded-xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/><div><p className="text-lg font-bold tracking-tight">{APP_NAME}</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>
+              <div className="flex items-center gap-3"><AuthBrandMark /><div><p className="text-lg font-bold tracking-tight">{APP_NAME}</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>
               <ShieldCheck className="size-5 text-primary" aria-label="Hesap güvenliği"/>
             </div>
 
