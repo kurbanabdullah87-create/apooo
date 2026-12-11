@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ContactRound, LockKeyhole, MapPin, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,7 @@ type CustomerFormProps = { open: boolean; onOpenChange: (o: boolean) => void; cu
 
 export function CustomerForm(props: CustomerFormProps) {
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("formprobe")) {
-    return <>{props.trigger && <span onClick={() => props.onOpenChange(true)}>{props.trigger}</span>}{props.open && <div role="dialog" aria-label="Form probe" className="fixed inset-0 z-[100] grid place-items-center bg-black/50"><div className="rounded-xl border bg-background p-6">Form probe</div></div>}</>;
+    return <>{props.trigger && <span onClick={() => props.onOpenChange(true)}>{props.trigger}</span>}{props.open && createPortal(<div role="dialog" aria-label="Form probe" className="fixed inset-0 z-[100] grid place-items-center bg-black/50"><div className="rounded-xl border bg-background p-6">Form probe</div></div>, document.body)}</>;
   }
   return <CustomerFormActual {...props} />;
 }
