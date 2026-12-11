@@ -61,8 +61,14 @@ export function NotificationCenter() {
   const notices = useMemo<Notice[]>(() => {
     const result: Notice[] = [];
     const txs = transactions.data ?? [];
+    const transactionsByCustomer = new Map<string, typeof txs>();
+    for (const tx of txs) {
+      const customerTxs = transactionsByCustomer.get(tx.customer_id) ?? [];
+      customerTxs.push(tx);
+      transactionsByCustomer.set(tx.customer_id, customerTxs);
+    }
     for (const customer of customers.data ?? []) {
-      const overdue = me.data?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(txs.filter((tx) => tx.customer_id === customer.id), new Date(), customer.payment_due_days ?? 15) : 0;
+      const overdue = me.data?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(transactionsByCustomer.get(customer.id) ?? [], new Date(), customer.payment_due_days ?? 15) : 0;
       if (overdue > 0) result.push({
         id: `overdue:${customer.id}`, kind: "money", title: `${customer.name} · vadesi geçmiş alacak`, detail: formatTL(overdue),
         open: () => { setOpen(false); void navigate({ to: "/cari/$id", params: { id: customer.id } }); },
@@ -126,7 +132,7 @@ export function NotificationCenter() {
         detail: "İş süresinin doğru kaydedildiğini kontrol edin.", open: () => { setOpen(false); void navigate({ to: "/isler" }); },
       });
     }
-    return result.sort((a, b) => a.title.localeCompare(b.title, "tr-TR"));
+    return result.sort((a, b) => a.title.localeCompare(b.title, "tr-TR")).slice(0, 100);
   }, [appointments.data, creditPlans.data, customers.data, debtInstallments.data, debtPromises.data, debtRows.data, equipment.data, jobs.data, me.data, navigate, transactions.data]);
 
   const unread = notices.filter((item) => !dismissed.includes(item.id));
