@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { Activity, Banknote, BriefcaseBusiness, CalendarDays, Check, ChevronRight, CircleHelp, Cpu, Gauge, Headphones, Landmark, Mic, MicOff, Send, ShieldCheck, Sparkles, Users, Wallet, Wrench, X } from "lucide-react";
+import { Activity, Banknote, BriefcaseBusiness, CalendarDays, Check, ChevronRight, CircleHelp, Cpu, Gauge, Headphones, Landmark, Mic, MicOff, Send, ShieldCheck, Sparkles, Users, Wallet, Wrench, X, Cloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
@@ -9,6 +9,7 @@ import { useMembers } from "@/lib/job-fields";
 import { maintenanceStatus, payrollEntryAmount, useRecords, useSaveRecord, type WorkRecord } from "@/lib/work";
 import { parseVoiceJob } from "@/lib/voice-job";
 import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
+import { supabase } from "@/integrations/supabase/client";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 
 type Scope = "work" | "customers" | "finance" | "debt" | "equipment" | "attendance";
@@ -29,6 +30,7 @@ const TABS: HubTab[] = [
 const normalize = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("ı", "i");
 const monthPrefix = todayISO().slice(0, 7);
 const currentTab = (scope: Scope) => TABS.find((tab) => tab.id === scope) ?? TABS[0]!;
+const readGeminiConsent = (userId?: string) => { try { return Boolean(userId && typeof window !== "undefined" && localStorage.getItem(`app_ai_gemini_gdpr_${userId}`) === "granted"); } catch { return false; } };
 
 function classify(question: string): Scope {
   const q = normalize(question);
@@ -89,12 +91,32 @@ function replyFor(scope: Scope, question: string, data: {
   return { text: `Bu hafta ${data.attendance.filter((row) => String(row.payload.date ?? "").slice(0, 10) >= todayISO()).length} puantaj kaydı var. ${upcoming.length} yaklaşan randevu kaydı buldum.${upcoming.length ? ` İlk randevu: ${String(upcoming[0]!.payload.date)}${upcoming[0]!.payload.title ? ` · ${String(upcoming[0]!.payload.title)}` : ""}.` : ""}` };
 }
 
+function metricsFor(scope: Scope, data: {
+  jobs: WorkRecord[]; payroll: WorkRecord[]; equipment: WorkRecord[]; attendance: WorkRecord[]; appointments: WorkRecord[];
+  customers: ReturnType<typeof useCustomers>["data"]; transactions: ReturnType<typeof useTransactions>["data"]; expenses: ReturnType<typeof useExpenses>["data"];
+}): Record<string, number> {
+  const transactions = data.transactions ?? [];
+  const expenses = data.expenses ?? [];
+  const monthTransactions = transactions.filter((row) => row.occurred_on.startsWith(monthPrefix));
+  const monthExpenses = expenses.filter((row) => row.occurred_on.startsWith(monthPrefix));
+  const receivables = (data.customers ?? []).reduce((total, customer) => total + transactions.filter((row) => row.customer_id === customer.id).reduce((balance, row) => balance + (row.kind === "debt" ? row.amount : -row.amount), 0), 0);
+  if (scope === "work") return { jobsOpen: data.jobs.filter((row) => !["Tamamlandı", "İptal"].includes(String(row.payload.status ?? ""))).length, payrollMonth: data.payroll.filter((row) => String(row.payload.date ?? row.created_at).startsWith(monthPrefix)).reduce((sum, row) => sum + payrollEntryAmount(row.payload), 0) };
+  if (scope === "customers" || scope === "debt") return { customers: data.customers?.length ?? 0, receivables: Math.max(0, receivables) };
+  if (scope === "finance") return { expensesMonth: monthExpenses.reduce((sum, row) => sum + row.amount, 0), collectedMonth: monthTransactions.filter((row) => row.kind === "payment").reduce((sum, row) => sum + row.amount, 0) };
+  if (scope === "equipment") return { equipment: data.equipment.length, maintenanceAlerts: data.equipment.filter((row) => ["warn", "over"].includes(maintenanceStatus(row.payload).level)).length };
+  return { attendanceWeek: data.attendance.filter((row) => String(row.payload.date ?? "").slice(0, 10) >= todayISO()).length, upcomingAppointments: data.appointments.filter((row) => String(row.payload.date ?? "") >= todayISO()).length };
+}
+
 export function AiOrbitalHub() {
   const me = useMe();
   const business = useBusinessProfile();
   const members = useMembers();
   const [scope, setScope] = useState<Scope>("work");
   const [orbitFocused, setOrbitFocused] = useState(false);
+  const [geminiConsent, setGeminiConsent] = useState(false);
+  const [geminiMode, setGeminiMode] = useState(false);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(false);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([{ id: 1, role: "assistant", text: "Merhaba. İş, cari ve finans kayıtlarını uygulama içinden analiz edebilirim. Bir örnek komut seçin veya sorunuzu yazın." }]);
@@ -103,6 +125,8 @@ export function AiOrbitalHub() {
   const [workplaceId, setWorkplaceId] = useState("");
   const messageEnd = useRef<HTMLDivElement>(null);
   const composerInput = useRef<HTMLInputElement>(null);
+  const pendingMode = useRef<"local" | "gemini">("local");
+  const startedRequest = useRef<string | null>(null);
   const recognition = useRef<Recognition | null>(null);
   const savePayroll = useSaveRecord("payroll");
   const jobs = useRecords("job", scope === "work" || scope === "attendance");
@@ -125,15 +149,30 @@ export function AiOrbitalHub() {
     return attendance.isLoading || appointments.isLoading || jobs.isLoading;
   }, [pending, scope, jobs.isLoading, payroll.isLoading, customers.isLoading, transactions.isLoading, expenses.isLoading, equipment.isLoading, maintenance.isLoading, attendance.isLoading, appointments.isLoading]);
 
+  useEffect(() => { setGeminiConsent(readGeminiConsent(me.data?.id)); setGeminiMode(false); }, [me.data?.id]);
   useEffect(() => { messageEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, pending]);
   useEffect(() => {
     if (!pending || isPending) return;
+    if (startedRequest.current === pending) return;
     const loadError = (scope === "work" && (jobs.isError || payroll.isError)) || ((scope === "customers" || scope === "debt") && (customers.isError || transactions.isError)) || (scope === "finance" && (transactions.isError || expenses.isError)) || (scope === "equipment" && (equipment.isError || maintenance.isError)) || (scope === "attendance" && (attendance.isError || appointments.isError || jobs.isError));
-    if (loadError) setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: "Bu bölümün verileri şu anda yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin; hiçbir kayıt değiştirilmedi." }]);
-    else {
-      const answer = replyFor(scope, pending, { jobs: jobs.data ?? [], payroll: payroll.data ?? [], equipment: equipment.data ?? [], maintenance: maintenance.data ?? [], attendance: attendance.data ?? [], appointments: appointments.data ?? [], customers: customers.data, transactions: transactions.data, expenses: expenses.data });
-      setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: answer.text, ...(answer.action ? { action: answer.action } : {}) }]);
+    if (loadError) {
+      setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: "Bu bölümün verileri şu anda yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin; hiçbir kayıt değiştirilmedi." }]);
+      setPending(null); pendingMode.current = "local"; return;
     }
+    const data = { jobs: jobs.data ?? [], payroll: payroll.data ?? [], equipment: equipment.data ?? [], maintenance: maintenance.data ?? [], attendance: attendance.data ?? [], appointments: appointments.data ?? [], customers: customers.data, transactions: transactions.data, expenses: expenses.data };
+    if (pendingMode.current === "gemini") {
+      startedRequest.current = pending;
+      const question = pending;
+      void supabase.functions.invoke("gemini-assistant", { body: { message: question, scope, context: metricsFor(scope, data) } }).then(({ data: result, error }) => {
+        if (error || typeof result?.answer !== "string") throw error ?? new Error("empty_ai_response");
+        setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: result.answer.slice(0, 5000) }]);
+      }).catch(() => {
+        setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: "Gemini şu anda hazır değil. Sunucuda GEMINI_API_KEY ve ücretli API veri koruma ayarı yapılandırılmalı; yerel analiz modu çalışmaya devam eder." }]);
+      }).finally(() => { setPending(null); pendingMode.current = "local"; startedRequest.current = null; });
+      return;
+    }
+    const answer = replyFor(scope, pending, data);
+    setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: answer.text, ...(answer.action ? { action: answer.action } : {}) }]);
     setPending(null);
   }, [pending, isPending, scope, jobs.data, jobs.isError, payroll.data, payroll.isError, equipment.data, equipment.isError, maintenance.data, maintenance.isError, attendance.data, attendance.isError, appointments.data, appointments.isError, customers.data, customers.isError, transactions.data, transactions.isError, expenses.data, expenses.isError]);
 
@@ -160,6 +199,8 @@ export function AiOrbitalHub() {
       }
       return;
     }
+    if (geminiMode) pendingMode.current = "gemini";
+    else pendingMode.current = "local";
     setPending(question);
   }
 
@@ -185,6 +226,20 @@ export function AiOrbitalHub() {
     savePayroll.mutate({ owner_id: payrollDraft.memberId, payload: { date: todayISO(), days: 1, status: "Tam gün", multiplier: 1, rate: payrollDraft.amount, currency: String(workplace.payload.currency ?? "TRY"), workplace_id: workplace.id, workplace_name: String(workplace.payload.name ?? ""), notes: "Yapay Zeka Merkezi taslağı · kullanıcı onayı" } }, {
       onSuccess: () => { setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: `${payrollDraft.memberName} için ${formatTL(payrollDraft.amount)} yevmiye kaydı onayınızla oluşturuldu.` }]); setPayrollDraft(null); },
     });
+  }
+  function toggleGemini() {
+    if (geminiMode) { setGeminiMode(false); return; }
+    if (geminiConsent) { setGeminiMode(true); return; }
+    setConsentChecked(false); setConsentOpen(true);
+  }
+  function acceptGeminiConsent() {
+    if (!consentChecked || !me.data?.id) return;
+    setGeminiConsent(true); setGeminiMode(true); setConsentOpen(false);
+    try { localStorage.setItem(`app_ai_gemini_gdpr_${me.data.id}`, "granted"); } catch { /* Consent remains active for this view. */ }
+  }
+  function revokeGeminiConsent() {
+    setGeminiMode(false); setGeminiConsent(false); setConsentOpen(false); setConsentChecked(false);
+    try { if (me.data?.id) localStorage.removeItem(`app_ai_gemini_gdpr_${me.data.id}`); } catch { /* No stored consent to remove. */ }
   }
   function goTo(route: string, event?: string) {
     window.dispatchEvent(new CustomEvent("saha-navigate", { detail: route }));
@@ -227,12 +282,13 @@ export function AiOrbitalHub() {
         <div className="rounded-[2rem] border bg-card p-4 sm:p-5"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary/10 p-2 text-primary"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Bu alanda neler yapabilirsiniz?</h2><p className="text-xs text-muted-foreground">{activeTab.label} için hazır komutlar</p></div></div><div className="mt-3 grid gap-2 sm:grid-cols-2">{activeTab.prompts.map((prompt) => <button type="button" key={prompt} onClick={() => sendQuestion(prompt)} disabled={Boolean(pending)} className="group flex min-h-11 items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2 text-left text-xs transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50"><span>{prompt}</span><ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"/></button>)}</div><Button className="mt-3 w-full rounded-xl" variant="outline" onClick={() => goTo(activeTab.route)}><activeTab.icon className="mr-2 size-4"/> İlgili sayfaya git</Button></div>
 
         <div className="flex min-h-[430px] flex-1 flex-col overflow-hidden rounded-[2rem] border bg-card">
-          <div className="flex items-center justify-between border-b px-4 py-3"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary p-2 text-primary-foreground"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Uygulama asistanı</h2><p className="text-[11px] text-muted-foreground">Kaynak: hesabınızdaki kayıtlar</p></div></div><span className="flex items-center gap-1 text-[10px] text-muted-foreground"><ShieldCheck className="size-3.5 text-emerald-500"/> Güvenli mod</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary p-2 text-primary-foreground"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Uygulama asistanı</h2><p className="text-[11px] text-muted-foreground">{geminiMode ? "Google Gemini · açık onaylı bulut sohbeti" : "Yerel analiz · hesabınızdaki kayıtlar"}</p></div></div><div className="flex items-center gap-2"><span className="flex items-center gap-1 text-[10px] text-muted-foreground"><ShieldCheck className="size-3.5 text-emerald-500"/> {geminiMode ? "Onaylı aktarım" : "Veri dışarı gönderilmez"}</span><Button type="button" size="sm" variant={geminiMode ? "default" : "outline"} className="h-8 rounded-lg text-xs" onClick={toggleGemini}><Cloud className="mr-1.5 size-3.5"/>{geminiMode ? "Gemini açık" : "Gemini modu"}</Button>{geminiConsent && <button type="button" onClick={revokeGeminiConsent} className="text-[10px] text-muted-foreground underline">Onayı kaldır</button>}</div></div>
+          {consentOpen && <section className="border-b bg-primary/5 p-4" role="region" aria-labelledby="gemini-consent-title"><h3 id="gemini-consent-title" className="text-sm font-semibold">Google Gemini ile sohbeti aç</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Açıkça onay verdikten sonra mesajınız ve yalnızca kişi adı/iletişim bilgisi içermeyen sayısal özetler (ör. toplam alacak, dönem gideri, açık iş adedi) yanıt üretmek için Google Gemini API’ye gönderilir. Müşteri adları, telefon/e-posta, açıklama ve banka bilgileri aktarılmaz. Gemini modunda ses kaydı gönderilmez; sesli yazım yalnız yerel modda tarayıcı/cihaz konuşma tanımasıyla çalışır. Google’ın API koşulları geçerlidir; ücretli API kullanımı maliyet doğurabilir. Sunucu API anahtarı bu uygulamaya veya APK’ya yazılmaz. <a href="/gizlilik" className="font-medium text-primary underline">Gizlilik metni</a></p><label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5"><input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} className="mt-1 size-4 accent-primary"/><span>Mesajımın ve yukarıda açıklanan kişisizleştirilmiş sayısal özetin Google Gemini API’ye gönderilmesini anladım ve kabul ediyorum.</span></label><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" className="rounded-lg" disabled={!consentChecked || !me.data?.id} onClick={acceptGeminiConsent}>Onayla ve Gemini’yi aç</Button><Button size="sm" variant="ghost" className="rounded-lg" onClick={() => setConsentOpen(false)}>Şimdi değil</Button></div></section>}
           <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4" aria-live="polite" aria-relevant="additions text">{messages.map((message) => <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-muted/70"}`}><p>{message.text}</p>{message.action && <Button size="sm" variant="outline" className="mt-2 h-8 rounded-lg bg-background" onClick={() => goTo(message.action!.route, message.action!.event)}>{message.action.label}<ChevronRight className="ml-1 size-3.5"/></Button>}</div></div>)}{pending && <div className="flex"><div className="rounded-2xl bg-muted/70 px-4 py-3 text-xs text-muted-foreground"><span className="ai-thinking-dots"><i/><i/><i/></span> Kayıtlar inceleniyor…</div></div>}
             {payrollDraft && <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3.5"><div className="flex items-start justify-between gap-2"><div><p className="flex items-center gap-2 text-sm font-semibold"><Banknote className="size-4 text-primary"/> Yevmiye taslağı</p><p className="mt-1 text-xs text-muted-foreground">{payrollDraft.memberName} · {formatTL(payrollDraft.amount)} · bugün</p></div><button aria-label="Taslağı iptal et" onClick={() => setPayrollDraft(null)} className="rounded-lg p-1 text-muted-foreground hover:bg-muted"><X className="size-4"/></button></div><label className="mt-3 block text-xs font-medium" htmlFor="ai-workplace">İşyeri / çalışma kategorisi</label><select id="ai-workplace" value={workplaceId} onChange={(event) => setWorkplaceId(event.target.value)} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm"><option value="">İşyeri seçin</option>{(workplaces.data ?? []).map((workplace) => <option key={workplace.id} value={workplace.id}>{String(workplace.payload.name ?? "İşyeri")}</option>)}</select><p className="mt-2 text-[11px] text-muted-foreground">Kayıt ancak aşağıdaki onaydan sonra bugünün tarihine eklenir.</p><Button className="mt-3 w-full rounded-xl" disabled={!workplaceId || savePayroll.isPending || workplaces.isLoading} onClick={confirmPayroll}>{savePayroll.isPending ? "Kaydediliyor…" : <><Check className="mr-2 size-4"/> Onayla ve kaydet</>}</Button></div>}
             <div ref={messageEnd}/>
           </div>
-          <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t p-3"><Input ref={composerInput} value={draft} onChange={(event) => setDraft(event.target.value)} disabled={Boolean(pending)} placeholder="Örn. Bu ayki giderimi özetle…" aria-label="Asistana mesaj yaz" className="min-h-11 rounded-xl"/><Button type="button" variant="outline" size="icon" onClick={beginVoice} disabled={!hasSpeech} title={hasSpeech ? (listening ? "Dinlemeyi durdur" : "Sesli sor") : "Bu cihazda sesli tanıma kullanılamıyor"} aria-label={listening ? "Dinlemeyi durdur" : "Sesli soru"} className={`size-11 shrink-0 rounded-xl ${listening ? "animate-pulse border-primary text-primary" : ""}`}>{hasSpeech ? listening ? <MicOff className="size-4"/> : <Mic className="size-4"/> : <Headphones className="size-4 opacity-50"/>}</Button><Button type="submit" size="icon" disabled={!draft.trim() || Boolean(pending)} aria-label="Mesajı gönder" className="size-11 shrink-0 rounded-xl"><Send className="size-4"/></Button></form>
+          <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t p-3"><Input ref={composerInput} value={draft} onChange={(event) => setDraft(event.target.value)} disabled={Boolean(pending)} placeholder="Örn. Bu ayki giderimi özetle…" aria-label="Asistana mesaj yaz" className="min-h-11 rounded-xl"/><Button type="button" variant="outline" size="icon" onClick={beginVoice} disabled={!hasSpeech || geminiMode} title={geminiMode ? "Gemini modu metinle çalışır; gizlilik onayı gerektiren mikrofon aktarımı kapalı" : hasSpeech ? (listening ? "Dinlemeyi durdur" : "Sesli sor") : "Bu cihazda sesli tanıma kullanılamıyor"} aria-label={listening ? "Dinlemeyi durdur" : "Sesli soru"} className={`size-11 shrink-0 rounded-xl ${listening ? "animate-pulse border-primary text-primary" : ""}`}>{hasSpeech ? listening ? <MicOff className="size-4"/> : <Mic className="size-4"/> : <Headphones className="size-4 opacity-50"/>}</Button><Button type="submit" size="icon" disabled={!draft.trim() || Boolean(pending)} aria-label="Mesajı gönder" className="size-11 shrink-0 rounded-xl"><Send className="size-4"/></Button></form>
         </div>
       </div>
     </section>

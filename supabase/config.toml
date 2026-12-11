@@ -11,3 +11,6 @@ verify_jwt = true
 
 [functions.verify-google-play-purchase]
 verify_jwt = true
+
+[functions.gemini-assistant]
+verify_jwt = true
