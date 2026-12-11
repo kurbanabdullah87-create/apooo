@@ -2,8 +2,16 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useRecords, type Payload } from "@/lib/work";
+import type { Payload } from "@/lib/work";
+import { useBusinessProfile } from "@/lib/work-profile-context";
 import { formatTL, todayISO } from "@/lib/finance";
+
+const shiftDate = (day: string, amount: number) => {
+  const date = new Date(`${day}T12:00:00`);
+  date.setDate(date.getDate() + amount);
+  return date.toLocaleDateString("sv-SE");
+};
+const MAX_REMINDER_NOTIFICATIONS_PER_TICK = 12;
 
 export const REMIND_OPTIONS = [
   { value: "0", label: "Tam zamanında" },
@@ -59,12 +67,31 @@ const mark = (k: string) => { try { localStorage.setItem(k, "1"); } catch { /* y
 
 /** Uygulama açıkken (veya arka plandayken) 30 sn'de bir randevuları kontrol eder. */
 export function useAppointmentReminders(enabled: boolean, onOpen: () => void) {
-  const recs = useRecords("appointment");
+  const profile = useBusinessProfile();
+  const today = todayISO();
+  const tomorrow = shiftDate(today, 1);
+  const recs = useQuery({
+    queryKey: ["reminder-appointments", profile.activeProfileId, today],
+    enabled: enabled && !profile.loading && (!profile.isUsta || Boolean(profile.activeProfileId)),
+    staleTime: 30_000,
+    queryFn: async () => {
+      let query = supabase.from("work_records").select("id,payload")
+        .eq("kind", "shopping").filter("payload->>_t", "eq", "appointment")
+        .gte("payload->>date", today).lte("payload->>date", tomorrow)
+        .order("created_at", { ascending: false }).limit(500);
+      if (profile.isUsta && profile.activeProfileId) query = query.eq("profile_id", profile.activeProfileId);
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data ?? []) as { id: string; payload: Payload }[];
+    },
+  });
   useEffect(() => {
     if (!enabled) return;
     const tick = () => {
       const now = Date.now();
+      let shown = 0;
       for (const r of recs.data ?? []) {
+        if (shown >= MAX_REMINDER_NOTIFICATIONS_PER_TICK) break;
         if (r.payload.status !== "Bekliyor" || r.payload.archived) continue;
         const start = apptStart(r.payload);
         if (!Number.isFinite(start) || now > start + 2 * 3600_000) continue;
@@ -76,9 +103,11 @@ export function useAppointmentReminders(enabled: boolean, onOpen: () => void) {
           ["now", now >= start, "🔔 Randevu Zamanı Geldi!", `${name} · işi başlatabilirsiniz`, true],
         ];
         for (const [stage, due, title, body, urgent] of stages) {
+          if (shown >= MAX_REMINDER_NOTIFICATIONS_PER_TICK) break;
           const key = `ap:${r.id}:${r.payload.date}${r.payload.time}:${stage}`;
           if (!due || seen(key)) continue;
           mark(key);
+          shown += 1;
           void show(title, body, key, urgent);
           vibrate(urgent ? [300, 100, 300, 100, 500] : [200, 100, 200]);
           toast(title, {
@@ -98,27 +127,39 @@ export function useAppointmentReminders(enabled: boolean, onOpen: () => void) {
 
 /** Taksit vadelerini uygulama açıkken kontrol eder; ayrıntılı bildirim merkezinde ayrıca listelenir. */
 export function useDebtReminders(enabled: boolean, onOpen: () => void) {
-  const installments = useUpcomingInstallments(enabled);
-  const debts = useQuery({
-    queryKey: ["debt-records"], enabled,
+  const today = todayISO();
+  const overdueSince = shiftDate(today, -90);
+  const dueThrough = shiftDate(today, 3);
+  const installments = useQuery({
+    queryKey: ["debt-reminder-installments", overdueSince, dueThrough], enabled,
     queryFn: async () => {
-      const { data, error } = await supabase.from("debt_records").select("id,name,direction");
+      const { data, error } = await supabase.from("debt_installments")
+        .select("id,debt_id,installment_no,amount,paid_amount,due_on")
+        .gte("due_on", overdueSince).lte("due_on", dueThrough).order("due_on").limit(500);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const debts = useQuery({
+    queryKey: ["reminder-debt-records"], enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("debt_records").select("id,name,direction").limit(500);
       if (error) throw error;
       return data ?? [];
     },
   });
   const cardPlans = useQuery({
-    queryKey: ["credit-card-records"], enabled,
+    queryKey: ["reminder-credit-card-records"], enabled,
     queryFn: async () => {
-      const { data, error } = await supabase.from("credit_card_records").select("id,name,payload").eq("record_kind", "purchase");
+      const { data, error } = await supabase.from("credit_card_records").select("id,name,payload").eq("record_kind", "purchase").limit(500);
       if (error) throw error;
       return data ?? [];
     },
   });
   const paymentPromises = useQuery({
-    queryKey: ["debt-payment-promises"], enabled,
+    queryKey: ["reminder-debt-payment-promises", overdueSince, today], enabled,
     queryFn: async () => {
-      const { data, error } = await supabase.from("debt_payment_promises").select("id,debt_id,amount,paid_amount,promised_on,note,status").eq("status", "open");
+      const { data, error } = await supabase.from("debt_payment_promises").select("id,debt_id,amount,paid_amount,promised_on,note,status").eq("status", "open").gte("promised_on", overdueSince).lte("promised_on", today).limit(500);
       if (error) throw error;
       return data ?? [];
     },
@@ -126,16 +167,18 @@ export function useDebtReminders(enabled: boolean, onOpen: () => void) {
   useEffect(() => {
     if (!enabled) return;
     const tick = () => {
-      const today = todayISO();
       const todayAt = new Date(`${today}T00:00:00`);
+      let shown = 0;
       const names = new Map((debts.data ?? []).map((d) => [d.id, d]));
       for (const installment of installments.data ?? []) {
+        if (shown >= MAX_REMINDER_NOTIFICATIONS_PER_TICK) break;
         const daysUntilDue = Math.round((new Date(`${installment.due_on}T00:00:00`).getTime() - todayAt.getTime()) / 86_400_000);
         if (daysUntilDue > 3 || Number(installment.amount) <= Number(installment.paid_amount)) continue;
         const reminderWindow = daysUntilDue < 0 ? `overdue:${installment.due_on}` : daysUntilDue === 0 ? "today" : `upcoming:${installment.due_on}`;
         const key = `debt-due:${installment.id}:${reminderWindow}`;
         if (seen(key)) continue;
         mark(key);
+        shown += 1;
         const debt = names.get(installment.debt_id);
         const dueLabel = daysUntilDue < 0 ? `vadesi ${Math.abs(daysUntilDue)} gün geçti` : daysUntilDue === 0 ? "vadesi bugün" : `${daysUntilDue} gün içinde`;
         const detail = `${debt?.name ?? "Borç / alacak"} · ${debt?.direction === "payable" ? "ödenecek" : "tahsil edilecek"} · ${installment.installment_no}. taksit · ${dueLabel} · kalan ${formatTL(Number(installment.amount) - Number(installment.paid_amount))}`;
@@ -153,12 +196,14 @@ export function useDebtReminders(enabled: boolean, onOpen: () => void) {
         toast(title, { description: detail, duration: 20_000, action: { label: "Aç", onClick: onOpen } });
       }
       for (const promise of paymentPromises.data ?? []) {
+        if (shown >= MAX_REMINDER_NOTIFICATIONS_PER_TICK) break;
         if (promise.promised_on > today) continue;
         const remaining = Math.max(0, Number(promise.amount) - Number(promise.paid_amount));
         if (remaining <= 0) continue;
         const key = `debt-promise-due:${promise.id}:${promise.promised_on}`;
         if (seen(key)) continue;
         mark(key);
+        shown += 1;
         const debt = names.get(promise.debt_id);
         const late = promise.promised_on < today;
         const title = late ? "⏰ Ödeme sözü tarihi geçti" : "🔔 Ödeme sözü bugün";
@@ -176,13 +221,16 @@ export function useDebtReminders(enabled: boolean, onOpen: () => void) {
         toast(title, { description: detail, duration: 20_000, action: { label: "Aç", onClick: onOpen } });
       }
       for (const plan of cardPlans.data ?? []) {
+        if (shown >= MAX_REMINDER_NOTIFICATIONS_PER_TICK) break;
         const info = plan.payload as { bank?: string; last4?: string; schedule?: { no: number; due_on: string; total: number; paid: number }[] };
         for (const installment of info.schedule ?? []) {
+          if (shown >= MAX_REMINDER_NOTIFICATIONS_PER_TICK) break;
           const amount = Number(installment.total) - Number(installment.paid);
           if (installment.due_on !== today || amount <= 0) continue;
           const key = `credit-card-due:${plan.id}:${installment.no}:${today}`;
           if (seen(key)) continue;
           mark(key);
+          shown += 1;
           const title = "🔔 Kredi kartı taksiti bugün";
           const detail = `${plan.name} · ${info.bank ?? "Kart"} •••• ${info.last4 ?? "----"} · ${installment.no}. taksit · kalan ${formatTL(amount)}`;
           void (async () => {

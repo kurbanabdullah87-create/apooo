@@ -22,23 +22,30 @@ export function NotificationCenter() {
   const jobs = useRecords("job");
   const appointments = useRecords("appointment");
   const canSeeDebt = me.data?.canUseFeature("taksitler") === true;
+  const today = todayISO();
+  const recentOverdueDate = new Date(`${today}T12:00:00`);
+  recentOverdueDate.setDate(recentOverdueDate.getDate() - 90);
+  const debtWindowStart = `${recentOverdueDate.getFullYear()}-${String(recentOverdueDate.getMonth() + 1).padStart(2, "0")}-${String(recentOverdueDate.getDate()).padStart(2, "0")}`;
+  const debtWindowEndDate = new Date(`${today}T12:00:00`);
+  debtWindowEndDate.setDate(debtWindowEndDate.getDate() + 7);
+  const debtWindowEnd = `${debtWindowEndDate.getFullYear()}-${String(debtWindowEndDate.getMonth() + 1).padStart(2, "0")}-${String(debtWindowEndDate.getDate()).padStart(2, "0")}`;
   const debtRows = useQuery({ queryKey: ["debt-records"], enabled: canSeeDebt, queryFn: async () => {
-    const { data, error } = await supabase.from("debt_records").select("id,name,direction");
+    const { data, error } = await supabase.from("debt_records").select("id,name,direction").limit(500);
     if (error) throw error;
     return data ?? [];
   }});
-  const debtInstallments = useQuery({ queryKey: ["debt-installments"], enabled: canSeeDebt, queryFn: async () => {
-    const { data, error } = await supabase.from("debt_installments").select("id,debt_id,installment_no,amount,paid_amount,due_on");
+  const debtInstallments = useQuery({ queryKey: ["debt-notification-installments", debtWindowStart, debtWindowEnd], enabled: canSeeDebt, staleTime: 5 * 60_000, queryFn: async () => {
+    const { data, error } = await supabase.from("debt_installments").select("id,debt_id,installment_no,amount,paid_amount,due_on").gte("due_on", debtWindowStart).lte("due_on", debtWindowEnd).order("due_on").limit(500);
     if (error) throw error;
     return data ?? [];
   }});
-  const debtPromises = useQuery({ queryKey: ["debt-payment-promises"], enabled: canSeeDebt, queryFn: async () => {
-    const { data, error } = await supabase.from("debt_payment_promises").select("id,debt_id,amount,paid_amount,promised_on,note,status").eq("status", "open");
+  const debtPromises = useQuery({ queryKey: ["debt-notification-promises", debtWindowStart, debtWindowEnd], enabled: canSeeDebt, staleTime: 5 * 60_000, queryFn: async () => {
+    const { data, error } = await supabase.from("debt_payment_promises").select("id,debt_id,amount,paid_amount,promised_on,note,status").eq("status", "open").gte("promised_on", debtWindowStart).lte("promised_on", debtWindowEnd).limit(500);
     if (error) throw error;
     return data ?? [];
   }});
-  const creditPlans = useQuery({ queryKey: ["credit-card-records"], enabled: canSeeDebt, queryFn: async () => {
-    const { data, error } = await supabase.from("credit_card_records").select("id,name,payload").eq("record_kind", "purchase");
+  const creditPlans = useQuery({ queryKey: ["credit-card-records"], enabled: canSeeDebt, staleTime: 5 * 60_000, queryFn: async () => {
+    const { data, error } = await supabase.from("credit_card_records").select("id,name,payload").eq("record_kind", "purchase").limit(500);
     if (error) throw error;
     return data ?? [];
   }});
@@ -69,7 +76,6 @@ export function NotificationCenter() {
         open: () => { setOpen(false); void navigate({ to: "/ekipman" }); },
       });
     }
-    const today = todayISO();
     for (const appointment of appointments.data ?? []) {
       if (appointment.payload.date === today && appointment.payload.status !== "Tamamlandı" && appointment.payload.status !== "İptal") result.push({
         id: `appointment:${appointment.id}`, kind: "appointment", title: "Bugün randevu var", detail: `${String(appointment.payload.time ?? "Saat belirtilmedi")} · ${String(appointment.payload.title ?? appointment.payload["customer_name"] ?? "Randevu")}`,
