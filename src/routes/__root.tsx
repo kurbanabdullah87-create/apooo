@@ -192,6 +192,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const withoutComponent = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("without") ?? "";
 
   useEffect(() => {
     try {
@@ -218,11 +219,15 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>
+      {withoutComponent === "LanguageProvider" ? <>
         <RuntimeErrorBoundary><Outlet /></RuntimeErrorBoundary>
         <PwaUpdateButton />
         <Toaster position="top-center" theme="dark" richColors />
-      </LanguageProvider>
+      </> : <LanguageProvider>
+        <RuntimeErrorBoundary><Outlet /></RuntimeErrorBoundary>
+        {withoutComponent !== "PwaUpdateButton" && <PwaUpdateButton />}
+        <Toaster position="top-center" theme="dark" richColors />
+      </LanguageProvider>}
     </QueryClientProvider>
   );
 }
