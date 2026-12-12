@@ -451,7 +451,7 @@ export function AppShell() {
       {isUsta && mobileQuickAdd && path !== "/ayarlar" && <div className="speed-dial fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 lg:bottom-5">
         {quickMenuOpen && <><button type="button" aria-label="Hızlı menüyü kapat" className="speed-dial-backdrop fixed inset-0 -z-10" onClick={() => setQuickMenuOpen(false)}/><div className="speed-dial-actions absolute bottom-[4.4rem] right-0 flex w-52 flex-col gap-2">
           <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); window.dispatchEvent(new Event("saha-request-job-form")); }} className="speed-dial-item"><HardHat className="size-4"/>Yeni iş başlat</button>
-          <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("customer"); setAddOpen(true); }} className="speed-dial-item"><UserPlus className="size-4"/>Yeni müşteri</button>
+          <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); void navigate({ to: "/cari", search: { action: "new" } } as never); }} className="speed-dial-item"><UserPlus className="size-4"/>Yeni müşteri</button>
           <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("tx"); setAddOpen(true); }} className="speed-dial-item"><HandCoins className="size-4"/>Tahsilat ekle</button>
           <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("expense"); setAddOpen(true); }} className="speed-dial-item"><Receipt className="size-4"/>Gider kaydet</button>
         </div></>}
@@ -459,8 +459,7 @@ export function AppShell() {
           haptic.light();
           if (path.startsWith("/cari")) {
             setQuickMenuOpen(false);
-            setQuickAddKind("customer");
-            setAddOpen(true);
+            void navigate({ to: "/cari", search: { action: "new" } } as never);
             return;
           }
           setQuickMenuOpen((open) => !open);
