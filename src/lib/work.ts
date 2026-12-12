@@ -26,17 +26,17 @@ export function useRecords(kind: WorkKind, enabled = true) {
   const profileScoped = kind !== 'settings' && profile.isUsta;
   const scopeKey = profileScoped ? profile.activeProfileId : 'team';
   const queryKey = profileScoped ? ['work', kind, 'profile', scopeKey] as const : ['work', kind] as const;
-  return useQuery({networkMode:'always',enabled:enabled && !profile.loading && (!profileScoped || Boolean(profile.activeProfileId)),queryKey,queryFn:async () => {
+  return useQuery({networkMode:'always',retry:false,enabled:enabled && !profile.loading && (!profileScoped || Boolean(profile.activeProfileId)),queryKey,queryFn:async ({signal}) => {
     if (profileScoped && !profile.activeProfileId) return [];
-    const rows = await cachedRead('work:'+dbKind(kind)+(profileScoped?':'+profile.activeProfileId:''), async () => {
+    const rows = await cachedRead('work:'+dbKind(kind)+(profileScoped?':'+profile.activeProfileId:''), async (requestSignal) => {
       let query = supabase.from('work_records').select('*').eq('kind',dbKind(kind));
       if (profileScoped && profile.activeProfileId) query = query.eq('profile_id', profile.activeProfileId);
-      const {data,error}=await query.order('created_at',{ascending:false});
+      const {data,error}=await query.order('created_at',{ascending:false}).abortSignal(requestSignal);
       if(error) throw error; return data as unknown as WorkRecord[];
     }, (freshRows, snapshot) => {
       const visibleSnapshot = visibleWorkRows(kind, snapshot);
       if (isUnchangedSnapshot(qc.getQueryData<WorkRecord[]>(queryKey), visibleSnapshot)) qc.setQueryData(queryKey, visibleWorkRows(kind, freshRows));
-    });
+    }, signal);
     return visibleWorkRows(kind, rows);
   }});
 }

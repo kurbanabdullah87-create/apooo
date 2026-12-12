@@ -8,7 +8,7 @@ function isNewSupabaseApiKey(value: string): boolean {
 }
 
 function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof fetch {
-  return (input, init) => {
+  return async (input, init) => {
     const headers = new Headers(
       typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
     );
@@ -23,7 +23,18 @@ function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof f
     }
 
     headers.set('apikey', supabaseKey);
-    return fetch(input, { ...init, headers });
+    const controller = new AbortController();
+    const upstream = init?.signal ?? (typeof Request !== 'undefined' && input instanceof Request ? input.signal : undefined);
+    const abortFromUpstream = () => controller.abort(upstream?.reason);
+    if (upstream?.aborted) abortFromUpstream();
+    else upstream?.addEventListener('abort', abortFromUpstream, { once: true });
+    const timeout = setTimeout(() => controller.abort(new DOMException('Supabase isteği zaman aşımına uğradı.', 'TimeoutError')), 12_000);
+    try {
+      return await fetch(input, { ...init, headers, signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+      upstream?.removeEventListener('abort', abortFromUpstream);
+    }
   };
 }
 

@@ -17,7 +17,14 @@ let flushRequested = false;
 let queueChain: Promise<unknown> = Promise.resolve();
 let queueMigration: Promise<void> | undefined;
 async function userId() {
-  const { data } = await supabase.auth.getSession();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let data: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"];
+  try {
+    ({ data } = await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Oturum bilgisi 6 saniyede alınamadı. Bağlantıyı kontrol edip yeniden deneyin.")), 6_000); }),
+    ]));
+  } finally { if (timer) clearTimeout(timer); }
   if (!data.session) throw new Error("Oturum gerekli");
   return data.session.user.id;
 }
@@ -46,8 +53,9 @@ async function saveQueueFor(user: string, items: Pending[]) {
 }
 export async function cachedRead<T>(
   key: string,
-  read: () => Promise<T>,
+  read: (signal: AbortSignal) => Promise<T>,
   onRefresh?: (data: T, snapshot: T) => void,
+  signal?: AbortSignal,
 ): Promise<T> {
   const uid = await userId();
   const cache = "cache:" + uid + ":" + key;
@@ -59,19 +67,29 @@ export async function cachedRead<T>(
   if (saved !== undefined) {
     if (online) {
       const revision = await get<string>(revisionKey);
-      void read().then(async (data) => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(new DOMException("Supabase yenilemesi zaman aşımına uğradı.", "TimeoutError")), 12_000);
+      const abort = () => controller.abort(signal?.reason);
+      if (signal?.aborted) abort(); else signal?.addEventListener("abort", abort, { once: true });
+      void read(controller.signal).then(async (data) => {
         if ((await get<string>(revisionKey)) !== revision) return;
         await saveCache(uid, cache, data);
         onRefresh?.(data, saved);
       }).catch(() => {
         // Keep the last known data visible when a background refresh fails.
-      });
+      }).finally(() => { clearTimeout(timeout); signal?.removeEventListener("abort", abort); });
     }
     return saved;
   }
   try {
     if (!online) throw new Error("offline");
-    const data = await read();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(new DOMException("Supabase yanıt vermedi. İstek zaman aşımına uğradı.", "TimeoutError")), 12_000);
+    const abort = () => controller.abort(signal?.reason);
+    if (signal?.aborted) abort(); else signal?.addEventListener("abort", abort, { once: true });
+    let data: T;
+    try { data = await read(controller.signal); }
+    finally { clearTimeout(timeout); signal?.removeEventListener("abort", abort); }
     await saveCache(uid, cache, data);
     return data;
   } catch (e) {

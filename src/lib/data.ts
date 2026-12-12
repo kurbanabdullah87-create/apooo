@@ -44,9 +44,10 @@ export const useCustomers = (enabled = true) => {
     queryKey,
     enabled,
     networkMode: "always",
-    queryFn: () => cachedRead("customers", async () => check(await supabase.from("customers").select("*").order("name")) as Customer[], (rows, snapshot) => {
+    retry: false,
+    queryFn: ({ signal }) => cachedRead("customers", async (requestSignal) => check(await supabase.from("customers").select("*").order("name").abortSignal(requestSignal)) as Customer[], (rows, snapshot) => {
       if (isUnchangedSnapshot(qc.getQueryData<Customer[]>(queryKey), snapshot)) qc.setQueryData(queryKey, rows);
-    }),
+    }, signal),
   });
 };
 
@@ -59,15 +60,16 @@ export const useTransactions = (enabled = true) => {
     queryKey,
     enabled: enabled && !profile.loading && (!scoped || Boolean(profile.activeProfileId)),
     networkMode: "always",
-    queryFn: () => cachedRead("transactions" + (scoped ? ":profile:" + profile.activeProfileId : ""), async () => {
+    retry: false,
+    queryFn: ({ signal }) => cachedRead("transactions" + (scoped ? ":profile:" + profile.activeProfileId : ""), async (requestSignal) => {
       if (scoped && !profile.activeProfileId) return [];
       let query = supabase.from("transactions").select("*");
       if (scoped && profile.activeProfileId) query = query.eq("profile_id", profile.activeProfileId);
-      const rows = check(await query.order("occurred_on", { ascending: false }).order("created_at", { ascending: false }));
+      const rows = check(await query.order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).abortSignal(requestSignal));
       return rows.map((r) => ({ ...r, amount: Number(r.amount), material_cost: Number(r.material_cost) })) as Tx[];
     }, (rows, snapshot) => {
       if (isUnchangedSnapshot(qc.getQueryData<Tx[]>(queryKey), snapshot)) qc.setQueryData(queryKey, rows);
-    }),
+    }, signal),
   });
 };
 
@@ -80,15 +82,16 @@ export const useExpenses = (enabled = true) => {
     queryKey,
     enabled: enabled && !profile.loading && (!scoped || Boolean(profile.activeProfileId)),
     networkMode: "always",
-    queryFn: () => cachedRead("expenses" + (scoped ? ":profile:" + profile.activeProfileId : ""), async () => {
+    retry: false,
+    queryFn: ({ signal }) => cachedRead("expenses" + (scoped ? ":profile:" + profile.activeProfileId : ""), async (requestSignal) => {
       if (scoped && !profile.activeProfileId) return [];
       let query = supabase.from("expenses").select("*");
       if (scoped && profile.activeProfileId) query = query.eq("profile_id", profile.activeProfileId);
-      const rows = check(await query.order("occurred_on", { ascending: false }));
+      const rows = check(await query.order("occurred_on", { ascending: false }).abortSignal(requestSignal));
       return rows.map((r) => ({ ...r, amount: Number(r.amount) })) as Expense[];
     }, (rows, snapshot) => {
       if (isUnchangedSnapshot(qc.getQueryData<Expense[]>(queryKey), snapshot)) qc.setQueryData(queryKey, rows);
-    }),
+    }, signal),
   });
 };
 
