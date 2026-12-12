@@ -5,7 +5,6 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
-  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -193,7 +192,6 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-  const routeHref = useRouterState({ select: (state) => state.location.href });
 
   useEffect(() => {
     try {
@@ -217,17 +215,6 @@ function RootComponent() {
     });
     return () => data.subscription.unsubscribe();
   }, [router, queryClient]);
-
-  useEffect(() => {
-    history.pushState({ sahaBackTrap: true }, "", window.location.href);
-    const onBack = () => {
-      if (!document.querySelector('[role="dialog"][data-state="open"], [data-vaul-drawer][data-state="open"]')) return;
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-      history.pushState({ sahaBackTrap: true }, "", window.location.href);
-    };
-    window.addEventListener("popstate", onBack);
-    return () => window.removeEventListener("popstate", onBack);
-  }, [routeHref]);
 
   return (
     <QueryClientProvider client={queryClient}>
