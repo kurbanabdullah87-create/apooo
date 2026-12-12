@@ -41,6 +41,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthenticatedCariIndexRouteImport } from './routes/_authenticated/cari.index'
 import { Route as AuthenticatedCariIdRouteImport } from './routes/_authenticated/cari.$id'
+import { Route as AuthenticatedCariYeniRouteImport } from './routes/_authenticated/cari.yeni'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -202,6 +203,11 @@ const AuthenticatedCariIdRoute = AuthenticatedCariIdRouteImport.update({
   path: '/cari/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCariYeniRoute = AuthenticatedCariYeniRouteImport.update({
+  id: '/cari/yeni',
+  path: '/cari/yeni',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -234,6 +240,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/cari/$id': typeof AuthenticatedCariIdRoute
+  '/cari/yeni': typeof AuthenticatedCariYeniRoute
   '/cari/': typeof AuthenticatedCariIndexRoute
 }
 export interface FileRoutesByTo {
@@ -267,6 +274,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/cari/$id': typeof AuthenticatedCariIdRoute
+  '/cari/yeni': typeof AuthenticatedCariYeniRoute
   '/cari': typeof AuthenticatedCariIndexRoute
 }
 export interface FileRoutesById {
@@ -302,6 +310,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/_authenticated/cari/$id': typeof AuthenticatedCariIdRoute
+  '/_authenticated/cari/yeni': typeof AuthenticatedCariYeniRoute
   '/_authenticated/cari/': typeof AuthenticatedCariIndexRoute
 }
 export interface FileRouteTypes {
@@ -337,6 +346,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/reset-password'
     | '/cari/$id'
+    | '/cari/yeni'
     | '/cari/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -370,6 +380,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/reset-password'
     | '/cari/$id'
+    | '/cari/yeni'
     | '/cari'
   id:
     | '__root__'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/reset-password'
     | '/_authenticated/cari/$id'
+    | '/_authenticated/cari/yeni'
     | '/_authenticated/cari/'
   fileRoutesById: FileRoutesById
 }
@@ -646,6 +658,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCariIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/cari/yeni': {
+      id: '/_authenticated/cari/yeni'
+      path: '/cari/yeni'
+      fullPath: '/cari/yeni'
+      preLoaderRoute: typeof AuthenticatedCariYeniRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -669,6 +688,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedYapayZekaRoute: typeof AuthenticatedYapayZekaRoute
   AuthenticatedYevmiyeRoute: typeof AuthenticatedYevmiyeRoute
   AuthenticatedCariIdRoute: typeof AuthenticatedCariIdRoute
+  AuthenticatedCariYeniRoute: typeof AuthenticatedCariYeniRoute
   AuthenticatedCariIndexRoute: typeof AuthenticatedCariIndexRoute
 }
 
@@ -692,6 +712,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedYapayZekaRoute: AuthenticatedYapayZekaRoute,
   AuthenticatedYevmiyeRoute: AuthenticatedYevmiyeRoute,
   AuthenticatedCariIdRoute: AuthenticatedCariIdRoute,
+  AuthenticatedCariYeniRoute: AuthenticatedCariYeniRoute,
   AuthenticatedCariIndexRoute: AuthenticatedCariIndexRoute,
 }
 

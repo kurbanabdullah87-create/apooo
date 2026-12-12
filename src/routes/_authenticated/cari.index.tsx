@@ -4,7 +4,6 @@ import { DebouncedSearchInput } from "@/components/ui/debounced-search-input";
 import { ChevronRight, UserPlus, Search, TrendingUp, TrendingDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SwipeRow } from "@/components/app/SwipeRow";
-import { CustomerForm } from "@/components/app/forms/CustomerForm";
 import { useCustomers, useTransactions, useUndoableDelete } from "@/lib/data";
 import { customerBalance, formatTL, overdueAmount } from "@/lib/finance";
 import { pageHead } from "@/lib/work";
@@ -24,7 +23,6 @@ export function CariList() {
   const transactionRows = txs.data;
   const me = useMe();
   const del = useUndoableDelete("customers");
-  const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [visibleLimit, setVisibleLimit] = useState(50);
   const [view, setView] = useState<"list" | "grid2" | "grid3" | "compact">(() => {
@@ -35,14 +33,12 @@ export function CariList() {
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("action") === "new") {
-        url.searchParams.delete("action");
-        window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-        setOpen(true);
+        window.location.assign("/cari/yeni");
         return;
       }
       if (sessionStorage.getItem("saha.openCustomerForm") !== "1") return;
       sessionStorage.removeItem("saha.openCustomerForm");
-      setOpen(true);
+      window.location.assign("/cari/yeni");
     } catch { /* optional cross-route quick action */ }
   }, []);
 
@@ -106,7 +102,7 @@ export function CariList() {
             Toplam alacak <span className="num text-warning">{formatTL(total)}</span>
           </p>
         </div>
-        <CustomerForm open={open} onOpenChange={setOpen} trigger={<Button type="button" variant="secondary" size="sm" aria-label="Yeni müşteri ekle"><UserPlus /> Yeni müşteri</Button>} />
+        <a href="/cari/yeni" className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-secondary px-3 text-xs font-semibold text-secondary-foreground shadow-sm transition-colors hover:bg-secondary/80" aria-label="Yeni müşteri ekle"><UserPlus className="size-4"/>Yeni müşteri</a>
       </div>
       <div className="flex flex-wrap gap-1 rounded-xl border bg-card p-1" role="group" aria-label="Müşteri görünümü">{([ ["list", "Liste"], ["grid2", "2 sütun"], ["grid3", "3 sütun"], ["compact", "Kompakt"] ] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => changeView(key)} className={`min-h-9 flex-1 rounded-lg px-3 text-xs font-semibold transition ${view === key ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
       {customers.isLoading ? null : rows.length === 0 ? (

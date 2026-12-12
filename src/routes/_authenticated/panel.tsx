@@ -296,7 +296,7 @@ function Panel() {
     void navigate({ to: "/isler" });
   }
   function openCustomers() {
-    void navigate({ to: "/cari", search: { action: "new" } } as never);
+    window.location.assign("/cari/yeni");
   }
 
   return (

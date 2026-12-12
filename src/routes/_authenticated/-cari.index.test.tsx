@@ -19,12 +19,9 @@ vi.mock("@/components/app/SwipeRow", () => ({ SwipeRow: ({ children }: { childre
 import { CariList } from "./cari.index";
 
 describe("CariList müşteri ekleme", () => {
-  it("Yeni müşteri düğmesine basınca formu açar", () => {
+  it("Yeni müşteri düğmesi sade oluşturma sayfasına gider", () => {
     render(<CariList />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Yeni müşteri ekle" }));
-
-    expect(screen.getByRole("dialog", { name: "Yeni müşteri" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Yeni müşteri ekle" })).toHaveAttribute("href", "/cari/yeni");
   });
 
   it("müşteri yokken cari hareketlerinin tamamını sorgulamaz", () => {

@@ -16,9 +16,9 @@ import { useLanguage } from "@/lib/language";
 type DeviceContact = { name?: string[]; tel?: string[]; address?: string[] };
 type DeviceContactsApi = { select: (properties: string[], options?: { multiple?: boolean }) => Promise<DeviceContact[]> };
 
-type CustomerFormProps = { open: boolean; onOpenChange: (o: boolean) => void; customer?: Customer; trigger?: ReactNode };
+type CustomerFormProps = { open: boolean; onOpenChange: (o: boolean) => void; customer?: Customer; trigger?: ReactNode; presentation?: "modal" | "page" };
 
-export function CustomerForm({ open, onOpenChange, customer, trigger }: CustomerFormProps) {
+export function CustomerForm({ open, onOpenChange, customer, trigger, presentation = "modal" }: CustomerFormProps) {
   const { t } = useLanguage();
   const [f, setF] = useState({ name: "", email: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
   const [locating, setLocating] = useState(false);
@@ -67,6 +67,7 @@ export function CustomerForm({ open, onOpenChange, customer, trigger }: Customer
       title={t(customer ? "Müşteriyi düzenle" : "Yeni müşteri")}
       busy={upsert.isPending}
       trigger={trigger}
+      presentation={presentation}
       onSubmit={() => {
         if (!f.name.trim() || f.name.trim().length > 160) { toast.error(t("Müşteri adı 1–160 karakter olmalıdır.")); return; }
         const email = f.email.trim() ? z.string().trim().max(254).email().safeParse(f.email) : null;

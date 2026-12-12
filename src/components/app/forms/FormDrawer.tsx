@@ -13,6 +13,7 @@ export function FormDrawer({
   canSubmit = true,
   submitHint,
   trigger,
+  presentation = "modal",
   children,
 }: {
   open: boolean;
@@ -24,6 +25,7 @@ export function FormDrawer({
   canSubmit?: boolean;
   submitHint?: string | undefined;
   trigger?: ReactNode;
+  presentation?: "modal" | "page";
   children: ReactNode;
 }) {
   const { t } = useLanguage();
@@ -39,8 +41,8 @@ export function FormDrawer({
   return (
     <>
       {trigger && <span className="contents" onClick={() => onOpenChange(true)}>{trigger}</span>}
-      {open && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-2 sm:p-4" onClick={(event) => { if (event.target === event.currentTarget && !busy) onOpenChange(false); }} onKeyDown={handleKeyDown}>
-      <section role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl">
+      {open && <div className={presentation === "page" ? "mx-auto w-full max-w-3xl" : "fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-2 sm:p-4"} onClick={(event) => { if (presentation === "modal" && event.target === event.currentTarget && !busy) onOpenChange(false); }} onKeyDown={handleKeyDown}>
+      <section {...(presentation === "modal" ? { role: "dialog", "aria-modal": true } : {})} aria-labelledby={titleId} className={`relative flex w-full flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl ${presentation === "modal" ? "max-h-[92dvh] max-w-3xl" : "max-w-3xl"}`}>
         <header className="shrink-0 p-4 pr-12">
           <h2 id={titleId} className="text-lg font-semibold leading-none tracking-tight">{title}</h2>
           <button type="button" aria-label={t("Kapat")} disabled={busy} onClick={() => onOpenChange(false)} className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring"><span aria-hidden="true">×</span></button>
