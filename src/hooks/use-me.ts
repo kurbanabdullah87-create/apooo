@@ -6,7 +6,7 @@ import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
 const allFeaturesEnabled = (_feature: string): boolean => Boolean(true);
 function loadAccessSnapshot(userId: string, signal: AbortSignal) {
   return Promise.all([
-    supabase.from("profiles").select("*").eq("id", userId).maybeSingle().abortSignal(signal),
+    supabase.from("profiles").select("*").eq("id", userId).abortSignal(signal).maybeSingle(),
     supabase.rpc("get_current_access").abortSignal(signal),
     supabase.rpc("get_current_feature_access").abortSignal(signal),
     supabase.rpc("get_current_module_access").abortSignal(signal),

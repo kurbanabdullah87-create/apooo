@@ -23,6 +23,36 @@ import { markUserActivity } from "@/lib/auth-activity";
 import { clearClientStorage } from "@/lib/security/appGuard";
 import { LanguageProvider } from "@/lib/language";
 
+type CrashRecord = {
+  kind: string;
+  message: string;
+  stack: string;
+  date: string;
+  location: string;
+  events: Array<{ kind: string; message: string; stack: string; date: string; location: string }>;
+};
+
+function recordCrash(kind: string, error: unknown, stack = "") {
+  try {
+    const structured = error && typeof error === "object" ? error as { name?: unknown; message?: unknown; stack?: unknown } : undefined;
+    const message = error instanceof Error ? `${error.name}: ${error.message}` : typeof structured?.message === "string" ? structured.message : String(error);
+    const detailStack = error instanceof Error ? error.stack ?? stack : typeof structured?.stack === "string" ? structured.stack : stack;
+    const entry = { kind, message, stack: detailStack, date: new Date().toISOString(), location: window.location.href };
+    let events: CrashRecord["events"] = [];
+    try {
+      const old = JSON.parse(localStorage.getItem("saha-last-crash") ?? "null") as CrashRecord | null;
+      if (Array.isArray(old?.events)) events = old.events;
+    } catch { /* Ignore a malformed or blocked prior diagnostic. */ }
+    const record: CrashRecord = { ...entry, events: [...events, entry].slice(-20) };
+    localStorage.setItem("saha-last-crash", JSON.stringify(record));
+  } catch { /* Diagnostics must never interrupt rendering. */ }
+}
+
+function readCrashRecord() {
+  try { return localStorage.getItem("saha-last-crash"); }
+  catch { return null; }
+}
+
 function NotFoundComponent() {
   return (
     <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-12 text-foreground">
@@ -48,6 +78,7 @@ function ErrorComponent({ error }: ErrorComponentProps) {
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold text-foreground">Sayfa yüklenemedi</h1>
         <pre role="alert" className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-left text-xs text-muted-foreground">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre>
+        {readCrashRecord() && <details className="text-left"><summary className="cursor-pointer text-sm">Son hata ve performans kaydı</summary><pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-[10px]">{readCrashRecord()}</pre></details>}
         <button
           onClick={() => {
             router.invalidate();
@@ -66,35 +97,52 @@ class RuntimeErrorBoundary extends Component<{ children: ReactNode }, { error: u
   override state: { error: unknown } = { error: null };
 
   private handleRuntimeError = (event: ErrorEvent) => {
+    recordCrash("error", event.error ?? event.message, event.error?.stack ?? "");
     if (event.error) console.error("Uygulama çalışma zamanı hatası:", event.error);
   };
 
   private handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+    recordCrash("unhandledrejection", event.reason);
     console.error("Uygulamada tamamlanmamış işlem:", event.reason);
   };
+
+  private performanceObserver: PerformanceObserver | undefined;
 
   static getDerivedStateFromError(error: unknown) {
     return { error };
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo) {
+    recordCrash("react-boundary", error, info.componentStack ?? "");
     console.error("Uygulama çalışma zamanı hatası:", error, info.componentStack);
   }
 
   override componentDidMount() {
     window.addEventListener("error", this.handleRuntimeError);
     window.addEventListener("unhandledrejection", this.handleUnhandledRejection);
+    if (typeof PerformanceObserver !== "undefined") {
+      try {
+        this.performanceObserver = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (entry.duration <= 200) continue;
+            recordCrash("longtask", { message: `${entry.duration.toFixed(1)}ms ${entry.name}`, stack: `startTime=${entry.startTime.toFixed(1)}ms` });
+          }
+        });
+        this.performanceObserver.observe({ entryTypes: ["longtask"] });
+      } catch { this.performanceObserver = undefined; }
+    }
   }
 
   override componentWillUnmount() {
     window.removeEventListener("error", this.handleRuntimeError);
     window.removeEventListener("unhandledrejection", this.handleUnhandledRejection);
+    this.performanceObserver?.disconnect();
   }
 
   override render() {
     if (this.state.error) {
       const error = this.state.error;
-      return <main className="flex min-h-dvh items-center justify-center bg-background px-4 text-foreground"><section className="w-full max-w-2xl space-y-4 rounded-2xl border bg-card p-6"><h1 className="text-xl font-semibold">Uygulama hatası</h1><pre role="alert" className="max-h-[50dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-xs">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre><button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground" onClick={() => window.location.reload()}>Sayfayı Sıfırla</button></section></main>;
+      return <main className="flex min-h-dvh items-center justify-center bg-background px-4 text-foreground"><section className="w-full max-w-2xl space-y-4 rounded-2xl border bg-card p-6"><h1 className="text-xl font-semibold">Uygulama hatası</h1><pre role="alert" className="max-h-[30dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-xs">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre>{readCrashRecord() && <details><summary className="cursor-pointer text-sm font-medium">Son hata ve performans kaydı</summary><pre className="mt-2 max-h-[25dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-[10px]">{readCrashRecord()}</pre></details>}<button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground" onClick={() => window.location.reload()}>Sayfayı Sıfırla</button></section></main>;
     }
     return this.props.children;
   }
