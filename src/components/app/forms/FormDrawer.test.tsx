@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FormDrawer } from "./FormDrawer";
 
 vi.mock("@/lib/language", () => ({ useLanguage: () => ({ t: (value: string) => value }) }));
@@ -16,28 +16,17 @@ function Harness() {
   </>;
 }
 
-describe("FormDrawer native dialog", () => {
-  let showModal: ReturnType<typeof vi.fn>;
-  let close: ReturnType<typeof vi.fn>;
-  beforeEach(() => {
-    showModal = vi.fn(function (this: HTMLDialogElement) { this.setAttribute("open", ""); });
-    close = vi.fn(function (this: HTMLDialogElement) { this.removeAttribute("open"); });
-    Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value: showModal });
-    Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value: close });
-  });
-
-  it("opens, accepts input, and closes with Escape without Radix portal", async () => {
+describe("FormDrawer", () => {
+  it("opens without the browser modal API, accepts input, and closes with Escape", () => {
     render(<Harness />);
-    const dialog = screen.getByRole("dialog", { hidden: true });
-    expect(dialog).not.toBeVisible();
-    expect(dialog).toHaveClass("hidden");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open form" }));
+    const dialog = screen.getByRole("dialog", { name: "Test form" });
     expect(screen.getByRole("dialog", { name: "Test form" })).toBeVisible();
-    await waitFor(() => expect(showModal).toHaveBeenCalledOnce());
     fireEvent.change(screen.getByLabelText("Customer"), { target: { value: "Test" } });
     expect(screen.getByLabelText("Customer")).toHaveValue("Test");
-    fireEvent(dialog, new Event("cancel", { cancelable: true }));
-    await waitFor(() => expect(screen.getByText("closed")).toBeInTheDocument());
-    expect(close).toHaveBeenCalledOnce();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByText("closed")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/language";
@@ -28,30 +28,19 @@ export function FormDrawer({
 }) {
   const { t } = useLanguage();
   const formRef = useRef<HTMLFormElement>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      if (typeof dialog.showModal === "function") dialog.showModal();
-      else dialog.setAttribute("open", "");
-    } else if (!open && dialog.open) {
-      if (typeof dialog.close === "function") dialog.close();
-      else dialog.removeAttribute("open");
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape" && !busy) {
+      event.preventDefault();
+      onOpenChange(false);
     }
-  }, [open]);
+  };
 
   return (
     <>
       {trigger && <span className="contents" onClick={() => onOpenChange(true)}>{trigger}</span>}
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={titleId}
-        className={`fixed left-1/2 top-1/2 m-0 ${open ? "flex" : "hidden"} max-h-[92dvh] w-[calc(100%-1rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl backdrop:bg-black/55`}
-        onCancel={(event) => { event.preventDefault(); if (!busy) onOpenChange(false); }}
-        onClick={(event) => { if (event.target === dialogRef.current && !busy) onOpenChange(false); }}
-      >
+      {open && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-2 sm:p-4" onClick={(event) => { if (event.target === event.currentTarget && !busy) onOpenChange(false); }} onKeyDown={handleKeyDown}>
+      <section role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl">
         <header className="shrink-0 p-4 pr-12">
           <h2 id={titleId} className="text-lg font-semibold leading-none tracking-tight">{title}</h2>
           <button type="button" aria-label={t("Kapat")} disabled={busy} onClick={() => onOpenChange(false)} className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring"><span aria-hidden="true">×</span></button>
@@ -87,7 +76,8 @@ export function FormDrawer({
             {busy && <Loader2 className="animate-spin" />}{submitLabel}
           </Button>
         </div>
-      </dialog>
+      </section>
+      </div>}
     </>
   );
 }
