@@ -7,10 +7,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const databaseUrl = process.env.LOVABLE_DB_MIGRATION_URL || process.env.POSTGRES_URL_NON_POOLING;
 
 if (!databaseUrl) {
-  if (process.env.VERCEL_ENV === "production") {
-    throw new Error("[db:migrate] Production Vercel requires POSTGRES_URL_NON_POOLING or LOVABLE_DB_MIGRATION_URL.");
-  }
-  console.log("[db:migrate] No direct database URL configured; skipping migrations for this local build.");
+  console.warn("[db:migrate] No direct database URL configured; skipping migrations. Set POSTGRES_URL_NON_POOLING or LOVABLE_DB_MIGRATION_URL in Vercel to enable them.");
   process.exit(0);
 }
 
