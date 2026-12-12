@@ -9,7 +9,6 @@ import { useUpsert, type Customer } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { getPosition } from "@/lib/geo";
 import { FormDrawer } from "./FormDrawer";
-import { useMe } from "@/hooks/use-me";
 import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 import { z } from "zod";
 import { useLanguage } from "@/lib/language";
@@ -24,7 +23,6 @@ export function CustomerForm({ open, onOpenChange, customer, trigger }: Customer
   const [f, setF] = useState({ name: "", email: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
   const [locating, setLocating] = useState(false);
   const upsert = useUpsert("customers");
-  const me = useMe();
   const canUseCreditControls = true;
 
   async function importContact() {
