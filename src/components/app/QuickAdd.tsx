@@ -25,11 +25,13 @@ export function QuickAdd({
   ];
   return (
     <>
-      {open && activeKind === null && (
-        <Drawer
-          open
+      <Drawer
+          open={open && activeKind === null}
           onOpenChange={(next) => {
-            if (!next) onOpenChange(false);
+            if (!next) {
+              setKind(null);
+              onOpenChange(false);
+            }
           }}
         >
           <DrawerContent>
@@ -52,7 +54,6 @@ export function QuickAdd({
             </div>
           </DrawerContent>
         </Drawer>
-      )}
       {open && activeKind === "customer" && (
         <CustomerForm
           open={open}
