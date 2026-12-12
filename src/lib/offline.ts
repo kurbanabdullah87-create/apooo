@@ -16,6 +16,13 @@ let flushing = false;
 let flushRequested = false;
 let queueChain: Promise<unknown> = Promise.resolve();
 let queueMigration: Promise<void> | undefined;
+const CACHE_STEP_TIMEOUT_MS = 2_500;
+function boundedCacheStep<T>(operation: Promise<T>, label: string): Promise<T> {
+  return Promise.race([
+    operation,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Yerel önbellek ${label} ${CACHE_STEP_TIMEOUT_MS / 1000} saniyede yanıt vermedi.`)), CACHE_STEP_TIMEOUT_MS)),
+  ]);
+}
 async function userId() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let data: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"];
@@ -60,20 +67,40 @@ export async function cachedRead<T>(
   const uid = await userId();
   const cache = "cache:" + uid + ":" + key;
   const revisionKey = `cache-write:${uid}:${key}`;
-  const rawSaved = await get<unknown>(cache);
-  const saved = await decryptUserCache<T>(uid, rawSaved);
-  if (saved !== undefined && !(rawSaved && typeof rawSaved === "object" && (rawSaved as { __sahaVault?: number }).__sahaVault === 1)) await saveCache(uid, cache, saved);
+  let rawSaved: unknown;
+  let saved: T | undefined;
+  let cacheAvailable = true;
+  try {
+    rawSaved = await boundedCacheStep(get<unknown>(cache), "okuması");
+    saved = await boundedCacheStep(decryptUserCache<T>(uid, rawSaved), "şifre çözmesi");
+  } catch (error) {
+    // A stuck IndexedDB must not keep the dashboard or forms in a permanent
+    // loading state. Online reads can recover directly from Supabase below.
+    if (typeof navigator !== "undefined" && !navigator.onLine) throw error;
+    cacheAvailable = false;
+    rawSaved = undefined;
+    saved = undefined;
+  }
+  if (saved !== undefined && !(rawSaved && typeof rawSaved === "object" && (rawSaved as { __sahaVault?: number }).__sahaVault === 1)) {
+    try { await boundedCacheStep(saveCache(uid, cache, saved), "yazması"); }
+    catch (error) {
+      if (typeof navigator !== "undefined" && !navigator.onLine) throw error;
+      cacheAvailable = false;
+    }
+  }
   const online = typeof navigator === "undefined" || navigator.onLine;
   if (saved !== undefined) {
-    if (online) {
-      const revision = await get<string>(revisionKey);
+    if (online && cacheAvailable) {
+      let revision: string | undefined;
+      try { revision = await boundedCacheStep(get<string>(revisionKey), "sürüm bilgisini okuması"); }
+      catch { return saved; }
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(new DOMException("Supabase yenilemesi zaman aşımına uğradı.", "TimeoutError")), 12_000);
       const abort = () => controller.abort(signal?.reason);
       if (signal?.aborted) abort(); else signal?.addEventListener("abort", abort, { once: true });
       void read(controller.signal).then(async (data) => {
         if ((await get<string>(revisionKey)) !== revision) return;
-        await saveCache(uid, cache, data);
+        await boundedCacheStep(saveCache(uid, cache, data), "yenileme verisini yazması");
         onRefresh?.(data, saved);
       }).catch(() => {
         // Keep the last known data visible when a background refresh fails.
@@ -90,7 +117,13 @@ export async function cachedRead<T>(
     let data: T;
     try { data = await read(controller.signal); }
     finally { clearTimeout(timeout); signal?.removeEventListener("abort", abort); }
-    await saveCache(uid, cache, data);
+    if (cacheAvailable) {
+      try { await boundedCacheStep(saveCache(uid, cache, data), "veriyi yazması"); }
+      catch (error) {
+        if (typeof navigator !== "undefined" && !navigator.onLine) throw error;
+        // The online result remains useful when IndexedDB is unavailable.
+      }
+    }
     return data;
   } catch (e) {
     if (online) throw e;
