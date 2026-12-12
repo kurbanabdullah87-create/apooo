@@ -17,9 +17,6 @@ function firstMatches<T>(rows: T[], predicate: (row: T) => boolean): T[] {
 }
 
 export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: { open: boolean; initialQuery?: string; onOpenChange: (open: boolean) => void; onPick: (customerId: string) => void }) {
-  const customers = useCustomers(open); const txs = useTransactions(open); const expenses = useExpenses(open);
-  const me = useMe();
-  const jobs = useRecords("job", open); const equipment = useRecords("equipment", open); const navigate = useNavigate();
   const [query, setQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   useEffect(() => { if (open) { setQuery(initialQuery); setDebouncedQuery(initialQuery); } }, [open, initialQuery]);
@@ -28,9 +25,15 @@ export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: 
     return () => window.clearTimeout(timer);
   }, [query]);
   const needle = debouncedQuery.trim().toLocaleLowerCase("tr-TR");
-  const nameOf = useCallback((id: string) => customers.data?.find((customer) => customer.id === id)?.name ?? "", [customers.data]);
   const operator = /^(müşteri|musteri|durum|tutar|tarih|iş|is|ekipman):/i.exec(needle)?.[1]?.toLocaleLowerCase("tr-TR");
   const value = operator ? needle.slice(needle.indexOf(":") + 1).trim() : needle;
+  // Opening the palette must stay immediate. Fetching five complete record sets
+  // on an empty query can monopolize the browser main thread for large accounts.
+  const searching = open && value.length >= 2;
+  const customers = useCustomers(searching); const txs = useTransactions(searching); const expenses = useExpenses(searching);
+  const me = useMe();
+  const jobs = useRecords("job", searching); const equipment = useRecords("equipment", searching); const navigate = useNavigate();
+  const nameOf = useCallback((id: string) => customers.data?.find((customer) => customer.id === id)?.name ?? "", [customers.data]);
   const matches = useCallback((text: unknown) => String(text ?? "").toLocaleLowerCase("tr-TR").includes(value), [value]);
   const canUseCategory = useCallback((category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => true)), [me.data]);
   const amountPredicate = useCallback((amount: number) => {
@@ -44,35 +47,35 @@ export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: 
     if (["bu-hafta", "hafta"].includes(value)) { const today = new Date(); const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7)); return date.slice(0, 10) >= monday.toLocaleDateString("sv-SE") && date.slice(0, 10) <= today.toLocaleDateString("sv-SE"); }
     return matches(date);
   }, [matches, value]);
-  const filteredCustomers = useMemo(() => !open ? [] : firstMatches(customers.data ?? [], (customer) => {
+  const filteredCustomers = useMemo(() => !searching ? [] : firstMatches(customers.data ?? [], (customer) => {
     const text = `${customer.name} ${customer.phone ?? ""} ${customer.address ?? ""} ${customer.notes ?? ""}`;
     return operator === "müşteri" || operator === "musteri" ? matches(text) : !operator && matches(text);
-  }), [open, customers.data, matches, operator]);
-  const filteredJobs = useMemo(() => !open ? [] : firstMatches(jobs.data ?? [], (job) => {
+  }), [searching, customers.data, matches, operator]);
+  const filteredJobs = useMemo(() => !searching ? [] : firstMatches(jobs.data ?? [], (job) => {
     if (operator === "durum") return String(job.payload.status ?? "Bekliyor").toLocaleLowerCase("tr-TR").includes(value) || (value === "bekliyor" && (job.payload.status === "Bekliyor" || !job.payload.status));
     if (operator === "tarih") return datePredicate(String(job.payload.date ?? ""));
     if (operator === "iş" || operator === "is") return matches(`${job.payload.title} ${job.payload.notes}`);
     if (operator) return false;
     return matches(`${job.payload.title} ${job.payload.notes} ${job.payload.date} ${nameOf(String(job.payload.customer_id ?? ""))}`);
-  }), [open, jobs.data, datePredicate, matches, nameOf, operator, value]);
-  const filteredEquipment = useMemo(() => !open ? [] : firstMatches(equipment.data ?? [], (row) => (operator === "ekipman" || !operator) && matches(`${row.payload.name} ${row.payload.code}`)), [open, equipment.data, matches, operator]);
-  const filteredTxs = useMemo(() => !open ? [] : firstMatches(txs.data ?? [], (transaction) => {
+  }), [searching, jobs.data, datePredicate, matches, nameOf, operator, value]);
+  const filteredEquipment = useMemo(() => !searching ? [] : firstMatches(equipment.data ?? [], (row) => (operator === "ekipman" || !operator) && matches(`${row.payload.name} ${row.payload.code}`)), [searching, equipment.data, matches, operator]);
+  const filteredTxs = useMemo(() => !searching ? [] : firstMatches(txs.data ?? [], (transaction) => {
     if (operator === "tutar") return amountPredicate(transaction.amount);
     if (operator === "tarih") return datePredicate(transaction.occurred_on);
     if (operator) return false;
     return matches(`${nameOf(transaction.customer_id)} ${transaction.description ?? ""} ${transaction.amount} ${transaction.occurred_on}`);
-  }), [open, txs.data, amountPredicate, datePredicate, matches, nameOf, operator]);
-  const filteredExpenses = useMemo(() => !open ? [] : firstMatches(expenses.data ?? [], (expense) => {
+  }), [searching, txs.data, amountPredicate, datePredicate, matches, nameOf, operator]);
+  const filteredExpenses = useMemo(() => !searching ? [] : firstMatches(expenses.data ?? [], (expense) => {
     if (operator === "tutar") return amountPredicate(expense.amount);
     if (operator === "tarih") return datePredicate(expense.occurred_on);
     if (operator) return false;
     return matches(`${canUseCategory(expense.category) ? EXPENSE_LABELS[expense.category] : ""} ${expense.description ?? ""} ${expense.amount} ${expense.occurred_on}`);
-  }), [open, amountPredicate, canUseCategory, datePredicate, expenses.data, matches, operator]);
+  }), [searching, amountPredicate, canUseCategory, datePredicate, expenses.data, matches, operator]);
 
   const pick = (id: string) => { onOpenChange(false); onPick(id); };
   return <CommandDialog open={open} onOpenChange={onOpenChange} shouldFilter={false}>
     <CommandInput placeholder="Ara…  müşteri:Ahmet · tutar:>1000 · tarih:bu-hafta · durum:bekliyor" value={query} onValueChange={setQuery}/>
-    <CommandList><CommandEmpty>Sonuç yok</CommandEmpty>
+    <CommandList><CommandEmpty>{searching ? "Sonuç yok" : "Aramak için en az 2 karakter yazın"}</CommandEmpty>
       {needle === "?" && <p className="px-4 py-3 text-xs leading-6 text-muted-foreground">Operatörler: müşteri:Ahmet · tutar:&gt;1000 · tarih:bugün / bu-hafta · durum:bekliyor · iş:montaj · ekipman:tırpan</p>}
       {filteredJobs.length > 0 && <CommandGroup heading="İşler">{filteredJobs.map((job) => <CommandItem key={job.id} value={job.id} onSelect={() => { onOpenChange(false); void navigate({ to: "/isler" }); }}>{job.payload.title} <span className="ml-auto text-xs text-muted-foreground">{String(job.payload.status ?? "Bekliyor")} · {String(job.payload.date ?? "")}</span></CommandItem>)}</CommandGroup>}
       {filteredEquipment.length > 0 && <CommandGroup heading="Ekipman">{filteredEquipment.map((row) => <CommandItem key={row.id} value={row.id} onSelect={() => { onOpenChange(false); void navigate({ to: "/ekipman" }); }}>{String(row.payload.name)} <span className="ml-auto text-xs text-muted-foreground">{String(row.payload.code ?? "")}</span></CommandItem>)}</CommandGroup>}
