@@ -7,22 +7,30 @@ export function PwaUpdateButton() {
   const [worker, setWorker] = useState<ServiceWorker | null>(null);
   const [updating, setUpdating] = useState(false);
   const updatingRef = useRef(false);
+  const reloadedForUpdateRef = useRef(false);
+  const reloadAfterUserUpdate = () => {
+    if (!updatingRef.current || reloadedForUpdateRef.current) return;
+    try {
+      if (sessionStorage.getItem("saha-pwa-update-reloaded") === "1") return;
+      sessionStorage.setItem("saha-pwa-update-reloaded", "1");
+    } catch { /* The ref remains the loop guard when storage is unavailable. */ }
+    reloadedForUpdateRef.current = true;
+    window.location.reload();
+  };
 
   useEffect(() => {
     if (Capacitor.isNativePlatform()) return;
     if (!("serviceWorker" in navigator)) return;
     let registration: ServiceWorkerRegistration | undefined;
     let active = true;
-    const currentController = navigator.serviceWorker.controller;
+    try { sessionStorage.removeItem("saha-pwa-update-reloaded"); } catch { /* Optional reload loop guard. */ }
     const syncWaiting = () => {
       if (!active || !registration) return;
       setWorker(registration.waiting && navigator.serviceWorker.controller ? registration.waiting : null);
     };
     const onUpdateFound = () => registration?.installing?.addEventListener("statechange", syncWaiting);
     const onControllerChange = () => {
-      // A newly activated worker takes control without reloading existing tabs.
-      // Refresh controlled tabs so they stop running an older, incompatible bundle.
-      if (updatingRef.current || currentController) window.location.reload();
+      reloadAfterUserUpdate();
     };
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
     void navigator.serviceWorker.ready.then((ready) => {
@@ -54,7 +62,7 @@ export function PwaUpdateButton() {
       updatingRef.current = true;
       setUpdating(true);
       worker.postMessage({ type: "SKIP_WAITING" });
-      window.setTimeout(() => window.location.reload(), 5000);
+      window.setTimeout(() => reloadAfterUserUpdate(), 5000);
     }}>
       <RefreshCw className={`mr-2 size-4 ${updating ? "animate-spin" : ""}`}/>{updating ? "Uygulama güncelleniyor…" : "Yeni sürüm var · Güncelle"}
     </Button>
