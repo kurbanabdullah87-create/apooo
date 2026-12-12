@@ -25,6 +25,7 @@ function AuthenticatedApp() {
 function MinimalDiagnosticShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [clicks, setClicks] = useState(0);
+  const [trace, setTrace] = useState("");
   return <main style={{ minHeight: "100dvh", padding: 24, background: "#07110f", color: "#e7fff7", fontFamily: "sans-serif" }}>
     <h1>TanStack Router canlı tanı kabuğu</h1>
     <p>Bu görünüm uygulama kabuğu, sağlayıcılar, sorgular, açılır pencereler ve servis çalışanını kullanmaz.</p>
@@ -34,9 +35,11 @@ function MinimalDiagnosticShell() {
       <button type="button" onClick={() => window.location.assign("/isler")}>İşler rotasına git</button>
       <button type="button" onClick={() => window.location.assign("/cari")}>Cari rotasına git</button>
       <button type="button" onClick={() => window.location.assign("/ayarlar")}>Ayarlar rotasına git</button>
+      <button type="button" onClick={() => window.setTimeout(() => setTrace(localStorage.getItem("saha-last-crash") ?? "Kayıt yok"), 0)}>Son tıklama kaydını oku</button>
     </div>
     {menuOpen && <div role="menu" style={{ marginTop: 16, padding: 16, border: "1px solid #4fd1b5" }}>Menü açıldı. <button type="button" onClick={() => setMenuOpen(false)}>Kapat</button></div>}
     <nav style={{ display: "flex", gap: 16, marginTop: 24 }}><a href="/panel">Panel</a><a href="/isler">İşler</a><a href="/cari">Cari</a><a href="/ayarlar">Ayarlar</a></nav>
+    {trace && <pre style={{ marginTop: 24, maxHeight: 360, overflow: "auto", whiteSpace: "pre-wrap" }}>{trace}</pre>}
   </main>;
 }
 

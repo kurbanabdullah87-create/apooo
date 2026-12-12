@@ -105,6 +105,14 @@ class RuntimeErrorBoundary extends Component<{ children: ReactNode }, { error: u
     console.error("Uygulamada tamamlanmamış işlem:", event.reason);
   };
 
+  private handleClick = (event: MouseEvent) => {
+    const origin = event.target;
+    const control = origin instanceof Element ? origin.closest<HTMLElement>("button, a, [role='button'], input, select") : null;
+    if (!control) return;
+    const label = control.getAttribute("aria-label") || control.getAttribute("title") || control.innerText || control.getAttribute("name") || control.tagName;
+    recordCrash("click", { message: `${control.tagName.toLowerCase()} ${label.replace(/\s+/g, " ").trim().slice(0, 120)}`, stack: `href=${(control as HTMLAnchorElement).href || ""}` });
+  };
+
   private performanceObserver: PerformanceObserver | undefined;
 
   static getDerivedStateFromError(error: unknown) {
@@ -119,6 +127,7 @@ class RuntimeErrorBoundary extends Component<{ children: ReactNode }, { error: u
   override componentDidMount() {
     window.addEventListener("error", this.handleRuntimeError);
     window.addEventListener("unhandledrejection", this.handleUnhandledRejection);
+    window.addEventListener("click", this.handleClick, true);
     if (typeof PerformanceObserver !== "undefined") {
       try {
         this.performanceObserver = new PerformanceObserver((list) => {
@@ -135,6 +144,7 @@ class RuntimeErrorBoundary extends Component<{ children: ReactNode }, { error: u
   override componentWillUnmount() {
     window.removeEventListener("error", this.handleRuntimeError);
     window.removeEventListener("unhandledrejection", this.handleUnhandledRejection);
+    window.removeEventListener("click", this.handleClick, true);
     this.performanceObserver?.disconnect();
   }
 
