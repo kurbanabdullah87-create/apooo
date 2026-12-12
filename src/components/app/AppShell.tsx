@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2, Sparkles, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -55,6 +55,7 @@ const MOBILE_NAV_OPTIONS = [
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
 type ToolbarPosition = "top" | "bottom" | "left" | "right";
 const DEFAULT_MOBILE_NAV: MobileNavPath[] = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
+const StableRouteOutlet = memo(function StableRouteOutlet() { return <Outlet />; });
 function readMobileNav(): MobileNavPath[] {
   try {
     const saved = localStorage.getItem("saha-mobile-nav")?.split("|") ?? [];
@@ -189,8 +190,10 @@ export function AppShell() {
     return !module || me.data?.canUseModule(module) !== false;
   };
   const canUsePath = (target: string) => canUseModule(target);
-  useAppointmentReminders(isUsta && me.data?.canUseFeature("randevu") === true, () => void navigate({ to: "/randevu" }));
-  useDebtReminders(isUsta && me.data?.canUseFeature("taksitler") === true, () => void navigate({ to: "/borc" }));
+  const openAppointments = useCallback(() => { void navigate({ to: "/randevu" }); }, [navigate]);
+  const openDebts = useCallback(() => { void navigate({ to: "/borc" }); }, [navigate]);
+  useAppointmentReminders(isUsta && me.data?.canUseFeature("randevu") === true, openAppointments);
+  useDebtReminders(isUsta && me.data?.canUseFeature("taksitler") === true, openDebts);
   useEffect(() => {
     const sync = () => void flushQueue();
     const refresh = (event: Event) => {
@@ -444,7 +447,7 @@ export function AppShell() {
           </div>
         ) : (
           <div key={path} className="app-page-enter min-w-0">
-            <Outlet />
+            <StableRouteOutlet />
           </div>
         )}
       </main>
