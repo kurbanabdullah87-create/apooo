@@ -195,6 +195,16 @@ function RootComponent() {
   const withoutComponent = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("without") ?? "";
 
   useEffect(() => {
+    const recoverStaleOverlayLock = () => {
+      const activeOverlay = document.querySelector('[role="dialog"][data-state="open"], [data-vaul-drawer][data-state="open"], [data-radix-dropdown-menu-content][data-state="open"], [data-radix-popper-content-wrapper] [data-state="open"]');
+      if (!activeOverlay && (document.body.style.pointerEvents === "none" || document.body.style.overflow === "hidden")) {
+        document.body.style.pointerEvents = "";
+        document.body.style.overflow = "";
+      }
+    };
+    recoverStaleOverlayLock();
+    const observer = new MutationObserver(recoverStaleOverlayLock);
+    observer.observe(document.body, { attributes: true, attributeFilter: ["style"] });
     try {
       document.documentElement.dataset.fieldMode = localStorage.getItem("saha-field-mode") === "sunlight" ? "sunlight" : "standard";
     } catch { /* Device storage can be disabled. */ }
@@ -214,7 +224,7 @@ function RootComponent() {
       router.invalidate();
       if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
     });
-    return () => data.subscription.unsubscribe();
+    return () => { observer.disconnect(); data.subscription.unsubscribe(); };
   }, [router, queryClient]);
 
   return (
