@@ -17,7 +17,8 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedApp() {
-  return <BusinessProfileProvider><UsageTracker /><AppShell /></BusinessProfileProvider>;
+  const minimalShell = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("without")?.split(",").includes("MinimalShell");
+  return minimalShell ? <AppShell /> : <BusinessProfileProvider><UsageTracker /><AppShell /></BusinessProfileProvider>;
 }
 
 const usageModules = new Set(["panel", "isler", "cari", "yevmiye", "ekipman", "doviz", "banka", "randevu", "rapor", "ayarlar", "premium", "giderler", "alim", "borc", "puantaj", "hava", "hesaplayici"]);

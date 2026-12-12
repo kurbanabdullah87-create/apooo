@@ -97,7 +97,9 @@ function ActiveJobClock({ startedAt }: { startedAt: string }) {
 
 export function AppShell() {
   const { t } = useLanguage();
-  const withoutComponent = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("without") ?? "";
+  const withoutComponents = typeof window === "undefined" ? [] : (new URLSearchParams(window.location.search).get("without") ?? "").split(",");
+  const without = (component: string) => withoutComponents.includes(component);
+  const minimalShell = without("MinimalShell");
   const path = useRouterState({ select: (s) => s.location.pathname });
   const me = useMe();
   const appBranding = useAppBranding();
@@ -125,8 +127,8 @@ export function AppShell() {
   });
   const startY = useRef<number | null>(null);
   const edgeStartX = useRef<number | null>(null);
-  const jobs = useRecords("job");
-  const settings = useRecords("settings");
+  const jobs = useRecords("job", !minimalShell);
+  const settings = useRecords("settings", !minimalShell);
   const [mobileNav, setMobileNav] = useState<MobileNavPath[]>(readMobileNav);
   const [toolbarPosition, setToolbarPosition] = useState<ToolbarPosition>(() => {
     try { const value = localStorage.getItem("saha-toolbar-position"); return value === "bottom" || value === "left" || value === "right" ? value : "top"; } catch { return "top"; }
@@ -134,16 +136,18 @@ export function AppShell() {
   const [mobileQuickAdd, setMobileQuickAdd] = useState(() => { try { return localStorage.getItem("saha-mobile-quick-add") !== "false"; } catch { return true; } });
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [quickAddKind, setQuickAddKind] = useState<"customer" | "tx" | "expense" | null>(null);
-  const customers = useCustomers();
+  const customers = useCustomers(!minimalShell);
   const openToday = useMemo(() => {
+    if (minimalShell) return [];
     const today = new Date().toLocaleDateString("sv-SE");
     return (jobs.data ?? []).filter((job) => job.payload.date === today && job.payload.status !== "Tamamlandı" && job.payload.status !== "İptal");
-  }, [jobs.data]);
+  }, [jobs.data, minimalShell]);
   const activeJob = useMemo(() => (jobs.data ?? [])
     .filter((job) => Boolean(job.payload.started_at) && job.payload.status !== "Tamamlandı")
-    .sort((a, b) => String(b.payload.started_at).localeCompare(String(a.payload.started_at)))[0], [jobs.data]);
+    .sort((a, b) => String(b.payload.started_at).localeCompare(String(a.payload.started_at)))[0], [jobs.data, minimalShell]);
 
   useEffect(() => {
+    if (minimalShell) return;
     const preference = settings.data?.find((row) => row.payload.key === "navigation-preferences")?.payload;
     if (typeof preference?.mobile_nav === "string") {
       const valid = preference.mobile_nav.split("|").filter((path): path is MobileNavPath => MOBILE_NAV_OPTIONS.some((item) => item.to === path));
@@ -157,7 +161,7 @@ export function AppShell() {
       setToolbarPosition(preference.toolbar_position);
       try { localStorage.setItem("saha-toolbar-position", preference.toolbar_position); } catch { /* Device cache is optional. */ }
     }
-  }, [settings.data]);
+  }, [settings.data, minimalShell]);
 
   useEffect(() => {
     const update = () => setIsOnline(navigator.onLine);
@@ -192,9 +196,10 @@ export function AppShell() {
   const canUsePath = (target: string) => canUseModule(target);
   const openAppointments = useCallback(() => { void navigate({ to: "/randevu" }); }, [navigate]);
   const openDebts = useCallback(() => { void navigate({ to: "/borc" }); }, [navigate]);
-  useAppointmentReminders(isUsta && me.data?.canUseFeature("randevu") === true, openAppointments);
-  useDebtReminders(isUsta && me.data?.canUseFeature("taksitler") === true, openDebts);
+  useAppointmentReminders(!minimalShell && isUsta && me.data?.canUseFeature("randevu") === true, openAppointments);
+  useDebtReminders(!minimalShell && isUsta && me.data?.canUseFeature("taksitler") === true, openDebts);
   useEffect(() => {
+    if (minimalShell) return;
     const sync = () => void flushQueue();
     const refresh = (event: Event) => {
       const tables = new Set((event as CustomEvent<string[]>).detail ?? []);
@@ -211,8 +216,9 @@ export function AppShell() {
     window.addEventListener("saha-synced", refresh);
     if (me.data?.id) sync();
     return () => { window.removeEventListener("online", sync); window.removeEventListener("saha-synced", refresh); };
-  }, [me.data?.id, qc]);
+  }, [me.data?.id, qc, minimalShell]);
   useEffect(() => {
+    if (minimalShell) return;
     let active = true;
     const update = () => void pendingCount().then((n) => { if (active) setQueuedWrites(n); }).catch(() => {});
     update();
@@ -220,7 +226,7 @@ export function AppShell() {
     window.addEventListener("saha-synced", update);
     window.addEventListener("online", update);
     return () => { active = false; window.removeEventListener("saha-queue", update); window.removeEventListener("saha-synced", update); window.removeEventListener("online", update); };
-  }, [me.data?.id]);
+  }, [me.data?.id, minimalShell]);
 
   useEffect(() => {
     const onNavigate = (event: Event) => {
@@ -377,7 +383,7 @@ export function AppShell() {
         >
           <Search className="size-4" /><span className="truncate">{t("Ara: müşteri, iş, tutar…")}</span><kbd className="ml-auto hidden rounded-md border border-white/10 bg-black/10 px-1.5 py-0.5 text-[10px] font-medium lg:inline-block">Ctrl K</kbd>
         </Button><div className={cn("flex items-center gap-1", toolbarPosition === "top" && "ml-auto flex-wrap", toolbarPosition === "bottom" && "fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[55] -translate-x-1/2 rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur lg:bottom-4", toolbarPosition === "left" && "fixed left-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur", toolbarPosition === "right" && "fixed right-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur")}>
-        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && withoutComponent !== "VoiceCommandButton" && <VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/ >}{isUsta && withoutComponent !== "NotificationCenter" && <NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><Button asChild variant="ghost" size="icon" title="Ayarlar" className="rounded-xl hover:bg-white/[0.07]"><Link to="/ayarlar"><Settings/></Link></Button><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Diğer bölümler" aria-label="Diğer bölümler"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" side={toolbarPosition === "bottom" ? "top" : toolbarPosition === "left" ? "right" : toolbarPosition === "right" ? "left" : "bottom"} collisionPadding={12} className="z-[60] max-h-[min(70dvh,32rem)] overflow-y-auto">{[
+        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && !minimalShell && !without("VoiceCommandButton") && <VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/ >}{isUsta && !minimalShell && !without("NotificationCenter") && <NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><Button asChild variant="ghost" size="icon" title="Ayarlar" className="rounded-xl hover:bg-white/[0.07]"><Link to="/ayarlar"><Settings/></Link></Button><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Diğer bölümler" aria-label="Diğer bölümler"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" side={toolbarPosition === "bottom" ? "top" : toolbarPosition === "left" ? "right" : toolbarPosition === "right" ? "left" : "bottom"} collisionPadding={12} className="z-[60] max-h-[min(70dvh,32rem)] overflow-y-auto">{[
           ...(isUsta ? [
             { to: "/alim", label: "Alım ve stok", icon: ShoppingCart },
             { to: "/rapor", label: "Raporlar", icon: ClipboardList },
@@ -447,7 +453,7 @@ export function AppShell() {
           </div>
         ) : (
           <div key={path} className="app-page-enter min-w-0">
-            {withoutComponent === "RouteOutlet" ? <p>Panel içeriği geçici olarak devre dışı.</p> : <StableRouteOutlet />}
+            {without("RouteOutlet") || minimalShell ? <p>Panel içeriği geçici olarak devre dışı.</p> : <StableRouteOutlet />}
           </div>
         )}
       </main>
@@ -492,9 +498,9 @@ export function AppShell() {
         </div>
       </nav>
 
-      {isUsta && withoutComponent !== "GlobalSearch" && <GlobalSearch open={searchOpen} initialQuery={searchSeed} onOpenChange={(open) => { setSearchOpen(open); if (!open) setSearchSeed(""); }} onPick={(id) => navigate({ to: "/cari/$id", params: { id } })} />}
-      {isUsta && withoutComponent !== "QuickAdd" && <QuickAdd open={addOpen} initialKind={quickAddKind} onOpenChange={(open) => { setAddOpen(open); if (!open) setQuickAddKind(null); }} />}
-      {me.data && withoutComponent !== "DeviceLock" && <DeviceLock user={me.data.id} />}
+      {isUsta && !minimalShell && !without("GlobalSearch") && <GlobalSearch open={searchOpen} initialQuery={searchSeed} onOpenChange={(open) => { setSearchOpen(open); if (!open) setSearchSeed(""); }} onPick={(id) => navigate({ to: "/cari/$id", params: { id } })} />}
+      {isUsta && !minimalShell && !without("QuickAdd") && <QuickAdd open={addOpen} initialKind={quickAddKind} onOpenChange={(open) => { setAddOpen(open); if (!open) setQuickAddKind(null); }} />}
+      {me.data && !minimalShell && !without("DeviceLock") && <DeviceLock user={me.data.id} />}
     </div>
   );
 }

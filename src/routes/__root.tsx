@@ -192,7 +192,8 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-  const withoutComponent = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("without") ?? "";
+  const withoutComponents = typeof window === "undefined" ? [] : (new URLSearchParams(window.location.search).get("without") ?? "").split(",");
+  const minimalShell = withoutComponents.includes("MinimalShell");
 
   useEffect(() => {
     try {
@@ -219,13 +220,13 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {withoutComponent === "LanguageProvider" ? <>
+      {minimalShell || withoutComponents.includes("LanguageProvider") ? <>
         <RuntimeErrorBoundary><Outlet /></RuntimeErrorBoundary>
-        <PwaUpdateButton />
+        {!minimalShell && <PwaUpdateButton />}
         <Toaster position="top-center" theme="dark" richColors />
       </> : <LanguageProvider>
         <RuntimeErrorBoundary><Outlet /></RuntimeErrorBoundary>
-        {withoutComponent !== "PwaUpdateButton" && <PwaUpdateButton />}
+        {!withoutComponents.includes("PwaUpdateButton") && <PwaUpdateButton />}
         <Toaster position="top-center" theme="dark" richColors />
       </LanguageProvider>}
     </QueryClientProvider>
