@@ -447,7 +447,7 @@ export function AppShell() {
           </div>
         ) : (
           <div key={path} className="app-page-enter min-w-0">
-            <StableRouteOutlet />
+            {withoutComponent === "RouteOutlet" ? <p>Panel içeriği geçici olarak devre dışı.</p> : <StableRouteOutlet />}
           </div>
         )}
       </main>
