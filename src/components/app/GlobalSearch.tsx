@@ -24,7 +24,7 @@ export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: 
   const close = () => onOpenChange(false);
   return <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/60 p-3 pt-[12dvh] sm:p-6 sm:pt-[15dvh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
     <section role="dialog" aria-modal="true" aria-label="Uygulama genelinde ara" className="w-full max-w-xl overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
-      <div className="flex h-12 items-center gap-3 border-b px-4"><Search className="size-4 shrink-0 text-muted-foreground"/><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ara… müşteri, iş, ekipman, tutar" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"/><button type="button" onClick={close} aria-label="Aramayı kapat" className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><X className="size-4"/></button></div>
+      <div className="flex h-12 items-center gap-3 border-b px-4"><Search className="size-4 shrink-0 text-muted-foreground"/><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Müşteri adı · iş:montaj · gider:yemek · ekipman:tırpan" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"/><button type="button" onClick={close} aria-label="Aramayı kapat" className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><X className="size-4"/></button></div>
       <SearchResults query={query} onClose={close} onPick={onPick}/>
     </section>
   </div>;
@@ -34,34 +34,41 @@ function SearchResults({ query, onClose, onPick }: { query: string; onClose: () 
   const profile = useBusinessProfile();
   const [results, setResults] = useState<Results>(EMPTY);
   const [loading, setLoading] = useState(false);
-  const term = safeTerm(query);
+  const match = /^(müşteri|musteri|iş|is|ekipman|işlem|gider):\s*/i.exec(query.trim());
+  const category = match?.[1]?.toLocaleLowerCase("tr-TR") ?? "müşteri";
+  const term = safeTerm(match ? query.trim().slice(match[0].length) : query);
   useEffect(() => {
     if (term.length < 2 || (profile.isUsta && (!profile.activeProfileId || profile.loading))) { setResults(EMPTY); setLoading(false); return; }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setLoading(true);
-      const pattern = `%${term}%`;
-      const scoped = <T,>(q: T): T => q;
       try {
-        let tx = supabase.from("transactions").select("id,description,amount,occurred_on,customer_id,kind").ilike("description", pattern).order("occurred_on", { ascending: false }).limit(20);
-        let expenses = supabase.from("expenses").select("id,description,amount,occurred_on").ilike("description", pattern).order("occurred_on", { ascending: false }).limit(20);
-        let jobs = supabase.from("work_records").select("id,payload").eq("kind", "job").filter("payload->>title", "ilike", pattern).order("created_at", { ascending: false }).limit(20);
-        let equipment = supabase.from("work_records").select("id,payload").eq("kind", "equipment").filter("payload->>name", "ilike", pattern).order("created_at", { ascending: false }).limit(20);
+        const pattern = `%${term}%`;
+        let customerQuery = supabase.from("customers").select("id,name,phone").ilike("name", pattern).order("name").limit(20);
+        let txQuery = supabase.from("transactions").select("id,description,amount,occurred_on,customer_id,kind").ilike("description", pattern).order("occurred_on", { ascending: false }).limit(20);
+        let expenseQuery = supabase.from("expenses").select("id,description,amount,occurred_on").ilike("description", pattern).order("occurred_on", { ascending: false }).limit(20);
+        let jobQuery = supabase.from("work_records").select("id,payload").eq("kind", "job").filter("payload->>title", "ilike", pattern).order("created_at", { ascending: false }).limit(20);
+        let equipmentQuery = supabase.from("work_records").select("id,payload").eq("kind", "equipment").filter("payload->>name", "ilike", pattern).order("created_at", { ascending: false }).limit(20);
         if (profile.isUsta && profile.activeProfileId) {
-          tx = tx.eq("profile_id", profile.activeProfileId);
-          expenses = expenses.eq("profile_id", profile.activeProfileId);
-          jobs = jobs.eq("profile_id", profile.activeProfileId);
-          equipment = equipment.eq("profile_id", profile.activeProfileId);
+          txQuery = txQuery.eq("profile_id", profile.activeProfileId);
+          expenseQuery = expenseQuery.eq("profile_id", profile.activeProfileId);
+          jobQuery = jobQuery.eq("profile_id", profile.activeProfileId);
+          equipmentQuery = equipmentQuery.eq("profile_id", profile.activeProfileId);
         }
-        const [customers, transactions, expenseRows, jobRows, equipmentRows] = await Promise.all([
-          supabase.from("customers").select("id,name,phone").ilike("name", pattern).order("name").limit(20).abortSignal(controller.signal),
-          scoped(tx).abortSignal(controller.signal), scoped(expenses).abortSignal(controller.signal),
-          scoped(jobs).abortSignal(controller.signal), scoped(equipment).abortSignal(controller.signal),
-        ]);
+        const response = category === "müşteri" || category === "musteri" ? await customerQuery.abortSignal(controller.signal)
+          : category === "iş" || category === "is" ? await jobQuery.abortSignal(controller.signal)
+          : category === "ekipman" ? await equipmentQuery.abortSignal(controller.signal)
+          : category === "işlem" ? await txQuery.abortSignal(controller.signal)
+          : await expenseQuery.abortSignal(controller.signal);
         if (controller.signal.aborted) return;
-        const error = customers.error || transactions.error || expenseRows.error || jobRows.error || equipmentRows.error;
-        if (error) throw error;
-        setResults({ customers: customers.data ?? [], transactions: (transactions.data ?? []).map((r) => ({ ...r, amount: Number(r.amount) })), expenses: (expenseRows.data ?? []).map((r) => ({ ...r, amount: Number(r.amount) })), jobs: (jobRows.data ?? []) as RecordHit[], equipment: (equipmentRows.data ?? []) as RecordHit[] });
+        if (response.error) throw response.error;
+        setResults({
+          customers: category === "müşteri" || category === "musteri" ? (response.data as CustomerHit[] | null) ?? [] : [],
+          transactions: category === "işlem" ? ((response.data as Array<Omit<FinanceHit, "amount"> & { amount: number | string }> | null) ?? []).map((r) => ({ ...r, amount: Number(r.amount) })) : [],
+          expenses: category === "gider" ? ((response.data as Array<Omit<FinanceHit, "amount"> & { amount: number | string }> | null) ?? []).map((r) => ({ ...r, amount: Number(r.amount) })) : [],
+          jobs: category === "iş" || category === "is" ? (response.data as unknown as RecordHit[] | null) ?? [] : [],
+          equipment: category === "ekipman" ? (response.data as unknown as RecordHit[] | null) ?? [] : [],
+        });
       } catch (error) {
         if (!controller.signal.aborted) { console.error("Global search failed", error); setResults(EMPTY); }
       } finally { if (!controller.signal.aborted) setLoading(false); }
