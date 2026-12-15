@@ -169,7 +169,11 @@ export function AppShell() {
     const preference = settings.data?.find((row) => row.payload.key === "navigation-preferences")?.payload;
     if (typeof preference?.mobile_nav === "string") {
       const valid = preference.mobile_nav.split("|").filter((path): path is MobileNavPath => MOBILE_NAV_OPTIONS.some((item) => item.to === path));
-      if (valid.length === 5) { setMobileNav(valid); try { localStorage.setItem("saha-mobile-nav", valid.join("|")); } catch { /* Device cache is optional. */ } }
+      if (valid.length === 5) {
+        const serialized = valid.join("|");
+        setMobileNav((current) => current.join("|") === serialized ? current : valid);
+        try { localStorage.setItem("saha-mobile-nav", serialized); } catch { /* Device cache is optional. */ }
+      }
     }
     if (typeof preference?.quick_add_visible === "boolean") {
       setMobileQuickAdd(preference.quick_add_visible);
