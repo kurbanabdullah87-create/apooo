@@ -335,6 +335,7 @@ export function AppShell() {
     if (!userId) return;
     const maxIdle = getRememberMe() ? 30 * 24 * 60 * 60_000 : 8 * 60 * 60_000;
     let ending = false;
+    let lastActivityWrite = 0;
     const touch = () => {
       if (ending) return;
       const last = readUserActivity(userId);
@@ -343,10 +344,15 @@ export function AppShell() {
         void supabase.auth.signOut({ scope: "local" }).finally(() => { clearClientStorage(); toast.info("Güvenlik için oturum kapatıldı. Yeniden giriş yapın."); });
         return;
       }
-      markUserActivity(userId);
+      // Pointer/scroll events can fire in bursts. Keep the security timestamp
+      // current without synchronously writing localStorage for every event.
+      if (Date.now() - lastActivityWrite >= 30_000) {
+        lastActivityWrite = Date.now();
+        markUserActivity(userId, lastActivityWrite);
+      }
     };
     const timer = window.setInterval(touch, 60_000);
-    const events = ["pointerdown", "keydown", "touchstart", "scroll"] as const;
+    const events = ["pointerdown", "keydown", "touchstart"] as const;
     for (const event of events) window.addEventListener(event, touch, { passive: true });
     touch();
     return () => { window.clearInterval(timer); for (const event of events) window.removeEventListener(event, touch); };
