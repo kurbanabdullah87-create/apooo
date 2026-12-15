@@ -125,13 +125,13 @@ export function AppShell() {
   const appLogo = appBranding.data || defaultBrandMark;
   const businessProfile = useBusinessProfile();
   const qc = useQueryClient();
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("search") === "1");
   const [addOpen, setAddOpen] = useState(false);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [queuedWrites, setQueuedWrites] = useState(0);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
-  const [searchSeed, setSearchSeed] = useState("");
+  const [searchSeed] = useState(() => typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("q") ?? "" : "");
   const [showOpenJobs, setShowOpenJobs] = useState(false);
   const [embeddedApp] = useState(() => {
     try {
@@ -256,12 +256,12 @@ export function AppShell() {
       if (typeof to === "string" && to.startsWith("/")) window.location.assign(to);
     };
     const onPanel = () => window.location.assign("/panel");
-    const onSearch = (event: Event) => { setSearchSeed(String((event as CustomEvent<string>).detail ?? "")); setSearchOpen(true); };
+    const onSearch = (event: Event) => { const query = String((event as CustomEvent<string>).detail ?? "").trim(); const params = new URLSearchParams({ search: "1" }); if (query) params.set("q", query); window.location.assign(`${window.location.pathname}?${params.toString()}`); };
     const onJob = () => window.location.assign("/isler?action=new");
     const onKeys = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       const key = event.key.toLocaleLowerCase("en-US");
-      if (key === "k") { event.preventDefault(); setSearchOpen(true); }
+      if (key === "k") { event.preventDefault(); window.location.assign(`${window.location.pathname}?search=1`); }
       else if (key === "n") { event.preventDefault(); onJob(); }
       else if (key === "/") { event.preventDefault(); toast.info("Kısayollar: Ctrl+N yeni iş · Ctrl+K ara · Ctrl+/ yardım"); }
     };
@@ -400,12 +400,12 @@ export function AppShell() {
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const next = root.classList.contains("no-animations") ? "full" : root.classList.contains("subtle-animations") ? "off" : "subtle"; root.classList.toggle("no-animations", next === "off"); root.classList.toggle("subtle-animations", next === "subtle"); localStorage.setItem("app_animations", next); }}><Sparkles className="size-3.5"/>Hareket</Button>
         </div>
         <div className={cn("flex flex-wrap items-center gap-1.5", !isOnline && "text-destructive", activeJob && "text-primary")}><a href="/panel" className="mr-1 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/15" aria-label="Panele dön"><img src={appLogo} alt="" className="size-full object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/></a><Button variant="ghost"
-          onClick={() => setSearchOpen(true)}
+          onClick={() => window.location.assign(`${path}?search=1`)}
           className="flex h-10 min-w-0 basis-36 flex-1 justify-start gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-white/[0.06] lg:basis-auto"
         >
           <Search className="size-4" /><span className="truncate">{t("Ara: müşteri, iş, tutar…")}</span><kbd className="ml-auto hidden rounded-md border border-white/10 bg-black/10 px-1.5 py-0.5 text-[10px] font-medium lg:inline-block">Ctrl K</kbd>
         </Button><div className={cn("flex items-center gap-1", toolbarPosition === "top" && "ml-auto flex-wrap", toolbarPosition === "bottom" && "fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[55] -translate-x-1/2 rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur lg:bottom-4", toolbarPosition === "left" && "fixed left-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur", toolbarPosition === "right" && "fixed right-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur")}>
-        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && !minimalShell && !without("VoiceCommandButton") && <VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/ >}{isUsta && !minimalShell && !without("NotificationCenter") && <NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><a href="/ayarlar" aria-label="Ayarlar" title="Ayarlar" className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]"><Settings className="size-4"/></a><ShellMenu label="Diğer bölümler" triggerClassName="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]" contentClassName="max-h-[min(70dvh,32rem)]" items={[
+        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && !minimalShell && !without("VoiceCommandButton") && <VoiceCommandButton onSearch={(query) => window.dispatchEvent(new CustomEvent("saha-open-search", { detail: query }))}/ >}{isUsta && !minimalShell && !without("NotificationCenter") && <NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><a href="/ayarlar" aria-label="Ayarlar" title="Ayarlar" className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]"><Settings className="size-4"/></a><ShellMenu label="Diğer bölümler" triggerClassName="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]" contentClassName="max-h-[min(70dvh,32rem)]" items={[
           ...(isUsta ? [
             { to: "/alim", label: "Alım ve stok", icon: ShoppingCart },
             { to: "/rapor", label: "Raporlar", icon: ClipboardList },
@@ -522,7 +522,7 @@ export function AppShell() {
         </div>
       </nav>
 
-      {isUsta && !minimalShell && !without("GlobalSearch") && <GlobalSearch open={searchOpen} initialQuery={searchSeed} onOpenChange={(open) => { setSearchOpen(open); if (!open) setSearchSeed(""); }} onPick={(id) => window.location.assign(`/cari/${encodeURIComponent(id)}`)} />}
+      {isUsta && !minimalShell && !without("GlobalSearch") && <GlobalSearch open={searchOpen} initialQuery={searchSeed} onOpenChange={(open) => { if (!open) window.location.assign(window.location.pathname); }} onPick={(id) => window.location.assign(`/cari/${encodeURIComponent(id)}`)} />}
       {isUsta && !minimalShell && !without("QuickAdd") && <QuickAdd open={addOpen} initialKind={quickAddKind} onOpenChange={(open) => { setAddOpen(open); if (!open) setQuickAddKind(null); }} />}
       {me.data && !minimalShell && !without("DeviceLock") && <DeviceLock user={me.data.id} />}
     </div>
