@@ -78,7 +78,7 @@ function ErrorComponent({ error }: ErrorComponentProps) {
         <h1 className="text-xl font-semibold text-foreground">Sayfa yüklenemedi</h1>
         <pre role="alert" className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-left text-xs text-muted-foreground">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre>
         {readCrashRecord() && <details className="text-left"><summary className="cursor-pointer text-sm">Son hata ve performans kaydı</summary><pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-[10px]">{readCrashRecord()}</pre></details>}
-        <button
+        <button type="button"
           onClick={() => {
             router.invalidate();
             window.location.reload();

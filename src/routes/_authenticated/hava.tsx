@@ -156,12 +156,12 @@ function HavaDurumu() {
                 placeholder="İl veya ilçe ara..."
                 className="flex-1 bg-transparent text-white placeholder:text-white/60 text-sm outline-none"
               />
-              <button onClick={() => { setShowSearch(false); setSearchQ(""); setSearchResults([]); }} className="text-white/70">
+              <button type="button" onClick={() => { setShowSearch(false); setSearchQ(""); setSearchResults([]); }} className="text-white/70">
                 <X className="size-4" />
               </button>
             </div>
           ) : (
-            <button
+            <button type="button"
               onClick={() => setShowSearch(true)}
               className="w-full flex items-center gap-2 rounded-full bg-white/20 px-3 py-1.5 text-white/80 text-sm"
             >
@@ -176,7 +176,7 @@ function HavaDurumu() {
                 <div className="px-4 py-2 text-xs text-gray-500">Aranıyor...</div>
               )}
               {searchResults.map((r, i) => (
-                <button
+                <button type="button"
                   key={i}
                   onClick={() => selectLocation(r)}
                   className="w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-100 last:border-0 flex items-center gap-2"
@@ -193,7 +193,7 @@ function HavaDurumu() {
             </div>
           )}
         </div>
-        <button
+        <button type="button"
           onClick={() => void load(loc.lat, loc.lon, loc.name)}
           className="rounded-full p-1.5 bg-white/20 text-white active:scale-95"
         >

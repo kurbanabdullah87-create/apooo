@@ -136,7 +136,7 @@ function AlimDefteri() {
     const progress = p.totalAmount > 0 ? (p.paidAmount / p.totalAmount) * 100 : 0;
     return (
       <div className="space-y-4">
-        <button onClick={() => setTab("liste")} className="flex items-center gap-2 text-sm text-muted-foreground">
+        <button type="button" onClick={() => setTab("liste")} className="flex items-center gap-2 text-sm text-muted-foreground">
           ← Listeye Dön
         </button>
         <div className="rounded-2xl border bg-card p-4">
@@ -201,7 +201,7 @@ function AlimDefteri() {
                     : pay.status === "gecikti"
                     ? <AlertCircle className="size-4 text-red-500" />
                     : (
-                      <button onClick={() => payInstallment(p.id, i)} className="text-xs rounded-lg bg-primary text-primary-foreground px-2.5 py-1 active:scale-95">
+                      <button type="button" onClick={() => payInstallment(p.id, i)} className="text-xs rounded-lg bg-primary text-primary-foreground px-2.5 py-1 active:scale-95">
                         Öde
                       </button>
                     )}
@@ -234,7 +234,7 @@ function AlimDefteri() {
           const progress = item.totalAmount > 0 ? (item.paidAmount / item.totalAmount) * 100 : 0;
           const remaining = item.totalAmount - item.paidAmount;
           return (
-            <button key={item.id} onClick={() => { setSelected(item); setTab("detay"); }}
+            <button type="button" key={item.id} onClick={() => { setSelected(item); setTab("detay"); }}
               className="w-full text-left rounded-2xl border bg-card p-4 active:scale-[0.98] transition-transform">
               <div className="flex items-start gap-3">
                 <div className="rounded-xl bg-orange-100 dark:bg-orange-900/30 p-2.5">

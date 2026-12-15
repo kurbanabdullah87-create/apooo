@@ -38,7 +38,7 @@ export function MessageSheet({
         <div className="space-y-4 overflow-y-auto px-4 pb-8">
           <div className="flex flex-wrap gap-2">
             {templates.data?.map((t) => (
-              <button
+              <button type="button"
                 key={t.id}
                 onClick={() => {
                   setSelected(t.id);
