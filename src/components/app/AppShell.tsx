@@ -1,9 +1,8 @@
-import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2, Sparkles, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DeviceLock } from "./DeviceLock";
 import { useEffect } from "react";
 import { flushQueue, pendingCount } from "@/lib/offline";
@@ -56,6 +55,26 @@ type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
 type ToolbarPosition = "top" | "bottom" | "left" | "right";
 const DEFAULT_MOBILE_NAV: MobileNavPath[] = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
 const StableRouteOutlet = memo(function StableRouteOutlet() { return <Outlet />; });
+function closeShellMenu(event: MouseEvent<HTMLAnchorElement>) {
+  const details = event.currentTarget.closest("details");
+  if (details) details.open = false;
+}
+function ShellMenu({ label, items, children, triggerClassName = "", contentClassName = "" }: {
+  label: string;
+  items: Array<{ to: string; label: string; icon: typeof MoreHorizontal; locked?: boolean }>;
+  children: ReactNode;
+  triggerClassName?: string;
+  contentClassName?: string;
+}) {
+  return <details className="relative">
+    <summary aria-label={label} className={cn("list-none cursor-pointer [&::-webkit-details-marker]:hidden", triggerClassName)}>{children}</summary>
+    <div role="menu" className={cn("absolute right-0 top-full z-[70] mt-2 min-w-52 overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl", contentClassName)}>
+      {items.map((item) => <a key={item.to} href={item.to} role="menuitem" onClick={closeShellMenu} className="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
+        <item.icon className="size-4"/>{item.label}{item.locked && <span className="ml-auto text-[9px] font-bold text-primary">KISITLI</span>}
+      </a>)}
+    </div>
+  </details>;
+}
 function readMobileNav(): MobileNavPath[] {
   try {
     const saved = localStorage.getItem("saha-mobile-nav")?.split("|") ?? [];
@@ -91,7 +110,7 @@ function ActiveJobClock({ startedAt }: { startedAt: string }) {
     .map((part) => String(part).padStart(2, "0")).join(":");
   return <div ref={pillRef} className={`live-activity-pill ${expanded ? "is-expanded" : ""}`}>
     <button type="button" className="inline-flex items-center gap-2" aria-expanded={expanded} aria-label={`Aktif iş süresi ${time}`} onClick={() => { haptic.light(); setExpanded((value) => !value); }}><span className="live-activity-dot"/><span className="hidden sm:inline">Aktif iş</span><span className="num" role="timer">{time}</span><span aria-hidden="true">{expanded ? "−" : "+"}</span></button>
-    {expanded && <Link to="/isler" className="live-activity-detail" onClick={() => setExpanded(false)}>Açık işe git <span aria-hidden="true">→</span></Link>}
+    {expanded && <a href="/isler" className="live-activity-detail" onClick={() => setExpanded(false)}>Açık işe git <span aria-hidden="true">→</span></a>}
   </div>;
 }
 
@@ -106,7 +125,6 @@ export function AppShell() {
   const appLogo = appBranding.data || defaultBrandMark;
   const businessProfile = useBusinessProfile();
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [pull, setPull] = useState(0);
@@ -194,8 +212,8 @@ export function AppShell() {
     return !module || me.data?.canUseModule(module) !== false;
   };
   const canUsePath = (target: string) => canUseModule(target);
-  const openAppointments = useCallback(() => { void navigate({ to: "/randevu" }); }, [navigate]);
-  const openDebts = useCallback(() => { void navigate({ to: "/borc" }); }, [navigate]);
+  const openAppointments = useCallback(() => { window.location.assign("/randevu"); }, []);
+  const openDebts = useCallback(() => { window.location.assign("/borc"); }, []);
   useAppointmentReminders(!minimalShell && isUsta && me.data?.canUseFeature("randevu") === true, openAppointments);
   useDebtReminders(!minimalShell && isUsta && me.data?.canUseFeature("taksitler") === true, openDebts);
   useEffect(() => {
@@ -231,11 +249,11 @@ export function AppShell() {
   useEffect(() => {
     const onNavigate = (event: Event) => {
       const to = (event as CustomEvent<unknown>).detail;
-      if (typeof to === "string" && to.startsWith("/")) void navigate({ to } as never);
+      if (typeof to === "string" && to.startsWith("/")) window.location.assign(to);
     };
-    const onPanel = () => void navigate({ to: "/panel" });
+    const onPanel = () => window.location.assign("/panel");
     const onSearch = (event: Event) => { setSearchSeed(String((event as CustomEvent<string>).detail ?? "")); setSearchOpen(true); };
-    const onJob = () => { void navigate({ to: "/isler", search: { action: "new" } } as never); };
+    const onJob = () => window.location.assign("/isler?action=new");
     const onKeys = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       const key = event.key.toLocaleLowerCase("en-US");
@@ -249,7 +267,7 @@ export function AppShell() {
     window.addEventListener("saha-request-job-form", onJob);
     window.addEventListener("keydown", onKeys);
     return () => { window.removeEventListener("saha-navigate", onNavigate); window.removeEventListener("saha-open-panel", onPanel); window.removeEventListener("saha-open-search", onSearch); window.removeEventListener("saha-request-job-form", onJob); window.removeEventListener("keydown", onKeys); };
-  }, [navigate]);
+  }, []);
 
   useEffect(() => {
     if (!isUsta || openToday.length === 0) return;
@@ -332,21 +350,21 @@ export function AppShell() {
   return (
     <div data-embedded-app={embeddedApp ? "true" : undefined} className={cn("relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col overflow-x-clip", embeddedApp && "max-w-none")}>
       <aside className="hidden" aria-label="Ana gezinme">
-        <Link to="/panel" className="flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-white/[0.06]">
+        <a href="/panel" className="flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-white/[0.06]">
           <img src={appLogo} alt="" className="size-10 rounded-2xl object-cover shadow-lg shadow-primary/20" onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
           <span className="min-w-0"><span className="block text-sm font-bold leading-tight tracking-tight">Yevmiye &amp; Finans</span><span className="block text-[11px] text-muted-foreground">İş ve finans yönetimi</span></span>
-        </Link>
+        </a>
         <div className="mx-3 my-3 h-px bg-white/10" />
         <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/75">Çalışma alanı</p>
         <nav className="flex-1 space-y-1 overflow-y-auto" aria-label="Sayfalar">
           {NAV.filter((item) => canUseModule(item.to)).map((item) => {
             const active = path.startsWith(item.to);
             const locked = !canUsePath(item.to);
-            return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}>
+            return <a key={item.to} href={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}>
               <item.icon className="size-[18px] shrink-0" />
               <span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}
               {item.to === "/isler" && openToday.length > 0 && <span className="min-w-5 rounded-full bg-primary/15 px-1.5 text-center text-[10px] font-bold leading-5 text-primary">{openToday.length}</span>}
-            </Link>;
+            </a>;
           })}
           <div className="mx-3 my-3 h-px bg-white/10" />
           <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/75">Araçlar</p>
@@ -362,7 +380,7 @@ export function AppShell() {
           ].filter((item) => canUseModule(item.to)).map((item) => {
             const active = path.startsWith(item.to);
             const locked = !canUsePath(item.to);
-            return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}><item.icon className="size-[18px] shrink-0"/><span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}</Link>;
+            return <a key={item.to} href={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}><item.icon className="size-[18px] shrink-0"/><span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}</a>;
           })}
         </nav>
         {isUsta && <Button onClick={() => { haptic(); setAddOpen(true); }} className="mt-3 h-12 w-full rounded-2xl shadow-lg shadow-primary/15"><Plus/>{t("Hızlı işlem ekle")}</Button>}
@@ -377,13 +395,13 @@ export function AppShell() {
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const next = root.dataset.appTheme === "obsidian" ? "emerald" : root.dataset.appTheme === "emerald" ? "soft-light" : "obsidian"; root.dataset.appTheme = next; root.dataset.appMode = next === "soft-light" ? "light" : "dark"; localStorage.setItem("app_theme", next); }}><Palette className="size-3.5"/>Tema</Button>
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const next = root.classList.contains("no-animations") ? "full" : root.classList.contains("subtle-animations") ? "off" : "subtle"; root.classList.toggle("no-animations", next === "off"); root.classList.toggle("subtle-animations", next === "subtle"); localStorage.setItem("app_animations", next); }}><Sparkles className="size-3.5"/>Hareket</Button>
         </div>
-        <div className={cn("flex flex-wrap items-center gap-1.5", !isOnline && "text-destructive", activeJob && "text-primary")}><Link to="/panel" className="mr-1 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/15" aria-label="Panele dön"><img src={appLogo} alt="" className="size-full object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/></Link><Button variant="ghost"
+        <div className={cn("flex flex-wrap items-center gap-1.5", !isOnline && "text-destructive", activeJob && "text-primary")}><a href="/panel" className="mr-1 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/15" aria-label="Panele dön"><img src={appLogo} alt="" className="size-full object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/></a><Button variant="ghost"
           onClick={() => setSearchOpen(true)}
           className="flex h-10 min-w-0 basis-36 flex-1 justify-start gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-white/[0.06] lg:basis-auto"
         >
           <Search className="size-4" /><span className="truncate">{t("Ara: müşteri, iş, tutar…")}</span><kbd className="ml-auto hidden rounded-md border border-white/10 bg-black/10 px-1.5 py-0.5 text-[10px] font-medium lg:inline-block">Ctrl K</kbd>
         </Button><div className={cn("flex items-center gap-1", toolbarPosition === "top" && "ml-auto flex-wrap", toolbarPosition === "bottom" && "fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[55] -translate-x-1/2 rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur lg:bottom-4", toolbarPosition === "left" && "fixed left-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur", toolbarPosition === "right" && "fixed right-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur")}>
-        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && !minimalShell && !without("VoiceCommandButton") && <VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/ >}{isUsta && !minimalShell && !without("NotificationCenter") && <NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><Button asChild variant="ghost" size="icon" title="Ayarlar" className="rounded-xl hover:bg-white/[0.07]"><Link to="/ayarlar"><Settings/></Link></Button><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Diğer bölümler" aria-label="Diğer bölümler"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" side={toolbarPosition === "bottom" ? "top" : toolbarPosition === "left" ? "right" : toolbarPosition === "right" ? "left" : "bottom"} collisionPadding={12} className="z-[60] max-h-[min(70dvh,32rem)] overflow-y-auto">{[
+        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && !minimalShell && !without("VoiceCommandButton") && <VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/ >}{isUsta && !minimalShell && !without("NotificationCenter") && <NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><a href="/ayarlar" aria-label="Ayarlar" title="Ayarlar" className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]"><Settings className="size-4"/></a><ShellMenu label="Diğer bölümler" triggerClassName="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]" contentClassName="max-h-[min(70dvh,32rem)]" items={[
           ...(isUsta ? [
             { to: "/alim", label: "Alım ve stok", icon: ShoppingCart },
             { to: "/rapor", label: "Raporlar", icon: ClipboardList },
@@ -398,14 +416,14 @@ export function AppShell() {
             { to: "/hava", label: "Hava durumu", icon: Cloud },
 
           ] : []),
-        ].filter((item) => isUsta && canUseModule(item.to)).map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex items-center gap-2"><item.icon className="size-4"/>{t(item.label)}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">KISITLI</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></div></div>
-        {isUsta && businessProfile.profileError && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100" role="status"><Building2 className="size-4 shrink-0"/><span className="min-w-0 flex-1">{businessProfile.profileError}</span>{businessProfile.profiles.length === 0 && <Button asChild size="sm" variant="secondary"><Link to="/ayarlar">Ayarları aç</Link></Button>}<Button type="button" size="sm" variant="ghost" onClick={() => void businessProfile.refreshProfiles()}>Yenile</Button></div>}
+        ].filter((item) => isUsta && canUseModule(item.to)).map((item) => ({ ...item, label: t(item.label), locked: !canUsePath(item.to) }))}><MoreHorizontal className="size-4"/></ShellMenu></div></div>
+        {isUsta && businessProfile.profileError && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100" role="status"><Building2 className="size-4 shrink-0"/><span className="min-w-0 flex-1">{businessProfile.profileError}</span>{businessProfile.profiles.length === 0 && <Button asChild size="sm" variant="secondary"><a href="/ayarlar">Ayarları aç</a></Button>}<Button type="button" size="sm" variant="ghost" onClick={() => void businessProfile.refreshProfiles()}>Yenile</Button></div>}
         {isUsta && businessProfile.isUsta && businessProfile.activeProfile && <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.045] px-3 py-2"><Building2 className="size-4 shrink-0 text-primary"/><label htmlFor="active-business-profile" className="sr-only">Etkin usta profili</label><select id="active-business-profile" value={businessProfile.activeProfileId ?? ""} onChange={(event) => businessProfile.switchProfile(event.target.value)} className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-foreground outline-none" aria-label="Etkin usta profili">{businessProfile.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? " · Varsayılan" : ""}{profile.is_archived ? " · Arşivli (yalnızca geçmiş)" : ""}</option>)}</select><span className="hidden text-[10px] text-muted-foreground sm:inline">Kayıt ve rapor kapsamı</span></div>}
         {(!isOnline || queuedWrites > 0) && <div className={cn("mt-2 flex items-center gap-1.5 text-xs font-semibold", isOnline ? "text-warning" : "text-destructive")} role="status"><span className={cn("size-2 rounded-full", isOnline ? "bg-warning" : "animate-pulse bg-destructive")}/>{!isOnline ? "Çevrimdışı" : "Senkronizasyon bekliyor"}{queuedWrites > 0 && <> · <CloudUpload className="size-3.5"/>{queuedWrites} kayıt</>}</div>}
         <nav className="mt-3 hidden items-center gap-1 overflow-x-auto border-t border-white/10 pt-2 lg:flex" aria-label={t("Ana gezinme")}>{NAV.filter((item) => canUseModule(item.to)).map((item) => {
           const active = path.startsWith(item.to);
           const locked = !canUsePath(item.to);
-          return <Link key={item.to} to={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}><item.icon className="size-4"/>{t(item.label)}{locked && <span className="text-[9px] font-bold text-primary">K</span>}</Link>;
+            return <a key={item.to} href={item.to} onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}><item.icon className="size-4"/>{t(item.label)}{locked && <span className="text-[9px] font-bold text-primary">K</span>}</a>;
         })}</nav>
       </header>
 
@@ -432,7 +450,7 @@ export function AppShell() {
           startY.current = null;
         }}
       >
-        {showOpenJobs && openToday.length > 0 && <button type="button" onClick={() => { setShowOpenJobs(false); void navigate({ to: "/isler" }); }} className="mb-3 w-full rounded-xl border border-primary/30 bg-primary/10 p-3 text-left text-sm font-medium text-primary" role="status">Bugün {openToday.length} açık işiniz var · görmek için dokunun</button>}
+        {showOpenJobs && openToday.length > 0 && <button type="button" onClick={() => { setShowOpenJobs(false); window.location.assign("/isler"); }} className="mb-3 w-full rounded-xl border border-primary/30 bg-primary/10 p-3 text-left text-sm font-medium text-primary" role="status">Bugün {openToday.length} açık işiniz var · görmek için dokunun</button>}
         {(pull > 0 || refreshing) && (
           <div className="flex justify-center text-muted-foreground" style={{ height: refreshing ? 40 : pull }}>
             {refreshing ? <Loader2 className="mt-2 size-5 animate-spin" /> : <ArrowDown className={cn("mt-2 size-5 transition", pull >= 60 && "rotate-180 text-primary")} />}
@@ -481,9 +499,9 @@ export function AppShell() {
             const n = MOBILE_NAV_OPTIONS.find((item) => item.to === target)!;
             const active = path.startsWith(n.to);
             const locked = !canUsePath(n.to);
-            return <Link
+            return <a
                 key={n.to}
-                to={n.to}
+                href={n.to}
                 onClick={() => haptic(8)}
                 aria-current={active ? "page" : undefined}
                 className={cn("glass-nav-item relative flex min-w-0 flex-col items-center gap-1 py-3 text-[11px] font-medium", active ? "is-active text-primary" : "text-muted-foreground")}
@@ -491,14 +509,16 @@ export function AppShell() {
                 <span className="relative"><n.icon className="size-5" />{locked && <span className="absolute -right-2 -top-1 rounded-full bg-primary px-1 text-[7px] font-bold text-primary-foreground">K</span>}</span>
                 {t(n.label)}
                 {n.to === "/isler" && openToday.length > 0 && <span className="absolute right-1/4 top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[9px] leading-4 text-primary-foreground" aria-label={`${openToday.length} açık iş`}>{openToday.length}</span>}
-              </Link>;
+              </a>;
 
           })}
-          <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" aria-label={t("Daha fazla bölüm")} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none text-[11px] font-medium text-muted-foreground"><Menu className="size-5"/>{t("Daha fazla")}</Button></DropdownMenuTrigger><DropdownMenuContent side="top" align="end" collisionPadding={12} className="z-[60] mb-2 max-h-[min(70dvh,32rem)] w-56 overflow-y-auto">{MOBILE_NAV_OPTIONS.filter((item) => !mobileNav.includes(item.to) && isUsta && canUseModule(item.to)).map((item) => <DropdownMenuItem key={item.to} asChild><Link to={item.to} className="flex min-h-11 items-center gap-2"><item.icon className="size-4"/>{t(item.label)}{!canUsePath(item.to) && <span className="ml-auto text-[9px] font-bold text-primary">KISITLI</span>}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+          <ShellMenu label={t("Daha fazla bölüm")} triggerClassName="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none px-2 text-[11px] font-medium text-muted-foreground" contentClassName="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 top-auto z-[70] mb-2 max-h-[min(70dvh,32rem)] w-56" items={MOBILE_NAV_OPTIONS.filter((item) => !mobileNav.includes(item.to) && isUsta && canUseModule(item.to)).map((item) => ({ ...item, label: t(item.label), locked: !canUsePath(item.to) }))}>
+            <Menu className="size-5"/>{t("Daha fazla")}
+          </ShellMenu>
         </div>
       </nav>
 
-      {isUsta && !minimalShell && !without("GlobalSearch") && <GlobalSearch open={searchOpen} initialQuery={searchSeed} onOpenChange={(open) => { setSearchOpen(open); if (!open) setSearchSeed(""); }} onPick={(id) => navigate({ to: "/cari/$id", params: { id } })} />}
+      {isUsta && !minimalShell && !without("GlobalSearch") && <GlobalSearch open={searchOpen} initialQuery={searchSeed} onOpenChange={(open) => { setSearchOpen(open); if (!open) setSearchSeed(""); }} onPick={(id) => window.location.assign(`/cari/${encodeURIComponent(id)}`)} />}
       {isUsta && !minimalShell && !without("QuickAdd") && <QuickAdd open={addOpen} initialKind={quickAddKind} onOpenChange={(open) => { setAddOpen(open); if (!open) setQuickAddKind(null); }} />}
       {me.data && !minimalShell && !without("DeviceLock") && <DeviceLock user={me.data.id} />}
     </div>
