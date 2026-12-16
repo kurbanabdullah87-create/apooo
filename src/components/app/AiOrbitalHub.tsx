@@ -135,7 +135,10 @@ export function AiOrbitalHub() {
   const maintenance = useRecords("maintenance", scope === "equipment");
   const attendance = useRecords("attendance", scope === "attendance");
   const appointments = useRecords("appointment", scope === "attendance");
-  const customers = useCustomers();
+  // Load large customer/finance datasets only when that analysis scope is used.
+  // The previous eager customer query ran on every AI visit and competed with
+  // route rendering on accounts with long histories.
+  const customers = useCustomers(scope === "customers" || scope === "debt");
   const transactions = useTransactions(scope === "customers" || scope === "debt" || scope === "finance");
   const expenses = useExpenses(scope === "finance");
   const activeTab = currentTab(scope);
