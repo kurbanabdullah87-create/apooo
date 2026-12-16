@@ -12,6 +12,7 @@ import { FormDrawer } from "./FormDrawer";
 import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 import { z } from "zod";
 import { useLanguage } from "@/lib/language";
+import { findSensitiveText } from "@/lib/security/sensitiveText";
 
 type DeviceContact = { name?: string[]; tel?: string[]; address?: string[] };
 type DeviceContactsApi = { select: (properties: string[], options?: { multiple?: boolean }) => Promise<DeviceContact[]> };
@@ -70,6 +71,8 @@ export function CustomerForm({ open, onOpenChange, customer, trigger, presentati
       presentation={presentation}
       onSubmit={() => {
         if (!f.name.trim() || f.name.trim().length > 160) { toast.error(t("Müşteri adı 1–160 karakter olmalıdır.")); return; }
+        const sensitive = findSensitiveText(f.notes);
+        if (sensitive.length && !window.confirm(`${sensitive.join(" veya ")} müşteri notlarına kaydedilmek üzere. Kart bilgilerini uygulamada saklamayın. Yine de kaydedilsin mi?`)) return;
         const email = f.email.trim() ? z.string().trim().max(254).email().safeParse(f.email) : null;
         if (email && !email.success) { toast.error(t("Geçerli bir e-posta adresi girin.")); return; }
         upsert.mutate(

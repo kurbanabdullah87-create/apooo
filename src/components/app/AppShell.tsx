@@ -1,7 +1,7 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2, Sparkles, Palette } from "lucide-react";
+import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2, Sparkles, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DeviceLock } from "./DeviceLock";
 import { useEffect } from "react";
@@ -147,8 +147,25 @@ export function AppShell() {
   const [privacyMode, setPrivacyMode] = useState(() => {
     try { return sessionStorage.getItem("saha-privacy-mode") === "true"; } catch { return false; }
   });
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const startY = useRef<number | null>(null);
   const edgeStartX = useRef<number | null>(null);
+  useEffect(() => {
+    const update = () => setShowScrollTop(window.scrollY > 720);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => setKeyboardOpen(window.innerHeight - viewport.height > 140);
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); };
+  }, []);
   // Keep route shells light: loading every large record set on every screen
   // starves the main thread when a drawer or input is opened.
   const jobs = useRecords("job", !minimalShell && ["/panel", "/isler", "/yevmiye"].some((prefix) => path.startsWith(prefix)));
@@ -496,6 +513,8 @@ export function AppShell() {
         )}
       </main>
 
+      {showScrollTop && <Button type="button" variant="secondary" size="icon" aria-label={t("Yukarı çık")} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} className="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] right-4 z-30 size-11 rounded-full border bg-background/90 shadow-lg backdrop-blur transition duration-200 hover:-translate-y-0.5"><ArrowUp className="size-4"/></Button>}
+
       {isUsta && mobileQuickAdd && path !== "/ayarlar" && <div className="speed-dial fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 lg:bottom-5">
         {quickMenuOpen && <><button type="button" aria-label="Hızlı menüyü kapat" className="speed-dial-backdrop fixed inset-0 -z-10" onClick={() => setQuickMenuOpen(false)}/><div className="speed-dial-actions absolute bottom-[4.4rem] right-0 flex w-52 flex-col gap-2">
           <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); window.dispatchEvent(new Event("saha-request-job-form")); }} className="speed-dial-item"><HardHat className="size-4"/>Yeni iş başlat</button>
@@ -514,7 +533,7 @@ export function AppShell() {
         }} className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform duration-300 active:scale-95"><Plus className={`size-6 transition-transform duration-300 ${quickMenuOpen ? "rotate-45" : ""}`} /></Button>
       </div>}
 
-      <nav className="safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 shadow-2xl backdrop-blur-xl lg:hidden">
+      <nav className={cn("safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 shadow-2xl backdrop-blur-xl transition-transform duration-200 lg:hidden", keyboardOpen && "translate-y-full pointer-events-none")}>
         <div className="mx-auto grid max-w-xl grid-cols-6">
           {mobileNav.filter((target) => canUseModule(target)).map((target) => {
             const n = MOBILE_NAV_OPTIONS.find((item) => item.to === target)!;

@@ -11,6 +11,7 @@ import { parseVoiceJob } from "@/lib/voice-job";
 import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
 import { supabase } from "@/integrations/supabase/client";
 import { useBusinessProfile } from "@/lib/work-profile-context";
+import { findSensitiveText } from "@/lib/security/sensitiveText";
 
 type Scope = "work" | "customers" | "finance" | "debt" | "equipment" | "attendance";
 type HubTab = { id: Scope; label: string; icon: typeof BriefcaseBusiness; route: string; summary: string; prompts: string[] };
@@ -181,6 +182,8 @@ export function AiOrbitalHub() {
   function sendQuestion(raw: string) {
     const question = raw.trim();
     if (!question || pending) return;
+    const sensitive = findSensitiveText(question);
+    if (geminiMode && sensitive.length && !window.confirm(`Mesajda ${sensitive.join(" ve ")} olabilir. Gemini modunda içerik harici AI sağlayıcısına gönderilir. Yine de göndermek istiyor musunuz?`)) return;
     setDraft("");
     setMessages((current) => [...current, { id: Date.now(), role: "user", text: question }]);
     const questionScope = classify(question);
