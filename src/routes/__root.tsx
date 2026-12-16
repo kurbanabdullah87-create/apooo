@@ -6,7 +6,6 @@ import {
   createRootRouteWithContext,
   useRouter,
   HeadContent,
-  Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
@@ -175,17 +174,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+/**
+ * The app is a client-only SPA mounted with createRoot(#root) (see native-main.tsx).
+ * Never render <html>, <head> or <body> here: React 19 treats them as singletons, and
+ * when they live inside a createRoot container React's document-level event dispatch
+ * (used for `selectionchange`, i.e. every focused text input) loops forever and
+ * freezes the tab. <html lang/class> already comes from index.html.
+ */
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="tr" className="dark">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        {children}
-        <Scripts />
-      </body>
-    </html>
+    <>
+      <HeadContent />
+      {children}
+    </>
   );
 }
 
