@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,11 +31,12 @@ function formattedIban(value: string) {
 }
 
 export function IbanInput({ value, onChange, id = "iban" }: { value: string; onChange: (value: string) => void; id?: string }) {
+  const [pasted, setPasted] = useState(false);
   const normalized = normalizeIban(value);
   const valid = useMemo(() => normalized.length === 26 && isValidTurkishIban(normalized), [normalized]);
   const bank = normalized.startsWith("TR") ? BANKS[normalized.slice(4, 9)] : undefined;
   return <div className="space-y-2">
-    <div className="flex gap-2"><Input id={id} inputMode="text" autoCapitalize="characters" autoComplete="off" maxLength={32} value={formattedIban(value)} onChange={(event) => onChange(normalizeIban(event.target.value).slice(0, 26))} placeholder="TR00 0000 0000 0000 0000 0000 00" aria-invalid={normalized.length > 0 && normalized.length === 26 && !valid} aria-describedby={`${id}-hint`}/><Button type="button" variant="outline" size="icon" aria-label="IBAN'ı kopyala" disabled={!valid} onClick={() => void navigator.clipboard.writeText(normalized).then(() => toast.success("IBAN kopyalandı")).catch(() => toast.error("Panoya kopyalanamadı"))}><Copy className="size-4"/></Button></div>
+    <div className="flex gap-2"><Input id={id} inputMode="text" autoCapitalize="characters" autoComplete="off" maxLength={32} value={formattedIban(value)} onChange={(event) => onChange(normalizeIban(event.target.value).slice(0, 26))} onPaste={() => { setPasted(true); window.setTimeout(() => setPasted(false), 750); }} className={pasted && valid ? "border-emerald-500 ring-2 ring-emerald-500/20 transition-colors" : "transition-colors"} placeholder="TR00 0000 0000 0000 0000 0000 00" aria-invalid={normalized.length > 0 && normalized.length === 26 && !valid} aria-describedby={`${id}-hint`}/><Button type="button" variant="outline" size="icon" aria-label="IBAN'ı kopyala" disabled={!valid} onClick={() => void navigator.clipboard.writeText(normalized).then(() => toast.success("IBAN kopyalandı")).catch(() => toast.error("Panoya kopyalanamadı"))}><Copy className="size-4"/></Button></div>
     <p id={`${id}-hint`} aria-live="polite" className={`text-xs ${valid ? "text-success" : normalized.length === 26 ? "text-destructive" : "text-muted-foreground"}`}>{normalized.length === 0 ? "TR IBAN 26 karakter olmalı; boşluklar otomatik biçimlenir." : normalized.length < 26 ? `${normalized.length}/26 karakter` : valid ? `IBAN checksum doğru${bank ? ` · ${bank}` : ""}` : "IBAN geçersiz · ülke, uzunluk veya MOD-97 kontrolü başarısız"}</p>
   </div>;
 }
