@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export type ProviderRates = {
   lastUpdatedAt: string;
   fetchedAt: string;
@@ -13,6 +15,11 @@ export type ProviderRates = {
 const CACHE_KEY = "saha.market-rates.v2";
 const CACHE_TTL = 60 * 60_000;
 type SavedRates = { value: ProviderRates; savedAt: number };
+const rateRowsSchema = z.array(z.object({
+  date: z.string().optional(),
+  quote: z.enum(["TRY", "EUR", "GBP", "CHF"]),
+  rate: z.number().finite().positive().max(1_000_000),
+})).min(1);
 let cache: SavedRates | null = null;
 let pending: Promise<ProviderRates> | undefined;
 
@@ -46,10 +53,10 @@ export async function getLiveCurrencyRates(): Promise<ProviderRates> {
         headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000), cache: "no-store",
       });
       if (!response.ok) throw new Error(`Günlük kur kaynağı yanıt vermedi (${response.status}).`);
-      const rows = await response.json() as Array<{ date?: unknown; quote?: unknown; rate?: unknown }>;
-      const rates = Object.fromEntries(rows.flatMap((row) => typeof row.quote === "string" && typeof row.rate === "number" && Number.isFinite(row.rate) && row.rate > 0 ? [[row.quote, row.rate]] : []));
-      const date = rows.find((row) => typeof row.date === "string")?.date;
-      if (!Object.keys(rates).length || typeof date !== "string") throw new Error("Kur kaynağından geçerli veri alınamadı.");
+      const rows = rateRowsSchema.parse(await response.json());
+      const rates = Object.fromEntries(rows.map((row) => [row.quote, row.rate]));
+      const date = rows.find((row) => row.date)?.date;
+      if (!Object.keys(rates).length || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))) throw new Error("Kur kaynağından geçerli veri alınamadı.");
       rates.USD = 1;
       return save({ lastUpdatedAt: date, fetchedAt: new Date().toISOString(), updateIntervalSeconds: 86_400, provider: "Frankfurter", dataType: "daily_reference_blend", isStale: false, base: "USD", rates });
     } catch (error) {
