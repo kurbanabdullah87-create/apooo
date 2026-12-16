@@ -1139,6 +1139,9 @@ body, header.sticky.top-0, .app-workspace .border.bg-card, .app-workspace input,
 }
 @keyframes empty-state-float { 50% { transform: translate3d(0,-3px,0); } }
 .dashboard-empty-icon { animation: empty-state-float 6s ease-in-out infinite; }
+.app-empty-enter { animation: app-empty-enter 220ms ease-out both; }
+@keyframes app-empty-enter { from { opacity: 0; transform: translate3d(0,5px,0) scale(.99); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
 @media (hover: none) and (prefers-reduced-motion: no-preference) {
   .app-workspace :is(section, article).border.bg-card:active { filter: brightness(.97); transform: scale(.988); }
 }
+@media (prefers-reduced-motion: reduce) { .app-empty-enter { animation: none !important; } }

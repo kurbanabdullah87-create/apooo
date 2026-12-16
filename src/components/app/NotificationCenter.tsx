@@ -1,9 +1,10 @@
 import { getAppLocale } from "@/lib/locale";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, Bell, CalendarClock, CheckCheck, HandCoins, Timer, Wrench, X } from "lucide-react";
+import { AlertTriangle, Bell, CalendarClock, CheckCheck, HandCoins, Timer, Wrench } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useMe } from "@/hooks/use-me";
 import { useCustomers, useTransactions } from "@/lib/data";
 import { formatTL, overdueAmount, todayISO } from "@/lib/finance";
@@ -17,12 +18,6 @@ export function NotificationCenter() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [markingRead, setMarkingRead] = useState<string | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [open]);
   // This component is mounted in the global app shell. Load its potentially
   // large business datasets only when the user actually opens notifications.
   const customers = useCustomers(open);
@@ -162,18 +157,13 @@ export function NotificationCenter() {
   };
 
   return (
-    <>
-      <Button variant="ghost" size="icon" className="relative" aria-label={`Bildirimler${unread.length ? `, ${unread.length} yeni` : ""}`} title="Bildirim merkezi" onClick={() => setOpen(true)}>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild><Button variant="ghost" size="icon" className="relative" aria-label={`Bildirimler${unread.length ? `, ${unread.length} yeni` : ""}`} title="Bildirim merkezi">
         <Bell className={`size-5 ${unread.length ? "notification-bell-unread" : ""}`} />
         {unread.length > 0 && <span className="absolute right-0.5 top-0.5 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-none text-destructive-foreground">{unread.length > 9 ? "9+" : unread.length}</span>}
-      </Button>
-      {open && <div className="app-dialog-backdrop fixed inset-0 z-[80] flex justify-end bg-black/55" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-        <section role="dialog" aria-modal="true" aria-label="Bildirim merkezi" className="app-dialog-panel relative h-full w-[min(92vw,390px)] overflow-y-auto border-l bg-background p-6 text-foreground shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
-          <header className="pr-10 text-left">
-            <h2 className="text-lg font-semibold">Bildirim merkezi</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Geciken alacak, ekipman bakımı ve saha hatırlatmaları.</p>
-          </header>
-          <button type="button" aria-label="Kapat" onClick={() => setOpen(false)} className="absolute right-4 top-4 grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><X className="size-4"/></button>
+      </Button></SheetTrigger>
+      <SheetContent side="right" className="h-full w-[min(92vw,390px)] max-w-none overflow-y-auto p-6 text-foreground">
+          <SheetHeader className="pr-10 text-left"><SheetTitle>Bildirim merkezi</SheetTitle><SheetDescription>Geciken alacak, ekipman bakımı ve saha hatırlatmaları.</SheetDescription></SheetHeader>
           <p className="mt-3 rounded-xl bg-secondary/70 p-3 text-xs leading-5 text-muted-foreground">Bu uyarılar uygulamadaki kayıtlarından üretilir ve okundu bilgisi bu cihazda saklanır.</p>
           {unread.length > 0 && <Button variant="ghost" size="sm" className="mt-3" onClick={markAllRead}><CheckCheck className="size-4"/>Tümünü okundu işaretle</Button>}
           <div className="mt-3 space-y-2">
@@ -184,10 +174,9 @@ export function NotificationCenter() {
                 <span className="min-w-0"><span className="block text-sm font-semibold">{notice.title}</span><span className="mt-1 block text-xs text-muted-foreground">{notice.detail}</span></span>
               </button>;
             })}
-            {unread.length === 0 && <div className="rounded-2xl border border-dashed p-8 text-center"><CheckCheck className="mx-auto size-7 text-emerald-500"/><p className="mt-2 text-sm font-medium">Yeni bildirim yok</p><p className="mt-1 text-xs text-muted-foreground">Önemli bir durum oluştuğunda burada gösterilir.</p></div>}
+            {unread.length === 0 && <div className="app-empty-enter rounded-2xl border border-dashed p-8 text-center"><CheckCheck className="mx-auto size-7 text-emerald-500"/><p className="mt-2 text-sm font-medium">Her şey güncel</p><p className="mt-1 text-xs text-muted-foreground">Önemli bir durum oluştuğunda burada gösterilir.</p></div>}
           </div>
-        </section>
-      </div>}
-    </>
+      </SheetContent>
+    </Sheet>
   );
 }
