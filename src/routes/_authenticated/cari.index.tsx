@@ -111,7 +111,7 @@ export function CariList() {
         <div className={view === "grid2" ? "grid grid-cols-1 gap-2 sm:grid-cols-2" : view === "grid3" ? "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" : "space-y-2"}>
           {rows.slice(0, visibleLimit).map(({ c, balance, overdue, silentDays, segment }) => (
             <SwipeRow key={c.id} onDelete={() => del(c.id, `${c.name} silindi`)}>
-              <Link to="/cari/$id" params={{ id: c.id }} className={`group flex h-full transition hover:border-primary/35 hover:bg-primary/[0.025] ${view === "grid2" || view === "grid3" ? "min-h-48 flex-col items-center justify-center gap-2 rounded-2xl border bg-card p-4 text-center hover:-translate-y-0.5 hover:shadow-md" : view === "compact" ? "min-h-10 items-center gap-2 px-3 py-1.5" : "items-center gap-3 p-4"}`}>
+              <Link to="/cari/$id" params={{ id: c.id }} className={`group flex h-full transition hover:border-primary/35 hover:bg-primary/[0.025] ${view === "grid2" || view === "grid3" ? "min-h-48 flex-col items-center justify-center gap-2 rounded-2xl border bg-card p-4 text-center hover:-translate-y-0.5 hover:shadow-md" : view === "compact" ? "min-h-10 items-center gap-2 px-3 py-1.5" : `items-center gap-3 rounded-2xl border-l-4 p-4 ${balance > 0 ? "border-l-amber-500" : balance < 0 ? "border-l-emerald-500" : "border-l-muted"}`} `}>
                 <CustomerAvatar name={c.name} className={view === "grid2" || view === "grid3" ? "size-14 text-lg" : view === "compact" ? "size-7 text-[10px]" : "size-10"}/>
                 <div className={`min-w-0 ${view === "grid2" || view === "grid3" ? "w-full" : "flex-1"}`}>
                   <div className="truncate font-medium">{c.name}</div>

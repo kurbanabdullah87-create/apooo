@@ -20,7 +20,7 @@ export function sanitizeText(value: unknown): string {
 
 export function safeJsonParse<T = unknown>(raw: string): T {
   return JSON.parse(raw, (key: string, value: unknown) => {
-    if (key === "__proto__" || key === "constructor") return undefined;
+    if (key === "__proto__" || key === "constructor" || key === "prototype") return undefined;
     return typeof value === "string" ? sanitizeText(value) : value;
   }) as T;
 }
