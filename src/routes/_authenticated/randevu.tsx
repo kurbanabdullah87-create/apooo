@@ -224,6 +224,7 @@ function Appointments() {
   async function submitAppointment() {
     if (!edit) return;
     const p = edit.payload;
+    if (String(p.title ?? "").length > 500 || String(p.notes ?? "").length > 500) return void toast.error("Konu ve not en fazla 500 karakter olabilir");
     if (!norm(p.name)) return void toast.error("İsim gerekli");
     const hoursJson = String(profile?.working_hours_json ?? "");
     if (hoursJson) {
@@ -543,7 +544,7 @@ function Appointments() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="ap-title">Konu</Label>
-              <Input id="ap-title" value={String(edit.payload.title ?? "")} onChange={(e) => upd("title", e.target.value)} />
+              <Input id="ap-title" maxLength={500} value={String(edit.payload.title ?? "")} onChange={(e) => upd("title", e.target.value)} />
             </div>
             <div className="space-y-2"><Label htmlFor="ap-price">Tahmini iş tutarı (₺)</Label><Input id="ap-price" type="number" min="0" step="0.01" value={String(edit.payload.price ?? "")} onChange={(e) => upd("price", e.target.value)}/></div>
             <label className="flex min-h-12 items-center gap-3 rounded-xl border px-3"><input type="checkbox" checked={edit.payload.outdoor === true} onChange={(e) => setEdit((current) => current && ({ ...current, payload: { ...current.payload, outdoor: e.target.checked } }))}/><span className="text-sm">Açık alan randevusu</span></label>
@@ -568,7 +569,7 @@ function Appointments() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="ap-notes">Not</Label>
-              <Input id="ap-notes" value={String(edit.payload.notes ?? "")} onChange={(e) => upd("notes", e.target.value)} />
+              <Input id="ap-notes" maxLength={500} value={String(edit.payload.notes ?? "")} onChange={(e) => upd("notes", e.target.value)} />
             </div>
           </>
         )}

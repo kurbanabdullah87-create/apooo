@@ -62,7 +62,16 @@ const MAX_SERIALIZED_LENGTH = 2000;
 // `{ message, code, details }`), which String() reduces to "[object ...]".
 function describeThrown(error: unknown): string {
   if (error instanceof Response) {
-    return `Response ${error.status}${error.url ? ` at ${error.url}` : ""}`;
+    let safeUrl = "";
+    if (error.url) {
+      try {
+        const url = new URL(error.url);
+        safeUrl = ` at ${url.origin}${url.pathname}`;
+      } catch {
+        safeUrl = "";
+      }
+    }
+    return `Response ${error.status}${safeUrl}`;
   }
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
