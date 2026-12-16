@@ -149,8 +149,10 @@ export function AppShell() {
   });
   const startY = useRef<number | null>(null);
   const edgeStartX = useRef<number | null>(null);
-  const jobs = useRecords("job", !minimalShell);
-  const settings = useRecords("settings", !minimalShell);
+  // Keep route shells light: loading every large record set on every screen
+  // starves the main thread when a drawer or input is opened.
+  const jobs = useRecords("job", !minimalShell && ["/panel", "/isler", "/yevmiye"].some((prefix) => path.startsWith(prefix)));
+  const settings = useRecords("settings", !minimalShell && path === "/ayarlar");
   const [mobileNav, setMobileNav] = useState<MobileNavPath[]>(readMobileNav);
   const [toolbarPosition, setToolbarPosition] = useState<ToolbarPosition>(() => {
     try { const value = localStorage.getItem("saha-toolbar-position"); return value === "bottom" || value === "left" || value === "right" ? value : "top"; } catch { return "top"; }
@@ -162,7 +164,7 @@ export function AppShell() {
     setAddOpen(open);
     if (!open) setQuickAddKind(null);
   }, []);
-  const customers = useCustomers(!minimalShell);
+  const customers = useCustomers(!minimalShell && ["/panel", "/isler", "/cari"].some((prefix) => path.startsWith(prefix)));
   const openToday = useMemo(() => {
     if (minimalShell) return [];
     const today = new Date().toLocaleDateString("sv-SE");
