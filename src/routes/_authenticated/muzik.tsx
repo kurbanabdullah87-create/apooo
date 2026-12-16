@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { pageHead } from "@/lib/work";
 import { toast } from "sonner";
 import { feedback } from "@/utils/feedback";
+import { ExternalMusicEmbed } from "@/components/app/ExternalMusicEmbed";
 
 export const Route = createFileRoute("/_authenticated/muzik")({
   head: () => pageHead("Müzik", "Cihazındaki parçalar için özel çalma listesi."),
@@ -167,7 +168,8 @@ function MusicPage() {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-1"><button type="button" aria-label="Karışık çalma" aria-pressed={shuffle} onClick={() => setShuffle((value) => !value)} className={`grid size-9 place-items-center rounded-xl transition ${shuffle ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-white/10"}`}><Shuffle className="size-4"/></button><Button type="button" variant="ghost" size="icon" aria-label="Önceki parça" disabled={tracks.findIndex((track) => track.id === current?.id) <= 0} onClick={() => stepTrack(-1)}><SkipBack className="size-4"/></Button><Button type="button" size="icon" className="music-play-button size-12 rounded-full shadow-lg shadow-primary/20" aria-label={playing ? "Duraklat" : "Oynat"} disabled={!current} onClick={() => { setPlaying((value) => !value); feedback.toggle(); }}>{playing ? <Pause className="size-5"/> : <Play className="ml-0.5 size-5"/>}</Button><Button type="button" variant="ghost" size="icon" aria-label="Sonraki parça" disabled={tracks.findIndex((track) => track.id === current?.id) < 0 || tracks.findIndex((track) => track.id === current?.id) >= tracks.length - 1} onClick={() => stepTrack(1)}><SkipForward className="size-4"/></Button><button type="button" aria-label="Tekrarla" aria-pressed={repeat} onClick={() => setRepeat((value) => !value)} className={`grid size-9 place-items-center rounded-xl transition ${repeat ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-white/10"}`}><Repeat className="size-4"/></button></div><label className="flex min-w-28 flex-1 items-center gap-2 sm:max-w-36"><Volume2 className="size-4 text-muted-foreground"/><input aria-label="Ses seviyesi" className="music-progress h-1 w-full cursor-pointer" type="range" min={0} max={1} step={0.01} value={volume} onChange={(event) => setVolume(Number(event.target.value))}/></label></div>
         </div>
       </div>
-      <p className="text-[11px] text-muted-foreground">Bu oynatıcı Spotify/YouTube Music hesaplarına bağlanmaz; yalnızca senin seçtiğin yerel ses dosyalarını çalar.</p>
+      <ExternalMusicEmbed />
+      <p className="text-[11px] text-muted-foreground">Yerel dosyalarla servis oynatıcıları ayrıdır; dinleme özeti yalnızca yerel dosyalara dayanır.</p>
     </section>
   </main>;
 }
