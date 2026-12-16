@@ -21,6 +21,8 @@ export function CodeScanner({
     let control: IScannerControls | undefined;
     let stopped = false;
     const reader = new BrowserMultiFormatReader();
+    const stopWhenHidden = () => { if (document.visibilityState === "hidden") { control?.stop(); onCloseRef.current(); } };
+    document.addEventListener("visibilitychange", stopWhenHidden);
     if (video.current)
       reader
         .decodeFromVideoDevice(undefined, video.current, (result) => {
@@ -50,6 +52,7 @@ export function CodeScanner({
         });
     return () => {
       stopped = true;
+      document.removeEventListener("visibilitychange", stopWhenHidden);
       control?.stop();
     };
   }, [cameraAllowed]);

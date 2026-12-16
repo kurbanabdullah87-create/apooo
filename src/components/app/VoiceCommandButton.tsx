@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,11 @@ export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => 
   const recognition = useRef<Recognition | null>(null);
   const speechWindow = window as Window & { SpeechRecognition?: RecognitionConstructor; webkitSpeechRecognition?: RecognitionConstructor };
   const RecognitionCtor = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+  useEffect(() => {
+    const stopWhenHidden = () => { if (document.visibilityState === "hidden") { try { recognition.current?.stop(); } catch { /* Recognition may have ended already. */ } } };
+    document.addEventListener("visibilitychange", stopWhenHidden);
+    return () => document.removeEventListener("visibilitychange", stopWhenHidden);
+  }, []);
   if (!RecognitionCtor) return null;
 
   function run(raw: string) {

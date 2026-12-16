@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,11 @@ export function VoiceNoteButton({ onText }: { onText: (text: string) => void }) 
   const [on, setOn] = useState(false);
   const [consented, setConsented] = useState(false);
   const [showDisclosure, setShowDisclosure] = useState(false);
+  useEffect(() => {
+    const stopWhenHidden = () => { if (document.visibilityState === "hidden") { try { rec.current?.stop(); } catch { /* Recognition may have ended already. */ } } };
+    document.addEventListener("visibilitychange", stopWhenHidden);
+    return () => document.removeEventListener("visibilitychange", stopWhenHidden);
+  }, []);
   if (!Ctor) return null;
 
   function startListening() {
