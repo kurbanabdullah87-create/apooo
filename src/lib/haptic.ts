@@ -9,13 +9,8 @@ export function haptic(ms: number | number[] = 12) {
     try { void Haptics.impact({ style }).catch(() => undefined); } catch { /* Haptics must never block a button action. */ }
     return;
   }
-  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-    try {
-      navigator.vibrate(ms);
-    } catch {
-      /* ignore */
-    }
-  }
+  // Web vibration is not required for the Vercel app and can block/serialize
+  // input handling on some Android WebViews. Keep feedback native-only.
 }
 
 export namespace haptic {
