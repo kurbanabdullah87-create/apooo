@@ -23,10 +23,10 @@ const badgeVariants = cva(
 );
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
+  extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> { ping?: boolean }
 
-function Badge({ className, variant, ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+function Badge({ className, variant, ping = false, children, ...props }: BadgeProps) {
+  return <div className={cn(badgeVariants({ variant }), ping && "badge-with-ping relative gap-1.5", className)} {...props}>{ping && <span aria-hidden="true" className="badge-ping-dot"/>}{children}</div>;
 }
 
 export { Badge, badgeVariants };
