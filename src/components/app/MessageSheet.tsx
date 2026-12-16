@@ -52,7 +52,8 @@ export function MessageSheet({
               </button>
             ))}
           </div>
-          <Textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Bir şablon seçin veya yazın" />
+          <Textarea rows={6} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Bir şablon seçin veya yazın" aria-describedby="message-length" />
+          <p id="message-length" className="-mt-3 text-right text-[10px] text-muted-foreground">{text.length}/4000</p>
           {text && <div className="message-preview rounded-2xl border bg-secondary/45 p-3"><p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Mesaj önizlemesi</p><p className="whitespace-pre-wrap text-sm leading-6">{text}</p><Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => void navigator.clipboard.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }).catch(() => setCopied(false))}>{copied ? <Check className="copy-morph"/> : <Copy/>}{copied ? "Kopyalandı" : "Mesajı kopyala"}</Button></div>}
           <p className="text-xs text-muted-foreground">Köşeli parantezde kalan alanları göndermeden önce düzenleyin.</p>
           <div className="grid grid-cols-2 gap-3">

@@ -40,12 +40,14 @@ export const DEFAULT_TEMPLATES: { title: string; body: string }[] = [
   { title: "Yeni Yıl Kutlaması", body: "Merhaba [Müşteri Adı], yeni yılınız kutlu olsun. Sağlık ve bereket dolu bir yıl dilerim." },
 ];
 
+const MAX_MESSAGE_LENGTH = 4_000;
+
 /** Replaces [Var] placeholders. Unknown/empty variables are left as-is so the user notices. */
 export function fillTemplate(body: string, vars: Partial<Record<string, string>>) {
-  return body.replace(/\[([^\]]+)\]/g, (m, key: string) => {
+  return body.slice(0, MAX_MESSAGE_LENGTH).replace(/\[([^\]]+)\]/g, (m, key: string) => {
     const v = vars[key.trim()];
     return v !== undefined && v !== "" ? v : m;
-  });
+  }).slice(0, MAX_MESSAGE_LENGTH);
 }
 
 export function normalizePhone(phone: string) {
@@ -56,7 +58,7 @@ export function normalizePhone(phone: string) {
 }
 
 export function whatsappLink(phone: string, text: string) {
-  return `https://wa.me/${normalizePhone(phone)}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${normalizePhone(phone).slice(0, 15)}?text=${encodeURIComponent(text.slice(0, MAX_MESSAGE_LENGTH))}`;
 }
 
 /** Reuse one named WhatsApp window instead of opening a new tab on every tap. */
@@ -73,5 +75,5 @@ export function openWhatsApp(phone: string, text: string) {
 }
 
 export function smsLink(phone: string, text: string) {
-  return `sms:+${normalizePhone(phone)}?body=${encodeURIComponent(text)}`;
+  return `sms:+${normalizePhone(phone).slice(0, 15)}?body=${encodeURIComponent(text.slice(0, MAX_MESSAGE_LENGTH))}`;
 }
