@@ -1120,6 +1120,18 @@ svg.lucide { stroke-width: 1.75; }
 .modal-scroll-area::before { top: 0; margin-bottom: -8px; background: linear-gradient(var(--background), transparent); }
 .modal-scroll-area::after { bottom: 0; margin-top: -8px; background: linear-gradient(transparent, var(--background)); }
 .app-workspace :is(input:not([type="checkbox"]), textarea, select) { transition: border-color 150ms ease-out, box-shadow 150ms ease-out; }
+.app-workspace [role="tablist"] > [role="tab"] { position: relative; transition: color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
+.app-workspace [role="tablist"] > [role="tab"]::after { position: absolute; right: .75rem; bottom: 0; left: .75rem; height: 2px; border-radius: 999px; background: var(--primary); content: ""; opacity: 0; transform: scaleX(.55); transition: opacity 180ms ease, transform 220ms cubic-bezier(.22,1,.36,1); }
+.app-workspace [role="tablist"] > [role="tab"][data-state="active"]::after { opacity: 1; transform: scaleX(1); }
+.app-workspace [data-status-pill], .app-workspace .status-pill { display: inline-flex; align-items: center; gap: .375rem; }
+.app-workspace .chart-card-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.app-workspace .chart-card-header > button { display: inline-flex; width: 2rem; height: 2rem; flex: 0 0 2rem; align-items: center; justify-content: center; border-radius: 999px; }
+.app-workspace .scroll-edge-mask { mask-image: linear-gradient(to bottom, transparent, #000 1rem, #000 calc(100% - 1rem), transparent); }
+body, header.sticky.top-0, .app-workspace .border.bg-card, .app-workspace input, .app-workspace textarea, .app-workspace select { transition: color 280ms ease, background-color 280ms ease, border-color 280ms ease, box-shadow 180ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .app-workspace [role="tablist"] > [role="tab"], .app-workspace [role="tablist"] > [role="tab"]::after,
+  body, header.sticky.top-0, .app-workspace .border.bg-card { transition-duration: 0ms; }
+}
 @keyframes empty-state-float { 50% { transform: translate3d(0,-3px,0); } }
 .dashboard-empty-icon { animation: empty-state-float 6s ease-in-out infinite; }
 @media (hover: none) and (prefers-reduced-motion: no-preference) {

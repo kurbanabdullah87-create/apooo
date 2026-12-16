@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Check, Loader2, LockKeyhole, Mail, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -71,11 +71,27 @@ function AuthPage() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+  const showPasswordRef = useRef(false);
+  const setPasswordVisibility = (visible: boolean) => { showPasswordRef.current = visible; setShowPassword(visible); };
   const [loginCooldown, setLoginCooldown] = useState(0);
   const [remember, setRemember] = useState(getRememberMe);
   const [busy, setBusy] = useState(false);
   const [confirmationSent, setConfirmationSent] = useState(false);
   const [resetEmailSent, setResetEmailSent] = useState(false);
+  useEffect(() => {
+    const input = passwordInputRef.current;
+    if (!input) return;
+    const observer = new MutationObserver(() => {
+      if (input.type === "text" && !showPasswordRef.current) {
+        input.type = "password";
+        input.value = "";
+        setPassword("");
+      }
+    });
+    observer.observe(input, { attributes: true, attributeFilter: ["type"] });
+    return () => observer.disconnect();
+  }, [mode, resetMode]);
   useEffect(() => {
     if (mode !== "login" || resetMode) return;
     const read = () => {
@@ -171,7 +187,7 @@ function AuthPage() {
 
     const submittedPassword = password;
     setPassword("");
-    setShowPassword(false);
+    setPasswordVisibility(false);
     setBusy(true);
     setRememberMe(remember);
     try {
@@ -198,7 +214,7 @@ function AuthPage() {
         if (error) throw error;
         localStorage.removeItem(attemptKey);
         setPassword("");
-        setShowPassword(false);
+        setPasswordVisibility(false);
         await navigate({ to: "/panel", replace: true });
       }
     } catch (error) {
@@ -206,7 +222,7 @@ function AuthPage() {
         const message = error instanceof Error ? error.message.toLocaleLowerCase("en-US") : "";
         const rateLimited = error !== null && typeof error === "object" && "status" in error && Number(error.status) === 429;
         setPassword("");
-        setShowPassword(false);
+        setPasswordVisibility(false);
         if (!rateLimited && /invalid login credentials|invalid_grant|email not confirmed/.test(message)) {
           try {
             const previous = safeJsonParse<{ failures?: number } | null>(localStorage.getItem(attemptKey) || "null");
@@ -224,7 +240,7 @@ function AuthPage() {
         }
       } else {
         setPassword("");
-        setShowPassword(false);
+        setPasswordVisibility(false);
         toast.error("Hesap oluşturulamadı. E-posta adresini ve bilgilerini kontrol et.");
       }
     } finally {
@@ -317,7 +333,7 @@ function AuthPage() {
                     <div className="space-y-2"><Label htmlFor="last-name">{t("Soyad")}</Label><Input id="last-name" autoComplete="family-name" maxLength={80} value={lastName} onChange={(e) => setLastName(e.target.value)} required className="h-12 rounded-xl border-white/10 bg-black/20 focus-visible:ring-primary/40"/></div>
                   </div>}
                   <div className="space-y-2"><Label htmlFor="email">{t(legacy && mode === "login" && !resetMode ? "Eski kullanıcı adı" : "E-posta adresi")}</Label><div className="relative"><Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input id="email" type={mode === "signup" || resetMode ? "email" : "text"} inputMode={legacy && !resetMode ? "text" : "email"} autoCapitalize="none" autoComplete={mode === "login" ? "username" : "email"} placeholder={legacy && mode === "login" && !resetMode ? t("eski kullanıcı adın") : "adiniz@gmail.com"} maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} required className="h-12 rounded-xl border-white/10 bg-black/20 pl-11 focus-visible:ring-primary/40"/></div></div>
-                  {!resetMode && <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="password">{t("Şifre")}</Label>{mode === "signup" && <span className="text-[11px] text-muted-foreground">{t("En az 12 karakter")}</span>}</div><div className="relative"><LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input id="password" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "signup" ? 12 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} required className="h-12 rounded-xl border-white/10 bg-black/20 pl-11 pr-11 focus-visible:ring-primary/40"/><button type="button" aria-label={t(showPassword ? "Şifreyi gizle" : "Şifreyi göster")} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)} className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-white/[0.07] hover:text-foreground">{showPassword ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</button></div></div>}
+                  {!resetMode && <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="password">{t("Şifre")}</Label>{mode === "signup" && <span className="text-[11px] text-muted-foreground">{t("En az 12 karakter")}</span>}</div><div className="relative"><LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input ref={passwordInputRef} id="password" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "signup" ? 12 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} required className="h-12 rounded-xl border-white/10 bg-black/20 pl-11 pr-11 focus-visible:ring-primary/40"/><button type="button" aria-label={t(showPassword ? "Şifreyi gizle" : "Şifreyi göster")} aria-pressed={showPassword} onClick={() => setPasswordVisibility(!showPasswordRef.current)} className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-white/[0.07] hover:text-foreground">{showPassword ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</button></div></div>}
                   {!resetMode && mode === "login" && !legacy && <button type="button" onClick={() => setResetMode(true)} className="-mt-1 text-left text-xs font-medium text-primary hover:underline">{t("Şifremi unuttum")}</button>}
                   {!resetMode && mode === "signup" && <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs leading-relaxed"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={acceptedPrivacy} onChange={(event) => setAcceptedPrivacy(event.target.checked)} required/><span><Link to="/gizlilik" className="font-semibold text-primary underline">KVKK aydınlatma metnini</Link> okudum; gerekli veri işleme hakkında bilgilendirildim.</span></label><label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required/><span><Link to="/kullanim-sartlari" className="font-semibold text-primary underline">Kullanım şartlarını</Link> kabul ediyorum.</span></label></div>}
                   {!resetMode && <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 text-sm transition-colors ${remember ? "border-primary/30 bg-primary/[0.07]" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.045]"}`}><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)}/><span className="min-w-0 flex-1 font-medium">{t("Beni hatırla")}</span></label>}

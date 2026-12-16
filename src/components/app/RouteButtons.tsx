@@ -13,8 +13,8 @@ export function RouteButtons({ p }: { p: Payload }) {
   const Icon = c ? Navigation : MapPin;
   return (
     <div className="flex gap-2">
-      <Button asChild size="sm" variant="outline"><a href={google} target="_blank" rel="noreferrer"><Icon />{c ? "Rota · Google" : "Google"}</a></Button>
-      <Button asChild size="sm" variant="outline"><a href={yandex} target="_blank" rel="noreferrer"><Icon />{c ? "Rota · Yandex" : "Yandex"}</a></Button>
+      <Button asChild size="sm" variant="outline" className="group active:scale-95"><a href={google} target="_blank" rel="noreferrer"><Icon className="transition-transform duration-150 group-active:-translate-x-0.5" />{c ? "Rota · Google" : "Google"}</a></Button>
+      <Button asChild size="sm" variant="outline" className="group active:scale-95"><a href={yandex} target="_blank" rel="noreferrer"><Icon className="transition-transform duration-150 group-active:-translate-x-0.5" />{c ? "Rota · Yandex" : "Yandex"}</a></Button>
     </div>
   );
 }
