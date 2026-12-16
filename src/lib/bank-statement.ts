@@ -1,6 +1,14 @@
 import type { BankDirection } from "@/lib/bank";
 import { isPositiveAmount, isValidTurkishIban, sanitizeText } from "@/lib/security/appGuard";
 
+const MAX_STATEMENT_BYTES = 5 * 1024 * 1024;
+const MAX_STATEMENT_ROWS = 10_000;
+
+function validateStatementText(text: string) {
+  if (new TextEncoder().encode(text).byteLength > MAX_STATEMENT_BYTES) throw new Error("Ekstre dosyası en fazla 5 MB olabilir.");
+  if (text.includes("\0") || text.split(/\r\n|\r|\n/).length > MAX_STATEMENT_ROWS + 1) throw new Error("Ekstre biçimi veya satır sayısı desteklenmiyor.");
+}
+
 export interface ImportedBankMovement {
   direction: BankDirection;
   amount: number;
@@ -232,6 +240,7 @@ function parseQif(text: string): ImportedBankMovement[] {
 }
 
 export function parseBankStatement(fileName: string, text: string): ImportedBankMovement[] {
+  validateStatementText(text);
   const ext = fileName.toLocaleLowerCase("tr-TR").split(".").pop();
   if (ext === "ofx" || /<OFX[\s>]/i.test(text)) return parseOfx(text);
   if (ext === "qif" || /^!Type:/m.test(text)) return parseQif(text);
@@ -245,7 +254,14 @@ export function isSupportedBankStatement(fileName: string) {
 
 /** Extract selectable text from a bank statement PDF locally in the browser. */
 export async function parseBankStatementFile(file: File): Promise<ImportedBankMovement[]> {
-  if (!/\.pdf$/i.test(file.name)) return parseBankStatement(file.name, await file.text()).map((row) => ({ ...row, source_document_name: file.name.slice(0, 180) }));
+  if (file.size <= 0 || file.size > MAX_STATEMENT_BYTES) throw new Error("Ekstre dosyası 5 MB sınırını aşamaz.");
+  const extension = file.name.toLocaleLowerCase("tr-TR").split(".").pop() ?? "";
+  const allowedMimes: Record<string, string[]> = { csv: ["text/csv", "text/plain", "application/vnd.ms-excel"], tsv: ["text/tab-separated-values", "text/plain"], txt: ["text/plain"], ofx: ["application/x-ofx", "application/ofx", "text/plain"], qif: ["application/qif", "text/plain"], pdf: ["application/pdf"] };
+  if (file.type && !allowedMimes[extension]?.includes(file.type)) throw new Error("Dosya türü ve uzantısı uyuşmuyor.");
+  if (extension !== "pdf") {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+    return parseBankStatement(file.name, text).map((row) => ({ ...row, source_document_name: file.name.slice(0, 180) }));
+  }
   const [{ getDocument, GlobalWorkerOptions }, worker] = await Promise.all([
     import("pdfjs-dist"),
     import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
@@ -262,6 +278,7 @@ export async function parseBankStatementFile(file: File): Promise<ImportedBankMo
     const content = await page.getTextContent();
     for (const item of content.items) {
       if (!("str" in item) || !item.str.trim()) continue;
+      if (lines.length >= MAX_STATEMENT_ROWS * 10) { await pdf.cleanup(); throw new Error("Ekstre içeriği çok büyük."); }
       lines.push({ page: pageNumber, y: item.transform[5], x: item.transform[4], text: item.str.trim() });
     }
   }
@@ -281,6 +298,7 @@ export async function parseBankStatementFile(file: File): Promise<ImportedBankMo
   for (const group of grouped) {
     const text = group.parts.map((part) => part.text).join(" ").replace(/\s+/g, " ").trim();
     if (datePattern.test(text)) {
+      if (transactionLines.length >= MAX_STATEMENT_ROWS) { await pdf.cleanup(); throw new Error("Ekstre 10.000 satır sınırını aşıyor."); }
       transactionLines.push({ page: group.page, y: group.y, text });
       continue;
     }
@@ -309,6 +327,7 @@ export async function parseBankStatementFile(file: File): Promise<ImportedBankMo
       ? "outgoing"
       : incomingWords.test(normalizedLine) ? "incoming" : null;
     if (!direction) continue;
+    if (rows.length >= MAX_STATEMENT_ROWS) { await pdf.cleanup(); throw new Error("Ekstre 10.000 satır sınırını aşıyor."); }
     const sender = /(?:gönderen|gönderici|alıcı|karşı taraf|lehdar)\s*[:：-]\s*([^|;]+)/i.exec(line)?.[1]?.trim() ?? "";
     let description = line.replace(datePattern, " ");
     for (const amount of amounts) description = description.replace(amount.value, " ");

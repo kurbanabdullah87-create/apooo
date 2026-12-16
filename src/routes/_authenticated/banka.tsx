@@ -980,18 +980,12 @@ function BankPremium() {
       setStatementError("Şimdilik CSV, TSV, OFX, QIF veya TXT ekstre dosyaları destekleniyor. Banka uygulamasından bu biçimlerden biriyle dışa aktar.");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      setStatementError("Ekstre dosyası en fazla 8 MB olabilir.");
+    if (file.size > 5 * 1024 * 1024) {
+      setStatementError("Ekstre dosyası en fazla 5 MB olabilir.");
       return;
     }
     try {
-      let parsed: ImportedBankMovement[];
-      if (/\.pdf$/i.test(file.name)) parsed = await parseBankStatementFile(file);
-      else {
-        let text = await file.text();
-        if (text.includes("\uFFFD")) text = new TextDecoder("windows-1254").decode(await file.arrayBuffer());
-        parsed = parseBankStatement(file.name, text);
-      }
+      const parsed: ImportedBankMovement[] = await parseBankStatementFile(file);
       if (parsed.length === 0) {
         setStatementError("Dosyada tanınan işlem satırı bulunamadı. CSV dosyasında tarih, tutar ve açıklama sütunları olmalı; dosya değişmeden kalır.");
         return;
