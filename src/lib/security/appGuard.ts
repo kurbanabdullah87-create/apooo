@@ -4,6 +4,7 @@ const EVENT_ATTRIBUTE = /\bon[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
 // Intentional: remove non-printable input characters before persisting user text.
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+const INVISIBLE_DIRECTIONAL = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
 
 export function sanitizeText(value: unknown): string {
   return String(value ?? "")
@@ -12,6 +13,7 @@ export function sanitizeText(value: unknown): string {
     .replace(/javascript\s*:/gi, "")
     .replace(HTML_TAG, " ")
     .replace(CONTROL_CHARS, "")
+    .replace(INVISIBLE_DIRECTIONAL, "")
     .replace(/\s+/g, " ")
     .trim();
 }

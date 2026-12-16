@@ -87,7 +87,7 @@ const ROUTE_MODULES: Record<string, string> = {
   "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
   "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "borc",
   "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
-  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/muzik": "muzik", "/yapay-zeka": "panel",
+  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/muzik": "muzik", "/yapay-zeka": "yapay-zeka",
 };
 const moduleForPath = (path: string) => Object.entries(ROUTE_MODULES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 
