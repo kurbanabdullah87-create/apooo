@@ -21,15 +21,24 @@ export function VoiceNoteButton({ onText }: { onText: (text: string) => void }) 
   const [on, setOn] = useState(false);
   const [consented, setConsented] = useState(false);
   const [showDisclosure, setShowDisclosure] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const startedAt = useRef(0);
   useEffect(() => {
     const stopWhenHidden = () => { if (document.visibilityState === "hidden") { try { rec.current?.stop(); } catch { /* Recognition may have ended already. */ } } };
     document.addEventListener("visibilitychange", stopWhenHidden);
     return () => document.removeEventListener("visibilitychange", stopWhenHidden);
   }, []);
+  useEffect(() => {
+    if (!on) return;
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt.current) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [on]);
   if (!Ctor) return null;
 
   function startListening() {
     if (on) return void rec.current?.stop();
+    startedAt.current = Date.now();
+    setElapsed(0);
     const r = new Ctor!();
     r.lang = "tr-TR";
     r.continuous = true;
@@ -54,7 +63,7 @@ export function VoiceNoteButton({ onText }: { onText: (text: string) => void }) 
   return (
     <><Button type="button" variant={on ? "destructive" : "secondary"} className="h-11 w-full" onClick={toggle}>
       {on ? <Square /> : <Mic />}
-      {on ? "Dinleniyor… durdurmak için dokun" : "Sesle not ekle"}
+      {on ? <><span>Dinleniyor… durdurmak için dokun</span><span aria-hidden="true" className="voice-note-dot ml-auto"/><span aria-hidden="true" className="voice-note-wave"><i/><i/><i/><i/><i/></span><span aria-hidden="true" className="tabular-nums text-xs">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}</span></> : "Sesle not ekle"}
     </Button>{showDisclosure && <PermissionDisclosure title="Sesle not eklemek için mikrofon" description="Mikrofon yalnızca kayıt başlattığında etkinleşir. Konuşma tarayıcı veya cihazın ses tanıma hizmetiyle metne çevrilir; uygulama arka planda dinleme yapmaz. Not, formu kaydedene kadar kaydedilmez." onCancel={() => setShowDisclosure(false)} onAllow={() => { setShowDisclosure(false); setConsented(true); startListening(); }} />}</>
   );
 }

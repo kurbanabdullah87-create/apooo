@@ -1176,8 +1176,15 @@ body, header.sticky.top-0, .app-workspace .border.bg-card, .app-workspace input,
 .plan-upgrade-glow { position: relative; isolation: isolate; }
 .plan-upgrade-glow::before { content: ""; position: absolute; inset: -1px; z-index: -1; border: 1px solid transparent; border-radius: inherit; background: conic-gradient(from var(--plan-upgrade-angle), transparent 0deg 220deg, color-mix(in oklch, var(--primary) 75%, white) 270deg, transparent 320deg) border-box; mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0); mask-composite: exclude; pointer-events: none; animation: plan-upgrade-orbit 12s linear infinite; }
 @keyframes plan-upgrade-orbit { to { --plan-upgrade-angle: 360deg; } }
+.voice-note-wave { display: inline-flex; height: 1rem; align-items: center; gap: 2px; }
+.voice-note-dot { width: 7px; height: 7px; flex: none; border-radius: 999px; background: currentColor; animation: voice-note-dot 1s steps(2, start) infinite; }
+.voice-note-wave i { width: 2px; height: 5px; border-radius: 999px; background: currentColor; animation: voice-note-bar 650ms ease-in-out infinite alternate; }
+.voice-note-wave i:nth-child(2), .voice-note-wave i:nth-child(4) { animation-delay: 170ms; }
+.voice-note-wave i:nth-child(3) { animation-delay: 320ms; }
+@keyframes voice-note-bar { to { height: 14px; opacity: .55; } }
+@keyframes voice-note-dot { to { opacity: .35; } }
 @keyframes goal-sparkle { 0% { opacity: 0; transform: scale(.3) rotate(-20deg); } 35% { opacity: 1; transform: scale(1.2) rotate(10deg); } 100% { opacity: 0; transform: scale(1.6) rotate(22deg); } }
 @media (hover: none) and (prefers-reduced-motion: no-preference) {
   .app-workspace :is(section, article).border.bg-card:active { filter: brightness(.97); transform: scale(.988); }
 }
-@media (prefers-reduced-motion: reduce) { .app-empty-enter, .ai-chat-message, .ai-message-action, .ai-thinking-bars i, .today-job-alert, .goal-progress-card.is-complete::after, .customer-sort-enter, .plan-upgrade-glow::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .app-empty-enter, .ai-chat-message, .ai-message-action, .ai-thinking-bars i, .today-job-alert, .goal-progress-card.is-complete::after, .customer-sort-enter, .plan-upgrade-glow::before, .voice-note-wave i, .voice-note-dot { animation: none !important; } }
