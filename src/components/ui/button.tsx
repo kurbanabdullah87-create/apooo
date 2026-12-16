@@ -34,19 +34,22 @@ const buttonVariants = cva(
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  loading?: boolean;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, onClick, disabled, type = "button", ...props }, ref) => {
+  ({ className, variant, size, asChild = false, loading = false, onClick, disabled, type = "button", ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
     return (
       <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(buttonVariants({ variant, size, className }), loading && "button-loading")}
         ref={ref}
-        disabled={disabled}
+        disabled={disabled || loading}
         type={type}
         onClick={onClick}
         data-size={size}
+        data-loading={loading || undefined}
+        aria-busy={loading || undefined}
         {...props}
       />
     );

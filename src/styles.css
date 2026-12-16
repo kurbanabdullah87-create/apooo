@@ -1103,6 +1103,10 @@ html[data-app-theme="soft-light"] body[data-route] main .app-page-enter :is(sect
 svg.lucide { stroke-width: 1.75; }
 .app-workspace :is(p, span, td, th, a) { overflow-wrap: anywhere; }
 .app-workspace [data-size="icon"] { min-width: 44px; min-height: 44px; }
+.button-loading { position: relative; pointer-events: none; }
+.button-loading > * { visibility: hidden; }
+.button-loading::after { position: absolute; top: 50%; left: 50%; width: 1rem; height: 1rem; border: 2px solid color-mix(in oklch, var(--primary) 28%, transparent); border-top-color: var(--primary); border-radius: 50%; content: ""; transform: translate(-50%,-50%); animation: button-spinner 700ms linear infinite; }
+@keyframes button-spinner { to { rotate: 360deg; } }
 .num, .tabular-nums { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "cv05" 1; }
 .app-workspace :is(h2, h3) { letter-spacing: -.02em; }
 .app-workspace label:has(+ :is(input:focus-visible, textarea:focus-visible, select:focus-visible)) { color: var(--primary); transition: color 150ms ease-out; }
@@ -1131,6 +1135,7 @@ body, header.sticky.top-0, .app-workspace .border.bg-card, .app-workspace input,
 @media (prefers-reduced-motion: reduce) {
   .app-workspace [role="tablist"] > [role="tab"], .app-workspace [role="tablist"] > [role="tab"]::after,
   body, header.sticky.top-0, .app-workspace .border.bg-card { transition-duration: 0ms; }
+  .button-loading::after { animation: none; }
 }
 @keyframes empty-state-float { 50% { transform: translate3d(0,-3px,0); } }
 .dashboard-empty-icon { animation: empty-state-float 6s ease-in-out infinite; }
