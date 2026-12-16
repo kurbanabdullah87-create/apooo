@@ -267,7 +267,7 @@ export async function parseBankStatementFile(file: File): Promise<ImportedBankMo
     import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
   ]);
   GlobalWorkerOptions.workerSrc = worker.default;
-  const pdf = await getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const pdf = await getDocument({ data: new Uint8Array(await file.arrayBuffer()), disableFontFace: true }).promise;
   if (pdf.numPages > 250) {
     await pdf.cleanup();
     throw new Error("Ekstre PDF'i 250 sayfadan uzun olamaz.");

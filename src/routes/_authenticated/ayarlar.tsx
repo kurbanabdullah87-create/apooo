@@ -120,6 +120,8 @@ function Settings() {
     try { localStorage.setItem("app_animations", animationMode); } catch { /* device storage can be disabled */ }
   }, [animationMode]);
   const completed = (jobs.data ?? []).filter((j) => j.payload.status === "Tamamlandı").length;
+  const premiumEnd = me.data?.premiumExpiresAt ? new Date(me.data.premiumExpiresAt) : null;
+  const validPremiumEnd = premiumEnd && Number.isFinite(premiumEnd.getTime());
   const income = (txs.data ?? [])
     .filter((t) => t.kind === "payment" && t.occurred_on.startsWith(todayISO().slice(0, 7)))
     .reduce((s, t) => s + t.amount, 0);
@@ -132,6 +134,7 @@ function Settings() {
         </p>
         <p className="text-sm text-muted-foreground">{me.data?.isUsta ? "Usta" : "Çırak"}</p>
       </div>
+      <section aria-label="Abonelik durumu" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Abonelik durumu</h2><p className="mt-1 text-sm">{me.data?.hasFullAccess ? "Premium etkin" : "Ücretsiz plan etkin"}</p>{validPremiumEnd && <p className="mt-1 text-xs text-muted-foreground">Erişim bitişi: {premiumEnd.toLocaleDateString("tr-TR", { year: "numeric", month: "long", day: "numeric" })}</p>}</div><div className="flex flex-wrap gap-2"><Link to="/premium" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground">Plan ayrıntıları <ArrowUpRight className="size-4"/></Link><a href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-medium">Google Play fatura / iptal <ArrowUpRight className="size-4"/></a></div></section>
       <ThemeSettings value={theme} onChange={setTheme} mode={appMode} onModeChange={setAppMode} animationMode={animationMode} onAnimationModeChange={setAnimationMode} />
       <BrowserPermissionSettings />
       {me.data?.isAdmin && <AdminAppBranding />}
