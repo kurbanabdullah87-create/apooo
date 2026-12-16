@@ -22,7 +22,7 @@ function PrivacyPage() {
           <p className="mt-6 text-sm font-semibold uppercase tracking-[0.18em] text-primary">{APP_NAME} · Şeffaflık ve güven</p>
           <h1 className="mt-2 font-display text-3xl font-bold sm:text-4xl">Gizlilik ve KVKK Aydınlatma Metni</h1>
           <p className="mt-4 max-w-2xl leading-7 text-muted-foreground">Bu metin {APP_NAME} uygulamasında hangi bilgilerin işlendiğini, ne amaçla kullanıldığını ve verileriniz üzerindeki haklarınızı açıklar.</p>
-          <p className="mt-3 text-xs text-muted-foreground">Son güncelleme: 1 Aralık 2026</p>
+          <p className="mt-3 text-xs text-muted-foreground">Son güncelleme: 16 Aralık 2026</p>
         </header>
 
         <div className="mt-6 rounded-2xl border bg-card p-5 text-sm leading-6">

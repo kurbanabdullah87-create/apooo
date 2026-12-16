@@ -4,6 +4,8 @@ import { MapPin, RefreshCw, Droplets, Wind, Eye, Sunrise, Sunset, Thermometer, A
 import { Link } from "@tanstack/react-router";
 import { fetchWeather, wmo, DEFAULT_LOCATION, type WeatherData } from "@/lib/weather";
 import { pageHead } from "@/lib/work";
+import { PermissionDisclosure } from "@/components/app/PermissionDisclosure";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/hava")({
   head: () => pageHead("Hava Durumu", "Anlık ve 7 günlük hava durumu tahmini."),
@@ -41,6 +43,7 @@ function HavaDurumu() {
   const [searchResults, setSearchResults] = useState<{ name: string; lat: number; lon: number; region: string }[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showLocationDisclosure, setShowLocationDisclosure] = useState(false);
   const searchRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async (lat: number, lon: number, name: string) => {
@@ -69,20 +72,8 @@ function HavaDurumu() {
         }
       } catch { /* ignore */ }
     }
-    // Kayıtlı yoksa konuma bak
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const newLoc = { name: "Mevcut Konum", lat: pos.coords.latitude, lon: pos.coords.longitude };
-          setLoc(newLoc);
-          void load(newLoc.lat, newLoc.lon, newLoc.name);
-        },
-        () => void load(initialLocation.current.lat, initialLocation.current.lon, initialLocation.current.name),
-        { timeout: 5000 }
-      );
-    } else {
-      void load(initialLocation.current.lat, initialLocation.current.lon, initialLocation.current.name);
-    }
+    // Without a saved city, load the public default; never request location on route entry.
+    void load(initialLocation.current.lat, initialLocation.current.lon, initialLocation.current.name);
   }, [load]);
 
   // Arama debounce
@@ -106,6 +97,17 @@ function HavaDurumu() {
     setSearchResults([]);
     setShowSearch(false);
     void load(r.lat, r.lon, r.name);
+  }
+
+  function locateCurrent() {
+    setShowLocationDisclosure(false);
+    if (!navigator.geolocation) { toast.error("Bu tarayıcı konum özelliğini desteklemiyor. Şehir aramasını kullanabilirsin."); return; }
+    navigator.geolocation.getCurrentPosition((position) => {
+      const city = { name: "Mevcut Konum", lat: position.coords.latitude, lon: position.coords.longitude };
+      setLoc(city);
+      try { localStorage.setItem(LOC_KEY, JSON.stringify(city)); } catch { /* optional city preference */ }
+      void load(city.lat, city.lon, city.name);
+    }, () => toast.error("Konum alınamadı. Şehir aramasını kullanabilir veya tarayıcı iznini kontrol edebilirsin."), { timeout: 8000, maximumAge: 300_000 });
   }
 
   const bgGrad = data
@@ -193,6 +195,10 @@ function HavaDurumu() {
             </div>
           )}
         </div>
+        <button type="button" aria-label="Mevcut konumla hava durumunu bul"
+          onClick={() => setShowLocationDisclosure(true)}
+          className="rounded-full p-1.5 bg-white/20 text-white active:scale-95"
+        ><MapPin className="size-4" /></button>
         <button type="button"
           onClick={() => void load(loc.lat, loc.lon, loc.name)}
           className="rounded-full p-1.5 bg-white/20 text-white active:scale-95"
@@ -200,6 +206,7 @@ function HavaDurumu() {
           <RefreshCw className="size-4" />
         </button>
       </div>
+      {showLocationDisclosure && <PermissionDisclosure title="Hava durumunu konumuna göre göster" description="Mevcut konumun yalnızca bu istekte hava durumunu bulmak için okunur. Arka planda konum takibi yapılmaz; konumunu paylaşmadan şehir aramasını kullanabilirsin." onCancel={() => setShowLocationDisclosure(false)} onAllow={locateCurrent} />}
 
       {/* Ana Kart */}
       <div className="px-4 pt-2 pb-4 text-white text-center">
