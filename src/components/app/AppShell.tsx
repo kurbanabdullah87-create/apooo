@@ -352,10 +352,10 @@ export function AppShell() {
       }
     };
     const timer = window.setInterval(touch, 60_000);
-    const events = ["pointerdown", "keydown", "touchstart"] as const;
-    for (const event of events) window.addEventListener(event, touch, { passive: true });
     touch();
-    return () => { window.clearInterval(timer); for (const event of events) window.removeEventListener(event, touch); };
+    // Activity is sampled by the interval. Do not attach global pointer/keyboard
+    // listeners: modal inputs and drawers must remain isolated from shell work.
+    return () => { window.clearInterval(timer); };
   }, [me.data?.id]);
 
   async function refresh() {

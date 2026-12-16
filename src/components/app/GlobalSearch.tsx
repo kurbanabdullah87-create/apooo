@@ -14,12 +14,6 @@ const safeTerm = (value: string) => value.replace(/[%,_()\\"']/g, " ").replace(/
 export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: { open: boolean; initialQuery?: string; onOpenChange: (open: boolean) => void; onPick: (customerId: string) => void }) {
   const [query, setQuery] = useState(initialQuery);
   useEffect(() => { if (open) setQuery(initialQuery); }, [open, initialQuery]);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (event: KeyboardEvent) => { if (event.key === "Escape") onOpenChange(false); };
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [open, onOpenChange]);
   if (!open) return null;
   const close = () => onOpenChange(false);
   return <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/60 p-3 pt-[12dvh] sm:p-6 sm:pt-[15dvh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
