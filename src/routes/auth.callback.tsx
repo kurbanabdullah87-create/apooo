@@ -33,6 +33,7 @@ function AuthCallback() {
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
         const session = sessionData.session;
+        if (window.location.search || window.location.hash) window.history.replaceState(window.history.state, document.title, window.location.pathname);
         if (sessionError || !session) throw new Error("OAuth oturumu bulunamadı");
 
         // OAuth returns through a full-page redirect. Re-save the completed session
