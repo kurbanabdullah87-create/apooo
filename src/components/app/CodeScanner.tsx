@@ -11,6 +11,7 @@ export function CodeScanner({
   onClose: () => void;
 }) {
   const [cameraAllowed, setCameraAllowed] = useState(false);
+  const [unsafeContent, setUnsafeContent] = useState("");
   const video = useRef<HTMLVideoElement>(null);
   const onReadRef = useRef(onRead);
   const onCloseRef = useRef(onClose);
@@ -34,7 +35,7 @@ export function CodeScanner({
                 if (url.protocol !== "https:" || url.username || url.password) throw new Error("unsafe_url");
                 control?.stop();
                 onReadRef.current(url.href.slice(0, 4096));
-              } catch { toast.error("QR kodundaki bağlantı güvenli değil; yalnızca HTTPS adresleri açılabilir."); }
+              } catch { control?.stop(); setUnsafeContent(value.slice(0, 512)); toast.error("QR kodundaki bağlantı güvenli değil; yalnızca HTTPS adresleri açılabilir."); }
               return;
             }
             if (value.length > 4096) { toast.error("Kod içeriği izin verilen uzunluğu aşıyor."); return; }
@@ -60,6 +61,7 @@ export function CodeScanner({
   return (
     <div className="space-y-2">
       <video ref={video} autoPlay playsInline muted className="aspect-video w-full rounded-md bg-secondary" />
+      {unsafeContent && <div role="alert" className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3"><p className="text-sm font-semibold text-amber-800 dark:text-amber-200">Güvenli olmayan bağlantı engellendi. Ham kod içeriği:</p><code className="block max-h-24 overflow-auto break-all text-xs">{unsafeContent}</code></div>}
       <Button variant="secondary" onClick={onClose}>
         Kapat
       </Button>
