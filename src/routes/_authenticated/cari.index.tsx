@@ -25,6 +25,8 @@ export function CariList() {
   const del = useUndoableDelete("customers");
   const [q, setQ] = useState("");
   const [visibleLimit, setVisibleLimit] = useState(50);
+  const [balanceFilter, setBalanceFilter] = useState<"all" | "receivable" | "payable" | "clear">("all");
+  const [sortBy, setSortBy] = useState<"name" | "largest" | "smallest">("name");
   const [view, setView] = useState<"list" | "grid2" | "grid3" | "compact">(() => {
     try { const saved = localStorage.getItem("saha-customer-view"); return saved === "grid2" || saved === "grid3" || saved === "compact" ? saved : "list"; } catch { return "list"; }
   });
@@ -42,7 +44,7 @@ export function CariList() {
     } catch { /* optional cross-route quick action */ }
   }, []);
 
-  useEffect(() => setVisibleLimit(50), [q, view]);
+  useEffect(() => setVisibleLimit(50), [q, view, balanceFilter, sortBy]);
 
   const rows = useMemo(() => {
       const customerRows = customers.data ?? [];
@@ -64,6 +66,9 @@ export function CariList() {
         return { c, balance: customerBalance(ct), overdue: me.data?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(ct, new Date(), c.payment_due_days ?? 15) : 0, silentDays, segment };
       });
     }, [customers.data, transactionRows, me.data, q]);
+  const filteredRows = useMemo(() => rows
+    .filter(({ balance }) => balanceFilter === "all" || (balanceFilter === "receivable" && balance > 0) || (balanceFilter === "payable" && balance < 0) || (balanceFilter === "clear" && balance === 0))
+    .sort((a, b) => sortBy === "name" ? a.c.name.localeCompare(b.c.name, "tr") : sortBy === "largest" ? Math.abs(b.balance) - Math.abs(a.balance) : Math.abs(a.balance) - Math.abs(b.balance)), [rows, balanceFilter, sortBy]);
   const total = rows.reduce((s, r) => s + Math.max(0, r.balance), 0);
   const changeView = (next: typeof view) => { setView(next); try { localStorage.setItem("saha-customer-view", next); } catch { /* preference is optional */ } };
 
@@ -105,13 +110,19 @@ export function CariList() {
         <a href="/cari/yeni" className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-secondary px-3 text-xs font-semibold text-secondary-foreground shadow-sm transition-colors hover:bg-secondary/80" aria-label="Yeni müşteri ekle"><UserPlus className="size-4"/>Yeni müşteri</a>
       </div>
       <div className="flex flex-wrap gap-1 rounded-xl border bg-card p-1" role="group" aria-label="Müşteri görünümü">{([ ["list", "Liste"], ["grid2", "2 sütun"], ["grid3", "3 sütun"], ["compact", "Kompakt"] ] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => changeView(key)} className={`min-h-9 flex-1 rounded-lg px-3 text-xs font-semibold transition ${view === key ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
+      <div className="flex flex-wrap items-center gap-2" aria-label="Cari hesap filtreleri">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Bakiyeye göre filtrele">{([ ["all", "Tümü"], ["receivable", "Alacaklı"], ["payable", "Borçlu"], ["clear", "Bakiyesiz"] ] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={balanceFilter === key} onClick={() => setBalanceFilter(key)} className={`min-h-9 rounded-full border px-3 text-xs font-medium transition duration-150 motion-safe:active:scale-[.97] ${balanceFilter === key ? "scale-[1.03] border-primary/40 bg-primary/10 text-primary" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
+        <label className="ml-auto flex min-h-9 items-center gap-2 rounded-lg border bg-card px-2 text-xs text-muted-foreground">Sırala<select aria-label="Cari hesapları sırala" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="min-h-8 bg-transparent font-medium text-foreground"><option value="name">Ada göre</option><option value="largest">Bakiye: yüksekten</option><option value="smallest">Bakiye: düşükten</option></select></label>
+      </div>
       {customers.isLoading ? null : rows.length === 0 ? (
         <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Henüz müşteri yok. Sağ alttaki + ile ekleyin.</div>
+      ) : filteredRows.length === 0 ? (
+        <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Bu filtrede müşteri yok.</div>
       ) : (
         <div className={view === "grid2" ? "grid grid-cols-1 gap-2 sm:grid-cols-2" : view === "grid3" ? "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" : "space-y-2"}>
-          {rows.slice(0, visibleLimit).map(({ c, balance, overdue, silentDays, segment }) => (
-            <SwipeRow key={c.id} onDelete={() => del(c.id, `${c.name} silindi`)}>
-              <Link to="/cari/$id" params={{ id: c.id }} className={`group flex h-full transition hover:border-primary/35 hover:bg-primary/[0.025] ${view === "grid2" || view === "grid3" ? "min-h-48 flex-col items-center justify-center gap-2 rounded-2xl border bg-card p-4 text-center hover:-translate-y-0.5 hover:shadow-md" : view === "compact" ? "min-h-10 items-center gap-2 px-3 py-1.5" : `items-center gap-3 rounded-2xl border-l-4 p-4 ${balance > 0 ? "border-l-amber-500" : balance < 0 ? "border-l-emerald-500" : "border-l-muted"}`} `}>
+          {filteredRows.slice(0, visibleLimit).map(({ c, balance, overdue, silentDays, segment }, index) => (
+            <SwipeRow key={`${sortBy}:${c.id}`} onDelete={() => del(c.id, `${c.name} silindi`)}>
+              <Link to="/cari/$id" params={{ id: c.id }} style={{ animationDelay: `${Math.min(index * 18, 180)}ms` }} className={`customer-sort-enter group flex h-full transition hover:border-primary/35 hover:bg-primary/[0.025] ${view === "grid2" || view === "grid3" ? "min-h-48 flex-col items-center justify-center gap-2 rounded-2xl border bg-card p-4 text-center hover:-translate-y-0.5 hover:shadow-md" : view === "compact" ? "min-h-10 items-center gap-2 px-3 py-1.5" : `items-center gap-3 rounded-2xl border-l-4 p-4 ${balance > 0 ? "border-l-amber-500" : balance < 0 ? "border-l-emerald-500" : "border-l-muted"}`} `}>
                 <CustomerAvatar name={c.name} className={view === "grid2" || view === "grid3" ? "size-14 text-lg" : view === "compact" ? "size-7 text-[10px]" : "size-10"}/>
                 <div className={`min-w-0 ${view === "grid2" || view === "grid3" ? "w-full" : "flex-1"}`}>
                   <div className="truncate font-medium">{c.name}</div>
@@ -129,7 +140,7 @@ export function CariList() {
           <p className="pt-1 text-center text-xs text-muted-foreground">Silmek için sola kaydırın</p>
         </div>
       )}
-      {visibleLimit < rows.length && <Button type="button" variant="outline" className="w-full" onClick={() => setVisibleLimit((current) => current + 50)}>Daha fazla müşteri yükle ({rows.length - visibleLimit} kaldı)</Button>}
+      {visibleLimit < filteredRows.length && <Button type="button" variant="outline" className="w-full" onClick={() => setVisibleLimit((current) => current + 50)}>Daha fazla müşteri yükle ({filteredRows.length - visibleLimit} kaldı)</Button>}
     </div>
   );
 }

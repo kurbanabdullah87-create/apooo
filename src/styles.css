@@ -1170,8 +1170,10 @@ body, header.sticky.top-0, .app-workspace .border.bg-card, .app-workspace input,
 @keyframes ai-equalize { to { height: 13px; opacity: .52; } }
 @keyframes app-empty-enter { from { opacity: 0; transform: translate3d(0,5px,0) scale(.99); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
 @keyframes today-job-breathe { 50% { border-left-color: color-mix(in oklch, orange 38%, var(--border)); } }
+@keyframes customer-sort-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.customer-sort-enter { animation: customer-sort-enter 180ms ease both; }
 @keyframes goal-sparkle { 0% { opacity: 0; transform: scale(.3) rotate(-20deg); } 35% { opacity: 1; transform: scale(1.2) rotate(10deg); } 100% { opacity: 0; transform: scale(1.6) rotate(22deg); } }
 @media (hover: none) and (prefers-reduced-motion: no-preference) {
   .app-workspace :is(section, article).border.bg-card:active { filter: brightness(.97); transform: scale(.988); }
 }
-@media (prefers-reduced-motion: reduce) { .app-empty-enter, .ai-chat-message, .ai-message-action, .ai-thinking-bars i, .today-job-alert, .goal-progress-card.is-complete::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .app-empty-enter, .ai-chat-message, .ai-message-action, .ai-thinking-bars i, .today-job-alert, .goal-progress-card.is-complete::after, .customer-sort-enter { animation: none !important; } }
