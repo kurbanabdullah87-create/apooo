@@ -66,8 +66,10 @@ export function ExpenseForm({ open, onOpenChange }: { open: boolean; onOpenChang
       submitHint={canUseReceipt && Number(amount.replace(",", ".")) > 500 && !receiptPath ? t("500 ₺ üzerindeki giderlerde fiş fotoğrafı zorunludur.") : undefined}
       onSubmit={async () => {
         if (!me.data?.canUseFeature("giderler")) return void toast.error(t("Gider kaydı bu hesapta yönetici tarafından kapalı."));
-        const n = Number(amount.replace(",", "."));
-        if (!(n > 0)) { toast.error(t("Geçerli bir tutar girin")); return; }
+        const rawAmount = amount.trim();
+        if (!/^\d+(?:[,.]\d{1,2})?$/.test(rawAmount)) { toast.error(t("Pozitif bir tutar girin; bilimsel gösterim kullanmayın.")); return; }
+        const n = Number(rawAmount.replace(",", "."));
+        if (!Number.isFinite(n) || !(n > 0) || n > 1e12) { toast.error(t("Tutar 1 trilyon TL sınırını aşamaz.")); return; }
         if (canUseReceipt && n > 500 && !receiptPath) return void toast.error(t("500 ₺ üzerindeki giderler için fiş fotoğrafı ekleyin."));
         try {
           await upsert.mutateAsync({ id: expenseId, category: canUseCategory(category) ? category : "diger", amount: n, description: description.trim() || null, occurred_on: date, receipt_photo_url: canUseReceipt ? receiptPath : null, job_record_id: canLinkToJob ? jobRecordId || null : null });
@@ -93,7 +95,7 @@ export function ExpenseForm({ open, onOpenChange }: { open: boolean; onOpenChang
       </div>
       <div className="space-y-2">
         <Label>{t("Tutar (TL)")}</Label>
-        <Input className="num h-14 text-2xl" type="number" min="0.01" step="0.01" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Input className="num h-14 text-2xl" type="number" min="0.01" max="1000000000000" step="0.01" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </div>
       {canUseReceipt && Number(amount.replace(",", ".")) > 500 && <div role="alert" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm">500 ₺ üzerindeki giderlerde fiş fotoğrafı eklenmeden kayıt yapılamaz.</div>}
       {canUseReceipt ? <ReceiptPhotoField recordId={expenseId} value={receiptPath} onChange={setReceiptPath}/> : <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-500/20 bg-violet-500/[.04] p-3"><div className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="size-4 shrink-0"/>Fiş fotoğrafı ve 500 ₺ üzeri fiş kuralı</div><PlanUpgradeCTA compact/></div>}
