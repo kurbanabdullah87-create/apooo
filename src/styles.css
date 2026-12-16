@@ -279,6 +279,23 @@ html, body { overscroll-behavior-y: none; }
   .glass-dock-item { transition: color 180ms ease, background-color 220ms ease, transform 100ms ease; }
   .glass-dock-item:active { transform: scale(0.94); }
 
+  .mobile-glass-dock { position: fixed; }
+  .dock-active-indicator {
+    position: absolute;
+    z-index: 1;
+    top: 5px;
+    left: calc(8.333333% + var(--dock-active-index, 0%));
+    width: 1.2rem;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--primary);
+    box-shadow: 0 0 10px color-mix(in oklch, var(--primary) 68%, transparent);
+    transform: translateX(-50%);
+    transition: left 240ms cubic-bezier(.22, 1, .36, 1), opacity 120ms ease;
+    pointer-events: none;
+  }
+  .mobile-glass-dock .glass-nav-item.is-active::before { display: none; }
+
   .app-button { transition-property: color, background-color, border-color, box-shadow, transform; }
   .app-page-enter { animation: page-enter 240ms cubic-bezier(.2,.75,.25,1) both; }
 
@@ -469,6 +486,7 @@ html[data-native-shell="true"] :is(input, textarea, [contenteditable="true"], [d
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dock-active-indicator { transition: none; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 .cart-badge-pop { animation: cart-badge-pop 540ms cubic-bezier(.16,1.4,.3,1) both; }

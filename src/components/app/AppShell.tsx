@@ -554,7 +554,8 @@ export function AppShell() {
         }} className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform duration-300 active:scale-95"><Plus className={`size-6 transition-transform duration-300 ${quickMenuOpen ? "rotate-45" : ""}`} /></Button>
       </div>}
 
-      <nav className={cn("safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 shadow-2xl backdrop-blur-xl transition-transform duration-200 lg:hidden", keyboardOpen && "translate-y-full pointer-events-none")}>
+      <nav className={cn("mobile-glass-dock safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 shadow-2xl backdrop-blur-xl transition-transform duration-200 lg:hidden", keyboardOpen && "translate-y-full pointer-events-none")} style={{ "--dock-active-index": `${Math.max(0, mobileNav.filter((target) => canUseModule(target)).findIndex((target) => path.startsWith(target))) * (100 / 6)}%` } as React.CSSProperties}>
+        <span className="dock-active-indicator" aria-hidden="true" />
         <div className="mx-auto grid max-w-xl grid-cols-6">
           {mobileNav.filter((target) => canUseModule(target)).map((target) => {
             const n = MOBILE_NAV_OPTIONS.find((item) => item.to === target)!;
