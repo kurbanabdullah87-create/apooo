@@ -2,7 +2,7 @@ import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 
-export function SwipeActionRow({ children, label, onAction }: { children: ReactNode; label: string; onAction: () => void }) {
+export function SwipeActionRow({ children, label, onAction, className }: { children: ReactNode; label: string; onAction: () => void; className?: string }) {
   const [offset, setOffset] = useState(0);
   const start = useRef<{ x: number; y: number } | null>(null);
   const crossed = useRef(false);
@@ -18,7 +18,7 @@ export function SwipeActionRow({ children, label, onAction }: { children: ReactN
     if (next > -55) crossed.current = false;
   };
   const finish = () => { if (!start.current) return; setOffset((value) => value < -62 ? -92 : 0); start.current = null; };
-  return <li className="swipe-action-row">
+  return <li className={`swipe-action-row ${className ?? ""}`}>
     <div className="swipe-action-reveal"><button type="button" aria-label={label} onClick={() => { setOffset(0); onAction(); }}><ArrowUpRight className="size-4"/>{label}</button></div>
     <div className="swipe-action-content" style={{ transform: `translate3d(${offset}px,0,0)` }} onPointerDown={(event) => { if (event.pointerType !== "mouse") start.current = { x: event.clientX, y: event.clientY }; }} onPointerMove={onMove} onPointerUp={finish} onPointerCancel={finish}>{children}</div>
   </li>;

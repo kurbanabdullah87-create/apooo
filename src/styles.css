@@ -1075,12 +1075,14 @@ html[data-app-theme="soft-light"] body[data-route] main .app-page-enter :is(sect
 @keyframes offline-status-enter { from { opacity: 0; transform: translate3d(0,-6px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
 @keyframes bell-nudge { 0%, 96%, 100% { transform: rotate(0); } 96.5% { transform: rotate(-9deg); } 97% { transform: rotate(9deg); } 97.5% { transform: rotate(-7deg); } 98% { transform: rotate(7deg); } 98.5% { transform: rotate(0); } }
 @keyframes notice-read { to { background: var(--muted); border-color: color-mix(in oklch, var(--border) 90%, var(--muted)); } }
+@keyframes dashboard-new-activity { 0%,100% { background-color: transparent; } 12%,72% { background-color: color-mix(in oklch, #3ca67d 14%, var(--card)); } }
 @keyframes install-shine { 0%, 70%, 100% { transform: translateX(-120%); opacity: 0; } 76% { opacity: .6; } 86% { transform: translateX(220%); opacity: 0; } }
 @keyframes pwa-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in oklch, var(--primary) 12%, transparent); } }
 @keyframes location-found { 0% { transform: scale(.8); opacity: .5; } 70% { transform: scale(1.16); } 100% { transform: scale(1); opacity: 1; } }
 .app-dialog-backdrop { backdrop-filter: blur(6px); animation: app-overlay-enter 160ms ease-out both; }
 .app-dialog-panel { transform-origin: top center; animation: app-dialog-enter 180ms cubic-bezier(.22,1,.36,1) both; }
 .offline-status-enter { animation: offline-status-enter 180ms ease-out both; }
+.dashboard-new-activity .swipe-action-content { animation: dashboard-new-activity 1200ms ease-out both; border-radius: .75rem; }
 .app-search-result { animation: app-dialog-enter 150ms ease-out both; }
 .app-search-result:nth-child(1) { animation-delay: 0ms; }
 .app-search-result:nth-child(2) { animation-delay: 20ms; }
@@ -1097,7 +1099,7 @@ html[data-app-theme="soft-light"] body[data-route] main .app-page-enter :is(sect
 .pwa-update-notice { animation: pwa-pulse 2.4s ease-in-out infinite; }
 .pwa-update-icon { animation: spin 9s linear infinite; }
 .location-pinned { animation: location-found 220ms cubic-bezier(.22,1,.36,1) both; }
-@media (prefers-reduced-motion: reduce) { .app-dialog-backdrop, .app-dialog-panel, .offline-status-enter, .app-search-result { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .app-dialog-backdrop, .app-dialog-panel, .offline-status-enter, .app-search-result, .dashboard-new-activity .swipe-action-content { animation: none !important; } }
 @media (prefers-reduced-motion: reduce) { .notification-bell-unread, .notice-read-exit, .install-button-shine::after, .pwa-update-notice, .pwa-update-icon, .location-pinned { animation: none !important; } }
 ::selection { color: var(--foreground); background: color-mix(in oklch, var(--primary) 28%, transparent); }
 svg.lucide { stroke-width: 1.75; }

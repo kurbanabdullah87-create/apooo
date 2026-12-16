@@ -92,6 +92,8 @@ function Panel() {
   const [nearby, setNearby] = useState<{ customer: CustomerRow; meters: number } | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [newActivityKey, setNewActivityKey] = useState<string | null>(null);
+  const lastActivityKey = useRef<string | null>(null);
   const [kpiLive, setKpiLive] = useState(false);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   useEffect(() => {
@@ -248,6 +250,17 @@ function Panel() {
     return { byCat, bars, overdue, todayJobs, todayJobCount, weekly, weekCount: weekJobs.length, activity };
   }, [txs.data, exps.data, payrollEntries.data, payrollPayments.data, payrollAdvances.data, customers.data, month, jobs.data, meData]);
 
+  const newestActivityKey = data.activity[0] ? `${data.activity[0].kind}-${data.activity[0].id}` : null;
+  useEffect(() => {
+    if (!newestActivityKey) return;
+    if (lastActivityKey.current === null) { lastActivityKey.current = newestActivityKey; return; }
+    if (lastActivityKey.current === newestActivityKey) return;
+    lastActivityKey.current = newestActivityKey;
+    setNewActivityKey(newestActivityKey);
+    const timer = window.setTimeout(() => setNewActivityKey((current) => current === newestActivityKey ? null : current), 1200);
+    return () => window.clearTimeout(timer);
+  }, [newestActivityKey]);
+
   const briefing = useMemo(() => {
     const through = new Date(`${today}T00:00:00`);
     through.setDate(through.getDate() + 3);
@@ -367,7 +380,7 @@ function Panel() {
       </section>
       {!focusMode && <section aria-label="Araçlar" className="flex flex-wrap gap-2"><Link to="/hesaplayici" className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-semibold transition hover:border-primary/40 hover:bg-primary/5"><WalletCards className="size-4 text-primary"/>Maliyet hesaplayıcı</Link><Link to="/muzik" className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-semibold transition hover:border-primary/40 hover:bg-primary/5"><Music2 className="size-4 text-primary"/>Müzik çalar</Link></section>}
       {!focusMode && <section className="dashboard-reveal rounded-2xl border bg-card p-4"><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-semibold">Son Hareketler</h2><p className="text-xs text-muted-foreground">İşler, tahsilatlar ve giderler</p></div><Link to="/isler" className="flex items-center gap-1 text-xs font-semibold text-primary">Tümünü gör <ArrowUpRight className="size-3.5"/></Link></div>
-        {data.activity.length ? <ul className="dashboard-stagger-list space-y-1">{data.activity.map((item) => <SwipeActionRow key={`${item.kind}-${item.id}`} label="Aç" onAction={() => void navigate({ to: item.kind === "job" ? "/isler" : item.kind === "expense" ? "/giderler" : "/cari" })}><span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${activityTone(item.kind)}`}>{item.kind === "job" ? <HardHat className="size-4"/> : item.kind === "expense" ? <TrendingDown className="size-4"/> : <Wallet className="size-4"/>}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{item.title}</p><p className="flex items-center gap-1 text-[10px] text-muted-foreground"><Clock3 className="size-3"/>{relativeTime(item.date)}</p></div><span className={`num whitespace-nowrap text-xs font-semibold ${item.kind === "expense" ? "text-destructive" : "text-foreground"}`}>{item.kind === "expense" ? "−" : item.kind === "job" ? "" : "+"}{formatTL(item.amount)}</span></SwipeActionRow>)}</ul> : <div className="dashboard-empty-state"><span className="dashboard-empty-icon"><ClipboardList className="size-5"/></span><div><p className="font-semibold">Henüz hareket yok</p><p className="mt-1 text-sm text-muted-foreground">İlk iş, tahsilat veya gider kaydınızı eklediğinizde burada görünecek.</p></div></div>}
+        {data.activity.length ? <ul className="dashboard-stagger-list space-y-1">{data.activity.map((item) => <SwipeActionRow key={`${item.kind}-${item.id}`} className={newActivityKey === `${item.kind}-${item.id}` ? "dashboard-new-activity" : undefined} label="Aç" onAction={() => void navigate({ to: item.kind === "job" ? "/isler" : item.kind === "expense" ? "/giderler" : "/cari" })}><span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${activityTone(item.kind)}`}>{item.kind === "job" ? <HardHat className="size-4"/> : item.kind === "expense" ? <TrendingDown className="size-4"/> : <Wallet className="size-4"/>}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{item.title}</p><p className="flex items-center gap-1 text-[10px] text-muted-foreground"><Clock3 className="size-3"/>{relativeTime(item.date)}</p></div><span className={`num whitespace-nowrap text-xs font-semibold ${item.kind === "expense" ? "text-destructive" : "text-foreground"}`}>{item.kind === "expense" ? "−" : item.kind === "job" ? "" : "+"}{formatTL(item.amount)}</span></SwipeActionRow>)}</ul> : <div className="dashboard-empty-state"><span className="dashboard-empty-icon"><ClipboardList className="size-5"/></span><div><p className="font-semibold">Henüz hareket yok</p><p className="mt-1 text-sm text-muted-foreground">İlk iş, tahsilat veya gider kaydınızı eklediğinizde burada görünecek.</p></div></div>}
       </section>}
       {data.overdue.length > 0 && (
         <div className="rounded-2xl border border-destructive/50 bg-destructive/10 p-4">
