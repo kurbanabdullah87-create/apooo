@@ -12,7 +12,7 @@ export function PlanUpgradeCTA({
   return <Button
     asChild
     size={compact ? "sm" : "default"}
-    className={`group gap-2 font-semibold shadow-md shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/20 ${className}`}
+    className={`plan-upgrade-glow group gap-2 font-semibold shadow-md shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/20 ${className}`}
   >
     <Link to="/premium">
       <Sparkles className="size-4" />
