@@ -1151,6 +1151,9 @@ body, header.sticky.top-0, .app-workspace .border.bg-card, .app-workspace input,
 @keyframes empty-state-float { 50% { transform: translate3d(0,-3px,0); } }
 .dashboard-empty-icon { animation: empty-state-float 6s ease-in-out infinite; }
 .app-empty-enter { animation: app-empty-enter 220ms ease-out both; }
+.today-job-alert { border-left: 3px solid color-mix(in oklch, orange 75%, var(--border)); animation: today-job-breathe 3.8s ease-in-out infinite; }
+.goal-progress-card { position: relative; }
+.goal-progress-card.is-complete::after { position: absolute; top: -.3rem; right: .55rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: radial-gradient(circle at 25% 30%, #fde68a 0 2px, transparent 3px), radial-gradient(circle at 74% 22%, #fbbf24 0 2px, transparent 3px), radial-gradient(circle at 50% 72%, #f59e0b 0 2px, transparent 3px); content: ""; opacity: 0; animation: goal-sparkle 700ms ease-out 180ms both; pointer-events: none; }
 .ai-chat-message.is-user { animation: ai-message-user 180ms cubic-bezier(.22,1,.36,1) both; }
 .message-preview { animation: app-empty-enter 180ms cubic-bezier(.22,1,.36,1) both; }
 .copy-morph { animation: toggle-confirm 200ms cubic-bezier(.34,1.56,.64,1) both; }
@@ -1166,7 +1169,9 @@ body, header.sticky.top-0, .app-workspace .border.bg-card, .app-workspace input,
 @keyframes ai-message-assistant { from { opacity: 0; transform: translate3d(-8px,0,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
 @keyframes ai-equalize { to { height: 13px; opacity: .52; } }
 @keyframes app-empty-enter { from { opacity: 0; transform: translate3d(0,5px,0) scale(.99); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
+@keyframes today-job-breathe { 50% { border-left-color: color-mix(in oklch, orange 38%, var(--border)); } }
+@keyframes goal-sparkle { 0% { opacity: 0; transform: scale(.3) rotate(-20deg); } 35% { opacity: 1; transform: scale(1.2) rotate(10deg); } 100% { opacity: 0; transform: scale(1.6) rotate(22deg); } }
 @media (hover: none) and (prefers-reduced-motion: no-preference) {
   .app-workspace :is(section, article).border.bg-card:active { filter: brightness(.97); transform: scale(.988); }
 }
-@media (prefers-reduced-motion: reduce) { .app-empty-enter, .ai-chat-message, .ai-message-action, .ai-thinking-bars i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .app-empty-enter, .ai-chat-message, .ai-message-action, .ai-thinking-bars i, .today-job-alert, .goal-progress-card.is-complete::after { animation: none !important; } }
