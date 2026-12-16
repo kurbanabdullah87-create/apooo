@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MessageCircle, MessageSquare } from "lucide-react";
+import { Check, Copy, MessageCircle, MessageSquare } from "lucide-react";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,11 +21,13 @@ export function MessageSheet({
   const templates = useTemplates();
   const [selected, setSelected] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setSelected(null);
       setText("");
+      setCopied(false);
     }
   }, [open]);
 
@@ -51,6 +53,7 @@ export function MessageSheet({
             ))}
           </div>
           <Textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Bir şablon seçin veya yazın" />
+          {text && <div className="message-preview rounded-2xl border bg-secondary/45 p-3"><p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Mesaj önizlemesi</p><p className="whitespace-pre-wrap text-sm leading-6">{text}</p><Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => void navigator.clipboard.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }).catch(() => setCopied(false))}>{copied ? <Check className="copy-morph"/> : <Copy/>}{copied ? "Kopyalandı" : "Mesajı kopyala"}</Button></div>}
           <p className="text-xs text-muted-foreground">Köşeli parantezde kalan alanları göndermeden önce düzenleyin.</p>
           <div className="grid grid-cols-2 gap-3">
             <Button className="h-12" disabled={!text} onClick={() => openWhatsApp(phone, text)}>

@@ -1152,6 +1152,8 @@ body, header.sticky.top-0, .app-workspace .border.bg-card, .app-workspace input,
 .dashboard-empty-icon { animation: empty-state-float 6s ease-in-out infinite; }
 .app-empty-enter { animation: app-empty-enter 220ms ease-out both; }
 .ai-chat-message.is-user { animation: ai-message-user 180ms cubic-bezier(.22,1,.36,1) both; }
+.message-preview { animation: app-empty-enter 180ms cubic-bezier(.22,1,.36,1) both; }
+.copy-morph { animation: toggle-confirm 200ms cubic-bezier(.34,1.56,.64,1) both; }
 .ai-chat-message.is-assistant { animation: ai-message-assistant 180ms cubic-bezier(.22,1,.36,1) both; }
 .ai-message-action { animation: app-empty-enter 200ms ease-out both; }
 .ai-prompt-chip { transition: border-color 160ms ease, box-shadow 180ms ease, background-color 160ms ease; }
