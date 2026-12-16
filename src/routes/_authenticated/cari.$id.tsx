@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { APP_NAME } from "@/config/app";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Pencil,
   Plus,
@@ -81,6 +81,13 @@ export function CustomerDetail() {
   const [ledgerFilter, setLedgerFilter] = useState<"all" | "debt" | "payment">("all");
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
+  const [compactProfile, setCompactProfile] = useState(false);
+  useEffect(() => {
+    const update = () => setCompactProfile(window.scrollY > 72);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   async function receipt(tx: Tx) {
     if (!c) return;
     setBusy(true);
@@ -150,10 +157,10 @@ export function CustomerDetail() {
           Cari hesaplar
         </Link>
       </Button>
-      <div className="flex items-start justify-between gap-3">
+      <div className={compactProfile ? "sticky top-14 z-20 flex items-start justify-between gap-3 rounded-2xl border bg-background/90 px-3 py-2 shadow-md backdrop-blur transition-all duration-200" : "sticky top-14 z-20 flex items-start justify-between gap-3 rounded-2xl border bg-background/90 px-3 py-4 backdrop-blur transition-all duration-200"}>
         <div className="min-w-0">
-          <h1 className="break-words text-2xl font-bold">{c.name}</h1>
-          <p className="text-sm text-muted-foreground">{"★".repeat(c.rating ?? 0)}</p>
+          <h1 className={compactProfile ? "break-words text-lg font-bold transition-all duration-200" : "break-words text-2xl font-bold transition-all duration-200"}>{c.name}</h1>
+          <p className={compactProfile ? "h-0 overflow-hidden text-sm text-muted-foreground opacity-0 transition-all duration-200" : "text-sm text-muted-foreground opacity-100 transition-all duration-200"}>{"★".repeat(c.rating ?? 0)}</p>
         </div>
         <Button
           variant="ghost"
@@ -184,16 +191,16 @@ export function CustomerDetail() {
           <>
             <Button asChild variant="outline" size="sm">
               <a href={`tel:${c.phone}`}>
-                <Phone />
+                <Phone className="customer-contact-icon" />
                 {c.phone}
               </a>
             </Button>
             <Button variant="outline" size="sm" onClick={() => openWhatsApp(c.phone!, buildStatementText({ customer: c, txs: rows, profile: settings.data?.[0]?.payload }))}>
-              <MessageCircle />
+              <MessageCircle className="customer-contact-icon" />
               Ekstreyi WhatsApp'a gönder
             </Button>
             <Button variant="outline" size="sm" onClick={() => setMessage(true)}>
-              <MessageCircle />
+              <MessageCircle className="customer-contact-icon" />
               Mesaj gönder
             </Button>
           </>

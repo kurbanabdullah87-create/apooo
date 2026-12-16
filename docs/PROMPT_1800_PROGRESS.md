@@ -301,5 +301,87 @@ Kaynak maddelerin ilk 50 tanesi sırayla incelendi. Uygulama durumları, kapsam 
 **İstek:** src/routes/_authenticated/panel.tsx — Son işlemler listesinde yeni bir kayıt QuickAdd ile eklendiğinde en üstteki yeni satırı 1.2 saniye hafif yeşil tint ile vurgula. Yalnızca ilgili bileşeni güncelle, mevcut iş mantığını ve prefers-reduced-motion desteğini bozma.
 
 **Durum:** Implemented: newly arriving first activity row receives a 1.2s green tint; reduced-motion disables the animation
+## 001–050 düzeltme kaydı
+
+| Madde | Durum / neden | Dosya ve satırlar |
+|---|---|---|
+| 004 | Uygulandı: SPA ve belge navigasyonunda eski görünüm 100ms opacity fade-out; reduced-motion devre dışı bırakır. | `src/router.tsx:27`; `src/styles.css:1196, 1249` |
+| 007 | Uygulandı: arama modalı scale(.96)→scale(1), opacity, 160ms; ilk 8 sonuç 20ms aralıkla. | `src/components/app/GlobalSearch.tsx:29`; `src/styles.css:1086–1093, 1198–1199` |
+| 011 | Uygulandı: + ikonu 45°, menü alttan açılır, istenen easing ve 35ms kademeli gecikme. | `src/components/app/AppShell.tsx:543–556`; `src/styles.css:1200–1205` |
+| 020 | Uygulandı: konum alırken pin zıplar; başarıda tek radar halkası genişleyip söner. | `src/components/app/LocationButton.tsx:11, 20, 36–37`; `src/styles.css:1206–1209` |
+| 022 | Uygulandı: taşan tablo/liste kenar maskeleri; destekleyen tarayıcıda scroll konumuna göre güncellenir. | `src/styles.css:1218–1227` |
+| 025 | Uygulandı: sağ-alt yönlü yaylı giriş, cubic-bezier(.22,1.15,.36,1), 2px ilerleme çizgisi. | `src/styles.css:1210–1215` |
+| 026 | Uygulandı: tema tokenı kullanan uygulama yüzeylerinde renk/zemin/kenarlık/gölge geçişi 280ms. | `src/styles.css:1141, 1216` |
+| 028 | Uygulandı: aktif sekme ölçülür; alt çizgi left/width ile 220ms kayar. | `src/components/ui/tabs.tsx:14–35`; `src/styles.css:1215–1217, 1252` |
+| 033 | Uygulandı: yerel saate göre sabah/gün/akşam selamlama rozeti ve renk gradyanı. | `src/routes/_authenticated/panel.tsx:66–67, 320` |
+| 034 | Uygulanamaz: Hızlı Eylemler ızgarası sabit; sıralama/görünürlük değiştiren kontrol veya state yok. | Kanıt: `src/routes/_authenticated/panel.tsx:377`; değişiklik yapılmadı |
+| 037 | Uygulanamaz: mevcut düğme kompakt/geniş kart boyutu değil, Odak/Tüm panel görünümünü değiştiriyor. | Kanıt: `src/routes/_authenticated/panel.tsx:332`; değişiklik yapılmadı |
+| 038 | Kullanılabilir durumlar uygulandı: boşta/düşünürken/dinlerken orbit hızı ve parıltısı değişir. “Speaking” durumu yok; asistan TTS üretmiyor. | `src/components/app/AiOrbitalHub.tsx:257, 288`; `src/styles.css:1230–1240` |
+| 039 | Uygulandı: mikrofon örneklerinden yerel RMS seviyesi; 4 halka seviyeye tepki verir, stream durunca kapanır ve saklanmaz. | `src/components/app/AiOrbitalHub.tsx:223–257`; `src/styles.css:1230–1240` |
+| 042 | Uygulandı: hazır promptlar yatay kaydırılır, hover’da aurora gradyan kenarlık gösterir. | `src/components/app/AiOrbitalHub.tsx:310`; `src/styles.css:1164–1165, 1229` |
+| 044 | Uygulandı: basılı tutma kayıt halkası; sola 48px kaydırma tanımayı durdurur ve ipucu gösterir. | `src/components/app/VoiceCommandButton.tsx:78–100`; `src/styles.css:1242–1247` |
+
+**Build:** `npm run build` başarılı. Migration prebuild adımı DB URL olmadığı için atlandı.
+
+**Test:** `npm run test` başarılı — 18 dosya, 68 test geçti.
 
 SON: 50
+## 051–100 — tamamlandı / durum ve kanıt
+Ayrıntılı istek, uygunluk ve nedenler: `docs/IMPLEMENTATION_COVERAGE.md:59-108`.
+
+| Madde | Sonuç ve hedef dosya/kanıt |
+|---|---|
+| 051 | Uygulanamadı: gizli bakiye/göz kontrolü yok. `panel.tsx:336-341` |
+| 052 | Uygulanamadı: pull-to-refresh yok; tekrar dene kontrolleri var. `panel.tsx:352-375` |
+| 053 | Uygulanamadı: kalıcı sohbet geçmişi/silme eylemi yok. `yapay-zeka.tsx` |
+| 054 | Uygulanamadı: Markdown tablo renderer'ı yok. `yapay-zeka.tsx` |
+| 055 | Uygulanamadı: trend delta rozeti yok. `panel.tsx` |
+| 056 | Uygulanamadı: AI hub mini mod durumu yok. `AiOrbitalHub.tsx` |
+| 057 | Uygulandı: günlük ipucu 180ms kelime açılışı. `panel.tsx:68-69,330`; `styles.css:1079-1080` |
+| 058 | Uygulanamadı: kasa/banka dağılım barı ve verisi yok. `panel.tsx` |
+| 059 | Uygulanamadı: TTS oynatma durumu yok. `AiOrbitalHub.tsx` |
+| 060 | Uygulandı: sync sırasında yüzen bulut, bitince 1.5sn tik. `panel.tsx:187-200,338` |
+| 061 | Uygulandı: bakiye yönüne göre 4px kart şeridi. `cari.index.tsx:125` |
+| 062 | Uygulandı: seçili filtre çipi ölçek/dolgu vurgusu. `cari.index.tsx:114` |
+| 063 | Uygulandı: sıralama sonrası 4px liste giriş hareketi. `cari.index.tsx:47,125`; `styles.css:1183` |
+| 064 | Uygulandı: scroll ile daralan sticky profil. `cari.$id.tsx:84,160-169` |
+| 065 | Uygulandı: kesikli timeline, son kayıtta pulse. `cari.$id.tsx:258-263` |
+| 066 | Uygulanamadı: bakiye çubuğu yok, yalnız tutar gösteriliyor. `cari.$id.tsx:182-183` |
+| 067 | Uygulandı: geçerli TR telefonu tikle gösteriliyor; formda IBAN alanı yok. `CustomerForm.tsx:25-26,107`; `styles.css:1085-1086` |
+| 068 | Uygulanamadı: müşteri/tedarikçi tipi toggle'ı yok. `CustomerForm.tsx` |
+| 069 | Uygulandı: status renk ve ikonları 200ms geçişle değişiyor. `isler.tsx:616-620`; `styles.css:1088-1094` |
+| 070 | Uygulandı: liste/Kanban kartları 180ms opacity/scale ile giriyor. `isler.tsx:564,597`; `styles.css:1086-1087` |
+| 071 | Uygulandı: checklist çizgisi soldan sağa 180ms çiziliyor. `isler.tsx:723`; `styles.css:1090-1092` |
+| 072 | Uygulanamadı: iş formu çok adımlı değil. `JobFormBody.tsx:142-` |
+| 073 | Uygulanamadı: tarih kontrolü tarayıcının native date input'u. `JobFormBody.tsx` |
+| 074 | Uygulanamadı: seçilebilir takvim şeridi yok. `yevmiye.tsx:256-287` |
+| 075 | Uygulanamadı: Tam/Yarım/Yok tek dokunuş kontrolü yok. `yevmiye.tsx` |
+| 076 | Uygulanamadı: toplu işaretleme modu yok. `yevmiye.tsx` |
+| 077 | Uygulanamadı: puantaj aylık matris değil, vardiya kayıt listesi. `puantaj.tsx:133-155` |
+| 078 | Uygulanamadı: puantaj günü durum popover'ı yok. `puantaj.tsx:133-155` |
+| 079 | Uygulanamadı: mesai toplam hücresi yok. `puantaj.tsx:137-155` |
+| 080 | Uygulandı: -70px eşiğinde ikon 1.22 scale, tek haptic. `SwipeActionRow.tsx:16-22`; `styles.css:1083-1084` |
+| 081 | Uygulandı: ilk listede tek seferlik 12px nudge. `SwipeRow.tsx:11-33`; `styles.css:1081-1082` |
+| 082 | Uygulanamadı: Acil etiketi yerine numeric priority score var; eşik uydurulmadı. `isler.tsx:621-625` |
+| 083 | Uygulandı: telefon/WhatsApp ikonları 150ms lift-scale. `cari.$id.tsx:194-203`; `styles.css:1095-1096` |
+| 084 | Uygulanamadı: sıfır bakiye kapanmış hesap demek değil; kapalı durum bilgisi yok. `cari.index.tsx:66-71` |
+| 085 | Uygulanamadı: seçili hafta toplamı yok. `yevmiye.tsx:256-300` |
+| 086 | Uygulanamadı: yalnız CSV dışa aktarımı var; PDF/Excel/progress API yok. `puantaj.tsx:133-137` |
+| 087 | Uygulanamadı: arama eşleşme konumları başlık renderer'ına taşınmıyor. `isler.tsx:489-509,596-620` |
+| 088 | Uygulanamadı: rehber import'u hangi alanların değiştiğini kaydetmiyor. `CustomerForm.tsx:30-55,107` |
+| 089 | Uygulanamadı: avans formunda net ödeme özeti yok. `yevmiye.tsx:318-326` |
+| 090 | Uygulanamadı: ekstre dosya olarak paylaşılıyor, önizleme modalı yok. `cari.$id.tsx:91,252-257` |
+| 091 | Uygulanamadı: belirtilen `RecordFields.tsx` bileşeni projede yok. `src/components/app/RecordFields.tsx` |
+| 092 | Uygulandı: gecikmiş teslim sözü uyarı etiketi var. `isler.tsx:581,630` |
+| 093 | Uygulanamadı: vardiya satırlarında avatar/izin durumu verisi yok. `puantaj.tsx:133-155` |
+| 094 | Uygulanamadı: boş durumda örnek/hızlı ekleme eylemi yok. `cari.index.tsx:115-120` |
+| 095 | Uygulanamadı: gece/gündüz vardiya seçimi yok. `yevmiye.tsx` |
+| 096 | Uygulanamadı: iş fotoğrafı thumbnail/lightbox alanı yok. `isler.tsx` |
+| 097 | Uygulanamadı: signature_pad arayüzü yok. `cari.$id.tsx` |
+| 098 | Uygulanamadı: ay seçimi native `input[type=month]`, oklar yok. `puantaj.tsx:133` |
+| 099 | Uygulandı: yan yana amber/emerald cam degrade özet kartları. `cari.index.tsx:79-87` |
+| 100 | Uygulandı: Tamamlandı durumunda SVG tik stroke-dashoffset çizimi. `isler.tsx:616-620`; `styles.css:1093-1094` |
+
+**Doğrulama (son kod değişikliklerinden sonra):** `npm run build` başarılı; `npm run test` başarılı (18 dosya, 68 test). Build öncesi migration adımı bağlantı URL'si tanımlı olmadığından atlandı.
+
+SON: 100

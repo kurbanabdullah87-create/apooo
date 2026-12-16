@@ -24,6 +24,7 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    defaultViewTransition: true,
     defaultPreloadStaleTime: 0,
     defaultPendingMinMs: 0,
     defaultPendingComponent: AppLoadingState,

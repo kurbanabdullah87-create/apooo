@@ -19,7 +19,7 @@ export function SwipeActionRow({ children, label, onAction, className }: { child
   };
   const finish = () => { if (!start.current) return; setOffset((value) => value < -62 ? -92 : 0); start.current = null; };
   return <li className={`swipe-action-row ${className ?? ""}`}>
-    <div className="swipe-action-reveal"><button type="button" aria-label={label} onClick={() => { setOffset(0); onAction(); }}><ArrowUpRight className="size-4"/>{label}</button></div>
+    <div className="swipe-action-reveal"><button type="button" aria-label={label} onClick={() => { setOffset(0); onAction(); }}><ArrowUpRight className={`swipe-action-icon size-4 ${offset <= -70 ? "is-ready" : ""}`}/>{label}</button></div>
     <div className="swipe-action-content" style={{ transform: `translate3d(${offset}px,0,0)` }} onPointerDown={(event) => { if (event.pointerType !== "mouse") start.current = { x: event.clientX, y: event.clientY }; }} onPointerMove={onMove} onPointerUp={finish} onPointerCancel={finish}>{children}</div>
   </li>;
 }

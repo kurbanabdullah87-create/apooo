@@ -1,7 +1,7 @@
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, useState, useMemo, useRef } from "react";
-import { AlertTriangle, MapPin, MessageCircle, Wallet, HardHat, WalletCards, TrendingUp, TrendingDown, UserPlus, Camera, QrCode, RefreshCw, ArrowUpRight, Clock3, FileText, Info, CalendarDays, Eye, EyeOff, Users, Wrench, Coins, Landmark, HandCoins, Receipt, CalendarClock, Calculator, ShoppingCart, Cloud, Settings, Award, ClipboardList, Music2 } from "lucide-react";
+import { AlertTriangle, Check, MapPin, MessageCircle, Wallet, HardHat, WalletCards, TrendingUp, TrendingDown, UserPlus, Camera, QrCode, RefreshCw, ArrowUpRight, Clock3, FileText, Info, CalendarDays, Eye, EyeOff, Users, Wrench, Coins, Landmark, HandCoins, Receipt, CalendarClock, Calculator, ShoppingCart, Cloud, Settings, Award, ClipboardList, Music2 } from "lucide-react";
 import { Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -63,6 +63,10 @@ function Panel() {
   const me = useMe();
   const meData = me.data;
   const today = todayISO();
+  const greetingHour = new Date().getHours();
+  const greeting = greetingHour < 12 ? "Günaydın" : greetingHour < 18 ? "İyi günler" : "İyi akşamlar";
+  const dailyTips = ["Küçük kayıtlar ay sonunda büyük fark yaratır.", "Bugünkü tahsilatları iş bitiminde kontrol et.", "Yeni işlerde malzeme ve işçilik tutarını ayrı kaydet.", "Ödeme tarihlerini müşterilerle önceden netleştir."];
+  const dailyTip = dailyTips[(Number(today.slice(-2)) - 1) % dailyTips.length];
   const installments = useUpcomingInstallments(Boolean(me.data?.isUsta && me.data.canUseFeature("taksitler")));
   const businessProfile = useBusinessProfile();
   const queryClient = useQueryClient();
@@ -95,6 +99,8 @@ function Panel() {
   const [newActivityKey, setNewActivityKey] = useState<string | null>(null);
   const lastActivityKey = useRef<string | null>(null);
   const [kpiLive, setKpiLive] = useState(false);
+  const [syncingNow, setSyncingNow] = useState(false);
+  const [syncedNow, setSyncedNow] = useState(false);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   useEffect(() => {
     try { setFocusMode(localStorage.getItem("saha.panel.focus.v1") === "1"); }
@@ -176,17 +182,22 @@ function Panel() {
     const ownerId = me.data?.id;
     if (!ownerId) { setKpiLive(false); return; }
     let active = true;
+    let syncedTimer: number | null = null;
     const refreshKpis = () => {
-      void queryClient.invalidateQueries({ queryKey: ["work"] });
-      void queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      void queryClient.invalidateQueries({ queryKey: ["expenses"] });
+      setSyncingNow(true); setSyncedNow(false);
+      void Promise.all([queryClient.invalidateQueries({ queryKey: ["work"] }), queryClient.invalidateQueries({ queryKey: ["transactions"] }), queryClient.invalidateQueries({ queryKey: ["expenses"] })]).catch(() => undefined).finally(() => {
+        if (!active) return;
+        setSyncingNow(false); setSyncedNow(true);
+        if (syncedTimer !== null) window.clearTimeout(syncedTimer);
+        syncedTimer = window.setTimeout(() => { if (active) setSyncedNow(false); }, 1500);
+      });
     };
     const channel = supabase.channel(`kpi_live:${ownerId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "work_records", filter: `owner_id=eq.${ownerId}` }, refreshKpis)
       .on("postgres_changes", { event: "*", schema: "public", table: "transactions" }, refreshKpis)
       .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, refreshKpis)
       .subscribe((status) => { if (active) setKpiLive(status === "SUBSCRIBED"); });
-    return () => { active = false; setKpiLive(false); void supabase.removeChannel(channel); };
+    return () => { active = false; if (syncedTimer !== null) window.clearTimeout(syncedTimer); setKpiLive(false); setSyncingNow(false); setSyncedNow(false); void supabase.removeChannel(channel); };
   }, [me.data?.id, queryClient]);
 
   const data = useMemo(() => {
@@ -315,6 +326,8 @@ function Panel() {
   return (
     <div className={`dashboard-enter dashboard-studio mx-auto max-w-7xl space-y-4 pb-6 sm:space-y-6 sm:pb-8 ${focusMode ? "dashboard-focus" : ""}`}>
       {!focusMode && <section aria-label="Günlük özet" className="grid gap-2 rounded-2xl border bg-card p-3 sm:grid-cols-3">
+        <p className={`col-span-full rounded-xl border px-3 py-2 text-sm font-semibold transition-colors duration-[280ms] motion-reduce:transition-none ${greetingHour < 12 ? "border-amber-400/25 bg-gradient-to-r from-amber-500/10 to-primary/5 text-amber-800 dark:text-amber-200" : greetingHour < 18 ? "border-sky-400/25 bg-gradient-to-r from-sky-500/10 to-primary/5 text-sky-800 dark:text-sky-200" : "border-indigo-400/25 bg-gradient-to-r from-indigo-500/10 to-primary/5 text-indigo-200"}`}>{greeting} · Günün finans ve iş özeti</p>
+        <p className="col-span-full -mt-1 text-xs text-muted-foreground">{dailyTip.split(" ").map((word, index) => <span key={`${today}-${index}`} className="daily-tip-word inline-block" style={{ animationDelay: `${index * 34}ms` }}>{word}&nbsp;</span>)}</p>
         <Link to="/cari" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Vadesi geçmiş cari</p><p className="num mt-1 text-lg font-semibold">{customers.isLoading ? "—" : formatTL(briefing.overdueAmount)}</p><p className="mt-0.5 text-xs text-muted-foreground">{briefing.overdueCustomers} müşteri · ayrıntıya git</p></Link>
         <Link to="/borc" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Yaklaşan / geciken taksit</p><p className="num mt-1 text-lg font-semibold">{installments.isLoading ? "—" : briefing.dueInstallments}</p><p className="mt-0.5 text-xs text-muted-foreground">Önümüzdeki 3 gün ve vadesi geçmiş · taksitlere git</p></Link>
         <Link to="/isler" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Bekleyen işler</p><p className="num mt-1 text-lg font-semibold">{jobs.isLoading ? "—" : briefing.openJobs}</p><p className="mt-0.5 text-xs text-muted-foreground">Tamamlanmamış saha kaydı · işlere git</p></Link>
@@ -322,7 +335,7 @@ function Panel() {
       <section aria-labelledby="panel-finance-summary" className="dashboard-finance-hero relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.08] p-3.5 sm:p-6">
         <span aria-hidden="true" className="dashboard-ambient-glow pointer-events-none absolute -right-12 -top-16 -z-0 size-64 rounded-full" />
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Finans özeti {kpiLive && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 tracking-normal text-emerald-700 dark:text-emerald-300"><span className="size-1.5 animate-pulse rounded-full bg-emerald-500"/>Canlı</span>}</p><h1 id="panel-finance-summary" className="mt-1 text-xl font-bold sm:text-2xl">Döneminin finans görünümü</h1><p className="mt-1 text-xs text-muted-foreground">{financeBounds.from === financeBounds.to ? financeBounds.from : `${financeBounds.from} – ${financeBounds.to}`} · kayıtlı operasyon verileri</p></div>
+          <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Finans özeti {kpiLive && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 tracking-normal text-emerald-700 dark:text-emerald-300"><span className="size-1.5 animate-pulse rounded-full bg-emerald-500"/>Canlı</span>}{syncingNow ? <Cloud aria-label="Kayıtlar eşitleniyor" className="size-3.5 animate-bounce text-primary"/> : syncedNow && <Check aria-label="Kayıtlar eşitlendi" className="size-3.5 text-emerald-500"/>}</p><h1 id="panel-finance-summary" className="mt-1 text-xl font-bold sm:text-2xl">Döneminin finans görünümü</h1><p className="mt-1 text-xs text-muted-foreground">{financeBounds.from === financeBounds.to ? financeBounds.from : `${financeBounds.from} – ${financeBounds.to}`} · kayıtlı operasyon verileri</p></div>
           <div className="flex items-center gap-2">
             <Button type="button" variant="secondary" className="min-h-11 rounded-xl" aria-pressed={focusMode} onClick={toggleFocusMode}>
               {focusMode ? <Eye className="size-4"/> : <EyeOff className="size-4"/>}

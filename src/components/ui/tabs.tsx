@@ -8,16 +8,32 @@ const Tabs = TabsPrimitive.Root;
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.List
-    ref={ref}
-    className={cn(
-      "inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground",
-      className,
-    )}
-    {...props}
-  />
-));
+>(({ className, children, ...props }, forwardedRef) => {
+  const listRef = React.useRef<React.ElementRef<typeof TabsPrimitive.List> | null>(null);
+  const setListRef = React.useCallback((node: React.ElementRef<typeof TabsPrimitive.List> | null) => {
+    listRef.current = node;
+    if (typeof forwardedRef === "function") forwardedRef(node);
+    else if (forwardedRef) forwardedRef.current = node;
+  }, [forwardedRef]);
+  React.useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const update = () => {
+      const active = list.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+      if (!active) return;
+      list.style.setProperty("--tabs-indicator-left", `${active.offsetLeft}px`);
+      list.style.setProperty("--tabs-indicator-width", `${active.offsetWidth}px`);
+    };
+    const changes = new MutationObserver(update);
+    changes.observe(list, { subtree: true, attributes: true, attributeFilter: ["data-state"] });
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    sizes?.observe(list);
+    list.querySelectorAll<HTMLElement>('[role="tab"]').forEach((tab) => sizes?.observe(tab));
+    update();
+    return () => { changes.disconnect(); sizes?.disconnect(); };
+  }, [children]);
+  return <TabsPrimitive.List ref={setListRef} className={cn("tabs-slider inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground", className)} {...props}><span className="tabs-sliding-underline" aria-hidden="true"/>{children}</TabsPrimitive.List>;
+});
 TabsList.displayName = TabsPrimitive.List.displayName;
 
 const TabsTrigger = React.forwardRef<

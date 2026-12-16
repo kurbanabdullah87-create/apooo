@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Activity, Banknote, BriefcaseBusiness, CalendarDays, Check, ChevronRight, CircleHelp, Gauge, Headphones, Landmark, Mic, MicOff, Send, ShieldCheck, Sparkles, Users, Wallet, Wrench, X, Cloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,6 +121,7 @@ export function AiOrbitalHub() {
   const [pending, setPending] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([{ id: 1, role: "assistant", text: "Merhaba. İş, cari ve finans kayıtlarını uygulama içinden analiz edebilirim. Bir örnek komut seçin veya sorunuzu yazın." }]);
   const [listening, setListening] = useState(false);
+  const [voiceLevel, setVoiceLevel] = useState(0);
   const [payrollDraft, setPayrollDraft] = useState<{ memberId: string; memberName: string; amount: number } | null>(null);
   const [workplaceId, setWorkplaceId] = useState("");
   const messageEnd = useRef<HTMLDivElement>(null);
@@ -128,6 +129,8 @@ export function AiOrbitalHub() {
   const pendingMode = useRef<"local" | "gemini">("local");
   const startedRequest = useRef<string | null>(null);
   const recognition = useRef<Recognition | null>(null);
+  const voiceSession = useRef(0);
+  const voiceMeter = useRef<{ stream: MediaStream; context: AudioContext; frame: number } | null>(null);
   const savePayroll = useSaveRecord("payroll");
   const jobs = useRecords("job", scope === "work" || scope === "attendance");
   const payroll = useRecords("payroll", scope === "work");
@@ -154,6 +157,7 @@ export function AiOrbitalHub() {
 
   useEffect(() => { setGeminiConsent(readGeminiConsent(me.data?.id)); setGeminiMode(false); }, [me.data?.id]);
   useEffect(() => { messageEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, pending]);
+  useEffect(() => () => { voiceSession.current += 1; if (voiceMeter.current) { cancelAnimationFrame(voiceMeter.current.frame); voiceMeter.current.stream.getTracks().forEach((track) => track.stop()); void voiceMeter.current.context.close(); voiceMeter.current = null; } }, []);
   useEffect(() => {
     if (!pending || isPending) return;
     if (startedRequest.current === pending) return;
@@ -210,19 +214,48 @@ export function AiOrbitalHub() {
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); sendQuestion(draft); }
+  function stopVoiceMeter() {
+    const meter = voiceMeter.current;
+    voiceMeter.current = null;
+    if (meter) { cancelAnimationFrame(meter.frame); meter.stream.getTracks().forEach((track) => track.stop()); void meter.context.close(); }
+    setVoiceLevel(0);
+  }
+  async function startVoiceMeter(session: number) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof window.AudioContext === "undefined") return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (session !== voiceSession.current) { stream.getTracks().forEach((track) => track.stop()); return; }
+      const context = new AudioContext();
+      const analyser = context.createAnalyser(); analyser.fftSize = 256;
+      context.createMediaStreamSource(stream).connect(analyser);
+      const samples = new Uint8Array(analyser.fftSize);
+      const meter = { stream, context, frame: 0 };
+      voiceMeter.current = meter;
+      const sample = () => {
+        if (voiceMeter.current !== meter || session !== voiceSession.current) return;
+        analyser.getByteTimeDomainData(samples);
+        let energy = 0; for (const value of samples) { const wave = (value - 128) / 128; energy += wave * wave; }
+        setVoiceLevel(Math.min(1, Math.sqrt(energy / samples.length) * 4));
+        meter.frame = requestAnimationFrame(sample);
+      };
+      sample();
+    } catch { /* Speech recognition remains usable if a local amplitude meter is unavailable. */ }
+  }
   function beginVoice() {
     const speechWindow = window as Window & { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
     const Ctor = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!Ctor) return;
     if (listening) { recognition.current?.stop(); return; }
     try {
+      voiceSession.current += 1;
+      const session = voiceSession.current;
       const instance = new Ctor();
       instance.lang = "tr-TR"; instance.continuous = false; instance.interimResults = false;
       instance.onresult = (event) => { const result = event.results[event.resultIndex]; const transcript = result?.[0]?.transcript; if (result?.isFinal && transcript) sendQuestion(transcript); };
-      instance.onerror = () => setListening(false);
-      instance.onend = () => setListening(false);
-      recognition.current = instance; instance.start(); setListening(true);
-    } catch { setListening(false); }
+      instance.onerror = () => { setListening(false); stopVoiceMeter(); };
+      instance.onend = () => { setListening(false); voiceSession.current += 1; stopVoiceMeter(); };
+      recognition.current = instance; instance.start(); setListening(true); void startVoiceMeter(session);
+    } catch { setListening(false); voiceSession.current += 1; stopVoiceMeter(); }
   }
   function confirmPayroll() {
     if (!payrollDraft || !workplaceId || savePayroll.isPending) return;
@@ -268,13 +301,13 @@ export function AiOrbitalHub() {
 
     <section className="grid gap-4 lg:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.1fr)]" aria-label="Yapay zeka modülleri">
       <div className="relative overflow-hidden rounded-[1.5rem] border bg-card p-4 sm:p-6">
-        <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">İnceleme alanı</p><p className="text-xs text-muted-foreground">Bir konu seçerek başlayın</p></div><span className="flex items-center gap-1.5 text-[11px] text-emerald-600"><span className={`size-2 rounded-full bg-emerald-500 ${statusLabel === "DİNLİYOR" || statusLabel === "ANALİZ EDİYOR" ? "animate-pulse" : ""}`}/> {statusLabel}</span></div>
+        <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">İnceleme alanı</p><p className="text-xs text-muted-foreground">Bir konu seçerek başlayın</p></div><span className="flex items-center gap-1.5 text-[11px] text-emerald-600"><span className={`ai-orbit-indicator ${listening ? "is-listening" : pending ? "is-thinking" : "is-idle"}`} style={{ "--voice-level": voiceLevel } as CSSProperties} aria-hidden="true"><i/><i/><i/><i/></span><span>{statusLabel}</span></span></div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-2.5">{TABS.map((tab) => { const selected = tab.id === scope; return <button key={tab.id} type="button" onClick={() => { setScope(tab.id); setPending(null); }} aria-pressed={selected} className={`flex min-h-14 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${selected ? "border-primary/50 bg-primary/10 text-foreground" : "bg-background text-muted-foreground hover:border-primary/35 hover:text-foreground"}`}><span className={`grid size-8 shrink-0 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-muted"}`}><tab.icon className="size-4"/></span><span className="text-xs font-semibold leading-tight sm:text-sm">{tab.label}</span></button>; })}</div>
         <div className="mt-3 rounded-xl border border-dashed bg-muted/30 p-3 text-xs leading-5 text-muted-foreground"><strong className="text-foreground">{activeTab.label}.</strong> {activeTab.summary}</div>
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
-        <div className="rounded-[2rem] border bg-card p-4 sm:p-5"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary/10 p-2 text-primary"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Bu alanda neler yapabilirsiniz?</h2><p className="text-xs text-muted-foreground">{activeTab.label} için hazır komutlar</p></div></div><div className="ai-prompt-list mt-3 grid gap-2 sm:grid-cols-2">{activeTab.prompts.map((prompt) => <button type="button" key={prompt} onClick={() => sendQuestion(prompt)} disabled={Boolean(pending)} className="ai-prompt-chip group flex min-h-11 items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2 text-left text-xs transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50"><span>{prompt}</span><ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"/></button>)}</div><Button className="mt-3 w-full rounded-xl" variant="outline" onClick={() => goTo(activeTab.route)}><activeTab.icon className="mr-2 size-4"/> İlgili sayfaya git</Button></div>
+        <div className="rounded-[2rem] border bg-card p-4 sm:p-5"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary/10 p-2 text-primary"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Bu alanda neler yapabilirsiniz?</h2><p className="text-xs text-muted-foreground">{activeTab.label} için hazır komutlar</p></div></div><div className="ai-prompt-list mt-3 flex gap-2 overflow-x-auto pb-2">{activeTab.prompts.map((prompt) => <button type="button" key={prompt} onClick={() => sendQuestion(prompt)} disabled={Boolean(pending)} className="ai-prompt-chip group flex min-h-11 min-w-[18rem] max-w-[82vw] shrink-0 items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2 text-left text-xs transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50"><span>{prompt}</span><ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"/></button>)}</div><Button className="mt-3 w-full rounded-xl" variant="outline" onClick={() => goTo(activeTab.route)}><activeTab.icon className="mr-2 size-4"/> İlgili sayfaya git</Button></div>
 
         <div className="flex min-h-[430px] flex-1 flex-col overflow-hidden rounded-[2rem] border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary p-2 text-primary-foreground"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Uygulama asistanı</h2><p className="text-[11px] text-muted-foreground">{geminiMode ? "Google Gemini · açık onaylı bulut sohbeti" : "Yerel analiz · hesabınızdaki kayıtlar"}</p></div></div><div className="flex items-center gap-2"><span className="flex items-center gap-1 text-[10px] text-muted-foreground"><ShieldCheck className="size-3.5 text-emerald-500"/> {geminiMode ? "Onaylı aktarım" : "Veri dışarı gönderilmez"}</span><Button type="button" size="sm" variant={geminiMode ? "default" : "outline"} className="h-8 rounded-lg text-xs" onClick={toggleGemini}><Cloud className="mr-1.5 size-3.5"/>{geminiMode ? "Gemini açık" : "Gemini modu"}</Button>{geminiConsent && <button type="button" onClick={revokeGeminiConsent} className="text-[10px] text-muted-foreground underline">Onayı kaldır</button>}</div></div>

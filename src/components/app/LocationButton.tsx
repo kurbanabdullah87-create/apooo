@@ -8,6 +8,7 @@ import { PermissionDisclosure } from "./PermissionDisclosure";
 
 export function LocationButton({ value, onChange }: { value: Payload; onChange: (p: Payload) => void }) {
   const [busy, setBusy] = useState(false);
+  const [radarPulse, setRadarPulse] = useState(0);
   const [consented, setConsented] = useState(false);
   const [showDisclosure, setShowDisclosure] = useState(false);
   const c = coordsOf(value);
@@ -16,6 +17,7 @@ export function LocationButton({ value, onChange }: { value: Payload; onChange: 
     try {
       const pos = await getPosition();
       onChange({ ...value, lat: pos.lat, lng: pos.lng });
+      setRadarPulse((pulse) => pulse + 1);
       toast.success("Konum kaydedildi");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Konum alınamadı");
@@ -30,7 +32,11 @@ export function LocationButton({ value, onChange }: { value: Payload; onChange: 
   return (
     <><div className="flex items-center gap-2">
       <Button type="button" variant="secondary" className="h-11 flex-1" disabled={busy} onClick={() => void capture()}>
-        {busy ? <Loader2 className="animate-spin" /> : <LocateFixed className={c ? "location-pinned" : ""} />}
+        <span className="relative grid size-5 shrink-0 place-items-center">
+          {radarPulse > 0 && <i key={radarPulse} className="location-radar" aria-hidden="true"/>}
+          <LocateFixed className={busy ? "location-pin-bounce" : c ? "location-pinned" : ""} />
+          {busy && <Loader2 className="absolute size-3 animate-spin bg-secondary"/>}
+        </span>
         {c ? `Konum: ${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}` : "Mevcut konumu kaydet"}
       </Button>
       {c && (

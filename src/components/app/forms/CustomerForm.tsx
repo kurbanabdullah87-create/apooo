@@ -22,6 +22,8 @@ type CustomerFormProps = { open: boolean; onOpenChange: (o: boolean) => void; cu
 export function CustomerForm({ open, onOpenChange, customer, trigger, presentation = "modal" }: CustomerFormProps) {
   const { t } = useLanguage();
   const [f, setF] = useState({ name: "", email: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
+  const normalizedPhone = f.phone.replace(/\D/g, "").replace(/^90/, "").replace(/^0/, "");
+  const phoneValid = /^5\d{9}$/.test(normalizedPhone);
   const [locating, setLocating] = useState(false);
   const upsert = useUpsert("customers");
   const canUseCreditControls = true;
@@ -102,7 +104,7 @@ export function CustomerForm({ open, onOpenChange, customer, trigger, presentati
       </div>
       <div className="space-y-2">
         <Label>{t("Telefon")}</Label>
-        <Input className="h-12" type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+        <div className="relative"><Input className={`h-12 ${phoneValid ? "pr-11" : ""}`} type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />{phoneValid && <span aria-label="Telefon numarası geçerli" className="customer-phone-valid absolute right-3 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full bg-emerald-500/15 text-emerald-600">✓</span>}</div>
       </div>
       {canUseCreditControls ? <div className="space-y-2">
       <div className="grid grid-cols-2 gap-3">

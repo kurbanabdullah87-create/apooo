@@ -26,7 +26,7 @@ export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: 
     onOpenChange(false);
   };
   return <div className="app-dialog-backdrop fixed inset-0 z-[100] flex items-start justify-center bg-black/60 p-3 pt-[12dvh] sm:p-6 sm:pt-[15dvh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-    <section role="dialog" aria-modal="true" aria-label="Uygulama genelinde ara" className="app-dialog-panel w-full max-w-xl overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
+    <section role="dialog" aria-modal="true" aria-label="Uygulama genelinde ara" className="app-dialog-panel app-search-panel w-full max-w-xl overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
       <div className="flex h-12 items-center gap-3 border-b px-4"><Search className="size-4 shrink-0 text-muted-foreground"/><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Müşteri adı · iş:montaj · gider:yemek · ekipman:tırpan" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"/><button type="button" onClick={close} aria-label="Aramayı kapat" className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><X className="size-4"/></button></div>
       <SearchResults query={query} recent={recent} onRecent={setQuery} onClose={close} onPick={onPick}/>
     </section>

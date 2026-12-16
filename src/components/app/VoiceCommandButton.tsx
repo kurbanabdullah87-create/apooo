@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => 
   const [consented, setConsented] = useState(false);
   const [showDisclosure, setShowDisclosure] = useState(false);
   const recognition = useRef<Recognition | null>(null);
+  const pointerStart = useRef<{ id: number; x: number } | null>(null);
+  const suppressClick = useRef(false);
   const speechWindow = window as Window & { SpeechRecognition?: RecognitionConstructor; webkitSpeechRecognition?: RecognitionConstructor };
   const RecognitionCtor = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
   useEffect(() => {
@@ -73,5 +75,23 @@ export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => 
     startListening();
   }
 
-  return <><Button variant={listening ? "destructive" : "ghost"} size="icon" aria-label={listening ? "Sesli komutu durdur" : "Sesli komut"} title={listening ? "Dinleniyor…" : "Sesli komut"} className={listening ? "animate-pulse" : ""} onClick={toggle}>{listening ? <Square className="size-4"/> : <Mic className="size-4"/>}</Button>{showDisclosure && <PermissionDisclosure title="Sesli komut için mikrofon" description="Mikrofon yalnızca sesli komut başlattığında kullanılır. Tarayıcının ses tanıma hizmeti sesi metne çevirebilir; arka planda dinleme yapılmaz." onCancel={() => setShowDisclosure(false)} onAllow={() => { setShowDisclosure(false); setConsented(true); startListening(); }} />}</>;
+  function pressStart(event: PointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0) return;
+    pointerStart.current = { id: event.pointerId, x: event.clientX };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    if (consented) { suppressClick.current = true; startListening(); }
+  }
+  function pressMove(event: PointerEvent<HTMLButtonElement>) {
+    if (!pointerStart.current || pointerStart.current.id !== event.pointerId) return;
+    if (pointerStart.current.x - event.clientX < 48) return;
+    pointerStart.current = null;
+    if (consented) { suppressClick.current = true; recognition.current?.stop(); }
+  }
+  function pressEnd(event: PointerEvent<HTMLButtonElement>) {
+    if (!pointerStart.current || pointerStart.current.id !== event.pointerId) return;
+    pointerStart.current = null;
+    if (consented) { suppressClick.current = true; recognition.current?.stop(); window.setTimeout(() => { suppressClick.current = false; }, 0); }
+  }
+
+  return <><span className="voice-command-control relative inline-flex"><Button variant={listening ? "destructive" : "ghost"} size="icon" aria-label={listening ? "Dinleniyor; sola kaydırarak iptal et" : "Sesli komut"} title={listening ? "Basılı tutun; sola kaydırarak iptal edin" : "Sesli komut"} className={listening ? "voice-command-recording" : ""} onClick={(event) => { if (suppressClick.current && event.detail > 0) { suppressClick.current = false; return; } toggle(); }} onPointerDown={pressStart} onPointerMove={pressMove} onPointerUp={pressEnd} onPointerCancel={pressEnd}>{listening ? <Square className="size-4"/> : <Mic className="size-4"/>}</Button>{listening && <span aria-hidden="true" className="voice-command-cancel-hint">Sola kaydır: iptal</span>}</span>{showDisclosure && <PermissionDisclosure title="Sesli komut için mikrofon" description="Mikrofon yalnızca sesli komut başlattığında kullanılır. Tarayıcının ses tanıma hizmeti sesi metne çevirebilir; arka planda dinleme yapılmaz." onCancel={() => setShowDisclosure(false)} onAllow={() => { setShowDisclosure(false); setConsented(true); startListening(); }} />}</>;
 }

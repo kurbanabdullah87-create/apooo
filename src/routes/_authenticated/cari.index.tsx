@@ -76,12 +76,12 @@ export function CariList() {
     <div className="space-y-4">
       {/* Özet kartlar */}
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl border bg-card p-3">
+        <div className="rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-500/10 via-card/90 to-card p-3 shadow-sm backdrop-blur">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1"><TrendingUp className="size-3 text-warning" />Toplam Alacak</div>
           <div className="num font-bold text-warning">{formatTL(total)}</div>
           <div className="text-[10px] text-muted-foreground">{rows.filter(r => r.balance > 0).length} müşteri</div>
         </div>
-        <div className="rounded-2xl border bg-card p-3">
+        <div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-card/90 to-card p-3 shadow-sm backdrop-blur">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1"><TrendingDown className="size-3 text-green-600" />Toplam Ödenmiş</div>
           <div className="num font-bold text-green-600">{formatTL(rows.reduce((s,r) => s + Math.max(0, -r.balance), 0))}</div>
           <div className="text-[10px] text-muted-foreground">{rows.filter(r => r.balance <= 0).length} müşteri</div>
