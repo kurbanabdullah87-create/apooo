@@ -1,10 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { edgeJson, edgePreflight, isAllowedOrigin, isBodyTooLarge } from "../_shared/security.ts";
 
-const allowedOrigins = new Set(["https://localhost", "capacitor://localhost", "https://sahav2full.vercel.app"]);
 const json = (request: Request, body: Record<string, unknown>, status = 200) => {
-  const origin = request.headers.get("origin") ?? "";
-  const allowed = allowedOrigins.has(origin);
-  return new Response(JSON.stringify(body), { status: allowed ? status : 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": allowed ? origin : "null", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" } });
+  return edgeJson(request, body, status);
 };
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 const money = (value: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(value);
@@ -14,8 +12,10 @@ async function rateLimitKey(userId: string) {
 }
 
 Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return json(request, { ok: true });
+  if (!isAllowedOrigin(request)) return json(request, { error: "origin_not_allowed" }, 403);
+  if (request.method === "OPTIONS") return edgePreflight(request);
   if (request.method !== "POST") return json(request, { error: "method_not_allowed" }, 405);
+  if (isBodyTooLarge(request)) return json(request, { error: "request_too_large" }, 413);
 
   const token = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   const url = Deno.env.get("SUPABASE_URL");

@@ -1,15 +1,15 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { edgeJson, edgePreflight, isAllowedOrigin, isBodyTooLarge } from "../_shared/security.ts";
 
-const allowedOrigins = new Set(["https://localhost", "capacitor://localhost", "https://sahav2full.vercel.app"]);
 function reply(request: Request, body: Record<string, unknown>, status = 200) {
-  const origin = request.headers.get("origin") ?? "";
-  const allowed = allowedOrigins.has(origin);
-  return new Response(JSON.stringify(body), { status: allowed ? status : 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": allowed ? origin : "null", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" } });
+  return edgeJson(request, body, status);
 }
 
 Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return reply(request, { ok: true });
+  if (!isAllowedOrigin(request)) return reply(request, { error: "origin_not_allowed" }, 403);
+  if (request.method === "OPTIONS") return edgePreflight(request);
   if (request.method !== "POST") return reply(request, { error: "method_not_allowed" }, 405);
+  if (isBodyTooLarge(request)) return reply(request, { error: "request_too_large" }, 413);
   const authorization = request.headers.get("Authorization") ?? "";
   const jwt = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   const url = Deno.env.get("SUPABASE_URL");

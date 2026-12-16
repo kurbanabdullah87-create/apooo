@@ -641,6 +641,9 @@ header.sticky.top-0 { background: color-mix(in oklch, var(--background) 84%, tra
 .cart-add-icon { transition: transform 300ms cubic-bezier(.34,1.56,.64,1); }
 .cart-add-button:hover .cart-add-icon { transform: translate(3px,-2px) rotate(-10deg) scale(1.12); }
 .shopping-row-exit { transform-origin: right center; animation: shopping-row-exit 220ms ease-in both; pointer-events: none; }
+.music-stat-bar { transition: height 360ms cubic-bezier(.2,.75,.25,1), filter 180ms ease; }
+.music-stat-bar:hover { filter: brightness(1.18); }
+@media (prefers-reduced-motion: reduce) { .music-stat-bar { transition: none; } }
 @keyframes music-wave { from { transform: scaleY(.35); opacity: .56; } to { transform: scaleY(1); opacity: 1; } }
 @keyframes music-orbit { to { transform: rotate(332deg); } }
 @keyframes pattern-shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }

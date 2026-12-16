@@ -1,0 +1,38 @@
+const defaultOrigins = ["https://sahav2full.vercel.app", "https://localhost", "capacitor://localhost"];
+
+export function allowedOriginSet() {
+  const configured = Deno.env.get("APP_ALLOWED_ORIGINS")?.split(",").map((value) => value.trim()).filter(Boolean) ?? [];
+  return new Set([...defaultOrigins, ...configured]);
+}
+
+export function isAllowedOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  return !origin || allowedOriginSet().has(origin);
+}
+
+export function isBodyTooLarge(request: Request, maximumBytes = 100 * 1024) {
+  const contentLength = Number(request.headers.get("content-length"));
+  return Number.isFinite(contentLength) && contentLength > maximumBytes;
+}
+
+export function edgeHeaders(request: Request) {
+  const origin = request.headers.get("origin");
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Vary": "Origin",
+  });
+  if (origin && allowedOriginSet().has(origin)) headers.set("Access-Control-Allow-Origin", origin);
+  return headers;
+}
+
+export function edgeJson(request: Request, body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: edgeHeaders(request) });
+}
+
+export function edgePreflight(request: Request) {
+  return new Response(null, { status: 204, headers: edgeHeaders(request) });
+}

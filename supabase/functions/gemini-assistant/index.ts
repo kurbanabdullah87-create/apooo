@@ -1,35 +1,41 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { edgeJson, edgePreflight, isAllowedOrigin, isBodyTooLarge } from "../_shared/security.ts";
 
-const allowedOrigins = new Set(["https://localhost", "capacitor://localhost", "https://sahav2full.vercel.app"]);
-const buckets = new Map<string, { minute: number; count: number }>();
 const scopes = new Set(["work", "customers", "finance", "debt", "equipment", "attendance"]);
 const metricKeys = new Set(["jobsOpen", "payrollMonth", "customers", "receivables", "expensesMonth", "collectedMonth", "equipment", "maintenanceAlerts", "attendanceWeek", "upcomingAppointments"]);
 
 function reply(request: Request, body: Record<string, unknown>, status = 200) {
-  const origin = request.headers.get("origin") ?? "";
-  const allowed = allowedOrigins.has(origin);
-  return new Response(JSON.stringify(body), { status: allowed ? status : 403, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": allowed ? origin : "null", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin", "Cache-Control": "no-store" } });
+  return edgeJson(request, body, status);
 }
 
 Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return reply(request, { ok: true });
+  if (!isAllowedOrigin(request)) return reply(request, { error: "origin_not_allowed" }, 403);
+  if (request.method === "OPTIONS") return edgePreflight(request);
   if (request.method !== "POST") return reply(request, { error: "method_not_allowed" }, 405);
+  if (isBodyTooLarge(request)) return reply(request, { error: "request_too_large" }, 413);
   const authorization = request.headers.get("Authorization") ?? "";
   const jwt = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const apiKey = Deno.env.get("GEMINI_API_KEY");
   if (!jwt) return reply(request, { error: "unauthorized" }, 401);
-  if (!url || !anonKey) return reply(request, { error: "server_not_configured" }, 503);
+  if (!url || !anonKey || !serviceKey) return reply(request, { error: "server_not_configured" }, 503);
   if (!apiKey || Deno.env.get("GEMINI_PAID_TIER_CONFIRMED") !== "true") return reply(request, { error: "ai_not_configured" }, 503);
 
   const client = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
   const { data: { user }, error: authError } = await client.auth.getUser(jwt);
   if (authError || !user) return reply(request, { error: "unauthorized" }, 401);
-  const minute = Math.floor(Date.now() / 60_000);
-  const previous = buckets.get(user.id);
-  if (previous?.minute === minute && previous.count >= 12) return reply(request, { error: "rate_limited" }, 429);
-  buckets.set(user.id, previous?.minute === minute ? { minute, count: previous.count + 1 } : { minute, count: 1 });
+  const rateLimitKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(serviceKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const rateLimitDigest = new Uint8Array(await crypto.subtle.sign("HMAC", rateLimitKey, new TextEncoder().encode(`gemini-assistant:${user.id}`)));
+  const bucket = [...rateLimitDigest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const limited = await admin.rpc("consume_api_rate_limit", { _bucket_key: bucket, _max_attempts: 12, _window_seconds: 60 });
+  if (limited.error) {
+    console.error("Gemini rate limit check failed", limited.error.code);
+    return reply(request, { error: "rate_limit_unavailable" }, 503);
+  }
+  if (limited.data !== true) return reply(request, { error: "rate_limited" }, 429);
 
   let body: unknown;
   try { body = await request.json(); } catch { return reply(request, { error: "invalid_json" }, 400); }
