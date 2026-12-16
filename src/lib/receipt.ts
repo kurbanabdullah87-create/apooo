@@ -3,8 +3,10 @@ import { Capacitor } from "@capacitor/core";
 import type { Customer } from "@/lib/data";
 import { formatDate, formatTL, profitBreakdown, type Tx } from "@/lib/finance";
 import { APP_NAME } from "@/config/app";
+import { sanitizeText } from "@/lib/security/appGuard";
 
 let fontCache: { regular: string; bold: string } | null = null;
+const pdfText = (value: unknown, maxLength = 240) => sanitizeText(value).slice(0, maxLength);
 
 async function toBase64(url: string) {
   const buf = await (await fetch(url)).arrayBuffer();
@@ -59,7 +61,7 @@ export async function buildReceipt(opts: {
 }) {
   const { customer, tx, balance } = opts;
   const prof = opts.profile ?? {};
-  const business = String(prof.business ?? opts.business ?? APP_NAME);
+  const business = pdfText(prof.business ?? opts.business ?? APP_NAME, 100);
   const { jsPDF } = await import("jspdf");
   if (!fontCache) {
     const [regular, bold] = await Promise.all([toBase64("/fonts/DejaVuSans.ttf"), toBase64("/fonts/DejaVuSans-Bold.ttf")]);
@@ -75,7 +77,7 @@ export async function buildReceipt(opts: {
   const H = doc.internal.pageSize.getHeight();
   const M = 15;
   const isDebt = tx.kind === "debt";
-  const no = opts.serialNo ?? `MKB-${tx.occurred_on.slice(0, 4)}-${tx.id.slice(0, 6).toUpperCase()}`;
+  const no = pdfText(opts.serialNo ?? `MKB-${tx.occurred_on.slice(0, 4)}-${tx.id.slice(0, 6).toUpperCase()}`, 40);
   const NAVY: [number, number, number] = [15, 30, 55];
   const GOLD: [number, number, number] = [180, 140, 50];
   const GREY: [number, number, number] = [100, 100, 100];
@@ -106,12 +108,12 @@ export async function buildReceipt(opts: {
   // Meta bilgiler
   font(false, 8, [190, 200, 215]);
   const metaLines: string[] = [];
-  if (prof.address) metaLines.push(String(prof.address));
-  if (prof.phone) metaLines.push(`Tel: ${prof.phone}`);
-  if (prof.email) metaLines.push(String(prof.email));
-  if (prof.tax) metaLines.push(`Vergi: ${prof.tax}`);
-  if (prof.taxNo) metaLines.push(`VKN: ${prof.taxNo}`);
-  if (prof.mersis) metaLines.push(`MERSİS: ${prof.mersis}`);
+  if (prof.address) metaLines.push(pdfText(prof.address, 100));
+  if (prof.phone) metaLines.push(pdfText(`Tel: ${prof.phone}`, 40));
+  if (prof.email) metaLines.push(pdfText(prof.email, 80));
+  if (prof.tax) metaLines.push(pdfText(`Vergi: ${prof.tax}`, 60));
+  if (prof.taxNo) metaLines.push(pdfText(`VKN: ${prof.taxNo}`, 40));
+  if (prof.mersis) metaLines.push(pdfText(`MERSİS: ${prof.mersis}`, 40));
   metaLines.forEach((l, i) => doc.text(l, M + 4, 24 + i * 4.2));
 
   // Makbuz no ve tarih (sağ)
@@ -134,11 +136,11 @@ export async function buildReceipt(opts: {
   doc.line(M + 5, y + 7.5, M + 50, y + 7.5);
 
   font(true, 13);
-  doc.text(customer.name, M + 5, y + 15);
+  doc.text(pdfText(customer.name, 100), M + 5, y + 15);
   font(false, 9, GREY);
-  if (customer.phone) doc.text(`Tel: ${customer.phone}`, M + 5, y + 21.5);
+  if (customer.phone) doc.text(pdfText(`Tel: ${customer.phone}`, 40), M + 5, y + 21.5);
   if (customer.address) {
-    const addrLines = doc.splitTextToSize(customer.address, W - 2 * M - 10) as string[];
+    const addrLines = doc.splitTextToSize(pdfText(customer.address, 160), W - 2 * M - 10) as string[];
     doc.text(addrLines.slice(0, 1) as string[], M + 5, y + 27.5);
   }
 
@@ -173,7 +175,7 @@ export async function buildReceipt(opts: {
   let total = tx.amount;
   if (isDebt) {
     const pb = profitBreakdown(tx.amount, tx.material_cost, tx.vat_rate);
-    const desc = tx.description?.trim() || "Hizmet bedeli";
+    const desc = pdfText(tx.description?.trim() || "Hizmet bedeli", 300);
     const lines = doc.splitTextToSize(desc, W - 2 * M - 70) as string[];
     // İlk satırı yaz
     doc.setFillColor(255, 255, 255);
@@ -194,8 +196,8 @@ export async function buildReceipt(opts: {
     if (tx.vat_rate > 0) row("", `  KDV (%${tx.vat_rate})`, `%${tx.vat_rate}`, formatTL(pb.vat), false);
     total = tx.amount;
   } else {
-    row("1", tx.description?.trim() || "Tahsilat / Ödeme", "", formatTL(tx.amount));
-    if (tx.method) row("", `  Ödeme Yöntemi: ${tx.method}`, "", "", true);
+    row("1", pdfText(tx.description?.trim() || "Tahsilat / Ödeme", 300), "", formatTL(tx.amount));
+    if (tx.method) row("", pdfText(`  Ödeme Yöntemi: ${tx.method}`, 80), "", "", true);
   }
 
   // ── Genel Toplam Bandı ──
@@ -242,10 +244,10 @@ export async function buildReceipt(opts: {
       font(false, 8.5);
       doc.text(`IBAN:`, M + 4, y + 7);
       font(true, 9);
-      doc.text(String(prof.iban), M + 20, y + 7);
+      doc.text(pdfText(prof.iban, 34), M + 20, y + 7);
       font(false, 8.5);
       doc.text(`Alıcı: ${business}`, M + 4, y + 13);
-      if (prof.website) doc.text(`Web: ${prof.website}`, M + 4, y + 18.5);
+      if (prof.website) doc.text(pdfText(`Web: ${prof.website}`, 100), M + 4, y + 18.5);
     }
     y += 30;
   }
