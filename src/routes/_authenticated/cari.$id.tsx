@@ -249,8 +249,9 @@ export function CustomerDetail() {
       )}
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Hesap ekstresi</h2><Button type="button" variant="outline" size="sm" onClick={downloadStatement} disabled={!rows.length}><DownloadCloud className="size-4"/>CSV indir</Button></div>
       <div role="group" aria-label="Ekstre hareket filtresi" className="flex gap-1 rounded-xl border bg-card p-1">{([ ["all", "Tümü"], ["debt", "Borçlar"], ["payment", "Tahsilatlar"] ] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={ledgerFilter === key} onClick={() => setLedgerFilter(key)} className={`min-h-9 flex-1 rounded-lg px-2 text-xs font-semibold transition ${ledgerFilter === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
-      {visibleRows.map((t) => (
-        <div className="flex items-center gap-3 border-b py-3" key={t.id}>
+      {visibleRows.map((t, index) => (
+        <div className="relative flex items-center gap-3 border-b py-3 pl-7 before:absolute before:bottom-0 before:left-2 before:top-0 before:border-l before:border-dashed before:border-muted-foreground/30" key={t.id}>
+          <span aria-hidden="true" className={`absolute left-[5px] top-5 size-2 rounded-full ring-2 ring-background ${index === 0 ? "bg-primary motion-safe:animate-pulse" : "bg-muted-foreground/50"}`}/>
           <div className="min-w-0 flex-1">
             <p className="break-words text-sm">
               {t.description || (t.kind === "debt" ? "İş ücreti" : "Tahsilat")}
