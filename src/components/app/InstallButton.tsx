@@ -30,7 +30,7 @@ export function InstallButton() {
     <div className="space-y-2">
       <Button
         variant="outline"
-        className="h-12 w-full rounded-xl"
+        className="install-button-shine h-12 w-full rounded-xl"
         onClick={async () => {
           if (event) {
             try {

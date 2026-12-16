@@ -41,15 +41,15 @@ export function FormDrawer({
   return (
     <>
       {trigger && <span className="contents" onClick={() => onOpenChange(true)}>{trigger}</span>}
-      {open && <div className={presentation === "page" ? "mx-auto w-full max-w-3xl" : "fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-2 sm:p-4"} onClick={(event) => { if (presentation === "modal" && event.target === event.currentTarget && !busy) onOpenChange(false); }} onKeyDown={handleKeyDown}>
-      <section {...(presentation === "modal" ? { role: "dialog", "aria-modal": true } : {})} aria-labelledby={titleId} className={`relative flex w-full flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl ${presentation === "modal" ? "max-h-[92dvh] max-w-3xl" : "max-w-3xl"}`}>
+      {open && <div className={presentation === "page" ? "mx-auto w-full max-w-3xl" : "app-dialog-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-2 sm:p-4"} onClick={(event) => { if (presentation === "modal" && event.target === event.currentTarget && !busy) onOpenChange(false); }} onKeyDown={handleKeyDown}>
+      <section {...(presentation === "modal" ? { role: "dialog", "aria-modal": true } : {})} aria-labelledby={titleId} className={`relative flex w-full flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl ${presentation === "modal" ? "app-dialog-panel max-h-[92dvh] max-w-3xl" : "max-w-3xl"}`}>
         <header className="shrink-0 p-4 pr-12">
           <h2 id={titleId} className="text-lg font-semibold leading-none tracking-tight">{title}</h2>
           <button type="button" aria-label={t("Kapat")} disabled={busy} onClick={() => onOpenChange(false)} className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring"><span aria-hidden="true">×</span></button>
         </header>
         <form
           ref={formRef}
-          className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4 pt-2"
+          className="modal-scroll-area min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
             onSubmit();

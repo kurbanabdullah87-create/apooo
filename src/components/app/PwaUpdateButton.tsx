@@ -58,13 +58,13 @@ export function PwaUpdateButton() {
 
   if (!worker) return null;
   return <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[120] flex justify-center px-3">
-    <Button type="button" className="pointer-events-auto h-11 rounded-full border border-white/15 px-5 shadow-xl shadow-black/30" disabled={updating} onClick={() => {
+    <Button type="button" className="pwa-update-notice pointer-events-auto h-11 rounded-full border border-white/15 px-5 shadow-xl shadow-black/30" disabled={updating} onClick={() => {
       updatingRef.current = true;
       setUpdating(true);
       worker.postMessage({ type: "SKIP_WAITING" });
       window.setTimeout(() => reloadAfterUserUpdate(), 5000);
     }}>
-      <RefreshCw className={`mr-2 size-4 ${updating ? "animate-spin" : ""}`}/>{updating ? "Uygulama güncelleniyor…" : "Yeni sürüm var · Güncelle"}
+      <RefreshCw className={`mr-2 size-4 ${updating ? "animate-spin" : "pwa-update-icon"}`}/>{updating ? "Uygulama güncelleniyor…" : "Yeni sürüm var · Güncelle"}
     </Button>
   </div>;
 }

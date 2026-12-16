@@ -32,10 +32,10 @@ export function QuickAdd({
   ];
   return (
     <>
-      {open && activeKind === null && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-3 sm:items-center" onMouseDown={(event) => {
+      {open && activeKind === null && <div className="app-dialog-backdrop fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-3 sm:items-center" onMouseDown={(event) => {
         if (event.target === event.currentTarget) { setKind(null); onOpenChange(false); }
       }}>
-        <section role="dialog" aria-modal="true" aria-label="Hızlı ekle" className="w-full max-w-lg rounded-3xl border bg-background p-4 text-foreground shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
+        <section role="dialog" aria-modal="true" aria-label="Hızlı ekle" className="app-dialog-panel w-full max-w-lg rounded-3xl border bg-background p-4 text-foreground shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
           <header className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold">Hızlı ekle</h2>
             <button type="button" aria-label="Kapat" onClick={() => { setKind(null); onOpenChange(false); }} className="grid size-10 place-items-center rounded-xl text-xl text-muted-foreground hover:bg-accent">×</button>

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PermissionDisclosure } from "./PermissionDisclosure";
 
 interface Rec {
   lang: string; continuous: boolean; interimResults: boolean;
@@ -18,9 +19,11 @@ export function VoiceNoteButton({ onText }: { onText: (text: string) => void }) 
   const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
   const rec = useRef<Rec | null>(null);
   const [on, setOn] = useState(false);
+  const [consented, setConsented] = useState(false);
+  const [showDisclosure, setShowDisclosure] = useState(false);
   if (!Ctor) return null;
 
-  function toggle() {
+  function startListening() {
     if (on) return void rec.current?.stop();
     const r = new Ctor!();
     r.lang = "tr-TR";
@@ -38,10 +41,15 @@ export function VoiceNoteButton({ onText }: { onText: (text: string) => void }) 
     r.start();
     setOn(true);
   }
+  function toggle() {
+    if (on) return void rec.current?.stop();
+    if (!consented) { setShowDisclosure(true); return; }
+    startListening();
+  }
   return (
-    <Button type="button" variant={on ? "destructive" : "secondary"} className="h-11 w-full" onClick={toggle}>
+    <><Button type="button" variant={on ? "destructive" : "secondary"} className="h-11 w-full" onClick={toggle}>
       {on ? <Square /> : <Mic />}
       {on ? "Dinleniyor… durdurmak için dokun" : "Sesle not ekle"}
-    </Button>
+    </Button>{showDisclosure && <PermissionDisclosure title="Sesle not eklemek için mikrofon" description="Mikrofon yalnızca kayıt başlattığında etkinleşir. Konuşma tarayıcı veya cihazın ses tanıma hizmetiyle metne çevrilir; uygulama arka planda dinleme yapmaz. Not, formu kaydedene kadar kaydedilmez." onCancel={() => setShowDisclosure(false)} onAllow={() => { setShowDisclosure(false); setConsented(true); startListening(); }} />}</>
   );
 }

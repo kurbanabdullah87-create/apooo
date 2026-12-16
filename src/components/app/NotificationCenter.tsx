@@ -16,6 +16,7 @@ export function NotificationCenter() {
   const me = useMe();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [markingRead, setMarkingRead] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
@@ -148,15 +149,26 @@ export function NotificationCenter() {
     setDismissed(next);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* optional device storage */ }
   };
+  const openNotice = (notice: Notice) => {
+    if (markingRead) return;
+    setMarkingRead(notice.id);
+    window.setTimeout(() => {
+      const next = [...new Set([...dismissed, notice.id])];
+      setDismissed(next);
+      try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* optional device storage */ }
+      setMarkingRead(null);
+      notice.open();
+    }, 250);
+  };
 
   return (
     <>
       <Button variant="ghost" size="icon" className="relative" aria-label={`Bildirimler${unread.length ? `, ${unread.length} yeni` : ""}`} title="Bildirim merkezi" onClick={() => setOpen(true)}>
-        <Bell className="size-5" />
+        <Bell className={`size-5 ${unread.length ? "notification-bell-unread" : ""}`} />
         {unread.length > 0 && <span className="absolute right-0.5 top-0.5 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-none text-destructive-foreground">{unread.length > 9 ? "9+" : unread.length}</span>}
       </Button>
-      {open && <div className="fixed inset-0 z-[80] flex justify-end bg-black/55" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-        <section role="dialog" aria-modal="true" aria-label="Bildirim merkezi" className="relative h-full w-[min(92vw,390px)] overflow-y-auto border-l bg-background p-6 text-foreground shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
+      {open && <div className="app-dialog-backdrop fixed inset-0 z-[80] flex justify-end bg-black/55" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+        <section role="dialog" aria-modal="true" aria-label="Bildirim merkezi" className="app-dialog-panel relative h-full w-[min(92vw,390px)] overflow-y-auto border-l bg-background p-6 text-foreground shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
           <header className="pr-10 text-left">
             <h2 className="text-lg font-semibold">Bildirim merkezi</h2>
             <p className="mt-2 text-sm text-muted-foreground">Geciken alacak, ekipman bakımı ve saha hatırlatmaları.</p>
@@ -167,7 +179,7 @@ export function NotificationCenter() {
           <div className="mt-3 space-y-2">
             {unread.map((notice) => {
               const Icon = notice.kind === "money" ? AlertTriangle : notice.kind === "equipment" ? Wrench : notice.kind === "timer" ? Timer : notice.kind === "debt" ? HandCoins : CalendarClock;
-              return <button type="button" key={notice.id} onClick={notice.open} className="flex w-full items-start gap-3 rounded-2xl border bg-card p-3 text-left transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              return <button type="button" key={notice.id} onClick={() => openNotice(notice)} className={`flex w-full items-start gap-3 rounded-2xl border bg-card p-3 text-left transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${markingRead === notice.id ? "notice-read-exit" : ""}`}>
                 <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="size-4"/></span>
                 <span className="min-w-0"><span className="block text-sm font-semibold">{notice.title}</span><span className="mt-1 block text-xs text-muted-foreground">{notice.detail}</span></span>
               </button>;

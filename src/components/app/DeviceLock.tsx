@@ -72,6 +72,7 @@ export function DeviceLock({ user }: { user: string }) {
       >
         <div className={`pin-success-ring mx-auto grid size-16 place-items-center rounded-full border-2 transition-all duration-300 ${verified ? "is-verified scale-110 border-emerald-500 bg-emerald-500/15 text-emerald-500" : "border-primary/30 bg-primary/10 text-primary"}`}>{verified ? <Check className="size-7 animate-in zoom-in duration-300"/> : <LockKeyhole className="size-7"/>}</div>
         <h2 className="text-2xl font-bold">{APP_NAME} kilitli</h2>
+        <p className="text-xs leading-5 text-muted-foreground">Bu kilit uygulama içi ek korumadır; cihazın ekran kilidinin yerine geçmez.</p>
         {patternMode ? <div className="space-y-3"><PatternGrid value={pattern} onChange={(next) => { setPattern(next); setError(""); }} disabled={remaining > 0 || verified} label="Kilidi açma deseni" tone={verified ? "success" : error ? "error" : "neutral"}/><Button type="button" variant="ghost" onClick={() => { setPattern(""); setError(""); }}>Deseni temizle</Button></div> : <div className="mx-auto w-full max-w-[18rem] space-y-4">
           <div role="group" aria-label="Girilen PIN haneleri" className={`pin-code-sequence relative grid grid-cols-4 gap-3 ${verified ? "is-verified" : ""}`}>
             {Array.from({ length: 4 }, (_, index) => <span key={index} aria-label={pin[index] ? "Hane girildi" : "Boş hane"} style={{ animationDelay: `${index * 70}ms` }} className={`pin-digit grid h-14 place-items-center rounded-xl border-2 text-2xl font-bold transition-colors ${error ? "border-destructive bg-destructive/10 text-destructive" : pin.length === 4 ? "border-primary bg-primary/10 text-primary" : "border-border bg-card"}`}>{pin[index] ? "•" : ""}</span>)}
@@ -85,6 +86,11 @@ export function DeviceLock({ user }: { user: string }) {
           {remaining > 0 ? `Tekrar dene (${remaining} sn)` : verified ? "Doğrulandı" : "Kilidi aç"}
         </Button>
         {patternAvailable && <Button type="button" variant="ghost" className="w-full" onClick={() => { setPatternMode(!patternMode); setPattern(""); setPin(""); setError(""); }}>{patternMode ? "PIN ile devam et" : "Desen ile devam et"}</Button>}
+        <Button type="button" variant="ghost" className="w-full text-xs" onClick={() => {
+          if (!window.confirm("Uygulama kilidi ve biyometri bu cihazdan kaldırılacak; yerel oturum kapatılacak. Verilerin silinmez. Devam edilsin mi?")) return;
+          try { localStorage.removeItem(`saha-lock:${user}`); localStorage.removeItem(`saha-pattern:${user}`); localStorage.removeItem(`saha-biometric:${user}`); } catch { /* sign-out still makes the server session unavailable here */ }
+          void supabase.auth.signOut({ scope: "local" }).finally(() => { clearClientStorage(); window.location.assign("/auth"); });
+        }}>PIN veya deseni unuttum · güvenli çıkış yap</Button>
         {bio && (
           <Button
             type="button"

@@ -4,11 +4,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { coordsOf, getPosition } from "@/lib/geo";
 import type { Payload } from "@/lib/work";
+import { PermissionDisclosure } from "./PermissionDisclosure";
 
 export function LocationButton({ value, onChange }: { value: Payload; onChange: (p: Payload) => void }) {
   const [busy, setBusy] = useState(false);
+  const [consented, setConsented] = useState(false);
+  const [showDisclosure, setShowDisclosure] = useState(false);
   const c = coordsOf(value);
-  async function capture() {
+  async function locate() {
     setBusy(true);
     try {
       const pos = await getPosition();
@@ -20,10 +23,14 @@ export function LocationButton({ value, onChange }: { value: Payload; onChange: 
       setBusy(false);
     }
   }
+  function capture() {
+    if (!consented) { setShowDisclosure(true); return; }
+    void locate();
+  }
   return (
-    <div className="flex items-center gap-2">
+    <><div className="flex items-center gap-2">
       <Button type="button" variant="secondary" className="h-11 flex-1" disabled={busy} onClick={() => void capture()}>
-        {busy ? <Loader2 className="animate-spin" /> : <LocateFixed />}
+        {busy ? <Loader2 className="animate-spin" /> : <LocateFixed className={c ? "location-pinned" : ""} />}
         {c ? `Konum: ${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}` : "Mevcut konumu kaydet"}
       </Button>
       {c && (
@@ -31,6 +38,6 @@ export function LocationButton({ value, onChange }: { value: Payload; onChange: 
           <X />
         </Button>
       )}
-    </div>
+    </div>{showDisclosure && <PermissionDisclosure title="Bu kayda konum ekle" description="Tarayıcı mevcut konumunu yalnızca bu müşteri veya iş kaydına eklemek için ister. Arka planda konum alınmaz. Konum kaydı oluşturmak istemiyorsan vazgeçebilirsin." onCancel={() => setShowDisclosure(false)} onAllow={() => { setShowDisclosure(false); setConsented(true); void locate(); }} />}</>
   );
 }

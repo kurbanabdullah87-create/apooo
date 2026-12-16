@@ -46,6 +46,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={disabled}
         type={type}
         onClick={onClick}
+        data-size={size}
         {...props}
       />
     );

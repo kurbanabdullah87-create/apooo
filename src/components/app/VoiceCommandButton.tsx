@@ -3,6 +3,7 @@ import { Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { sanitizeText } from "@/lib/security/appGuard";
+import { PermissionDisclosure } from "./PermissionDisclosure";
 
 interface RecognitionResult { transcript: string }
 interface RecognitionEvent { resultIndex: number; results: ArrayLike<ArrayLike<RecognitionResult> & { isFinal: boolean }> }
@@ -11,6 +12,8 @@ type RecognitionConstructor = new () => Recognition;
 
 export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => void }) {
   const [listening, setListening] = useState(false);
+  const [consented, setConsented] = useState(false);
+  const [showDisclosure, setShowDisclosure] = useState(false);
   const recognition = useRef<Recognition | null>(null);
   const speechWindow = window as Window & { SpeechRecognition?: RecognitionConstructor; webkitSpeechRecognition?: RecognitionConstructor };
   const RecognitionCtor = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
@@ -46,7 +49,7 @@ export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => 
     toast.error("Komutu anlayamadım. Panel, İşler, Cari, Randevu, Banka, ‘müşteri ara …’ veya ‘not ekle …’ deneyin.");
   }
 
-  function toggle() {
+  function startListening() {
     if (!RecognitionCtor) return;
     if (listening) { recognition.current?.stop(); return; }
     try {
@@ -59,5 +62,11 @@ export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => 
     } catch { setListening(false); toast.error("Sesli komut başlatılamadı."); }
   }
 
-  return <Button variant={listening ? "destructive" : "ghost"} size="icon" aria-label={listening ? "Sesli komutu durdur" : "Sesli komut"} title={listening ? "Dinleniyor…" : "Sesli komut"} className={listening ? "animate-pulse" : ""} onClick={toggle}>{listening ? <Square className="size-4"/> : <Mic className="size-4"/>}</Button>;
+  function toggle() {
+    if (listening) { recognition.current?.stop(); return; }
+    if (!consented) { setShowDisclosure(true); return; }
+    startListening();
+  }
+
+  return <><Button variant={listening ? "destructive" : "ghost"} size="icon" aria-label={listening ? "Sesli komutu durdur" : "Sesli komut"} title={listening ? "Dinleniyor…" : "Sesli komut"} className={listening ? "animate-pulse" : ""} onClick={toggle}>{listening ? <Square className="size-4"/> : <Mic className="size-4"/>}</Button>{showDisclosure && <PermissionDisclosure title="Sesli komut için mikrofon" description="Mikrofon yalnızca sesli komut başlattığında kullanılır. Tarayıcının ses tanıma hizmeti sesi metne çevirebilir; arka planda dinleme yapılmaz." onCancel={() => setShowDisclosure(false)} onAllow={() => { setShowDisclosure(false); setConsented(true); startListening(); }} />}</>;
 }

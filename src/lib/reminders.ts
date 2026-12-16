@@ -38,6 +38,7 @@ function vibrate(pattern: number[] = [300, 100, 300, 100, 500]) {
 }
 
 async function show(title: string, body: string, tag: string, urgent = false) {
+  try { if (localStorage.getItem("saha-reminders-enabled") === "false") return; } catch { return; }
   if (!notifySupported() || Notification.permission !== "granted") return;
   const opts: NotificationOptions & { vibrate?: number[] } = {
     body,

@@ -147,12 +147,17 @@ export function AppShell() {
   const [privacyMode, setPrivacyMode] = useState(() => {
     try { return sessionStorage.getItem("saha-privacy-mode") === "true"; } catch { return false; }
   });
+  const [usageTrackingEnabled, setUsageTrackingEnabled] = useState(() => { try { return localStorage.getItem("saha-usage-tracking-enabled") !== "false"; } catch { return false; } });
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [longPressedPath, setLongPressedPath] = useState<string | null>(null);
   const startY = useRef<number | null>(null);
   const edgeStartX = useRef<number | null>(null);
+  const longPressTimer = useRef<number | null>(null);
+  const longPressHintTimer = useRef<number | null>(null);
   useEffect(() => {
-    const update = () => setShowScrollTop(window.scrollY > 720);
+    const update = () => { setShowScrollTop(window.scrollY > 720); setIsScrolled(window.scrollY > 12); };
     update();
     window.addEventListener("scroll", update, { passive: true });
     return () => window.removeEventListener("scroll", update);
@@ -165,6 +170,20 @@ export function AppShell() {
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
     return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); };
+  }, []);
+  useEffect(() => {
+    const openQuickAdd = () => { setQuickMenuOpen(true); };
+    window.addEventListener("saha-open-quick-add", openQuickAdd);
+    return () => window.removeEventListener("saha-open-quick-add", openQuickAdd);
+  }, []);
+  useEffect(() => {
+    const update = (event: Event) => setUsageTrackingEnabled(Boolean((event as CustomEvent<boolean>).detail));
+    window.addEventListener("saha-usage-tracking", update);
+    return () => window.removeEventListener("saha-usage-tracking", update);
+  }, []);
+  useEffect(() => () => {
+    if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current);
+    if (longPressHintTimer.current !== null) window.clearTimeout(longPressHintTimer.current);
   }, []);
   // Keep route shells light: loading every large record set on every screen
   // starves the main thread when a drawer or input is opened.
@@ -322,6 +341,7 @@ export function AppShell() {
   }, [path, activeJob, customers.data]);
 
   useEffect(() => {
+    if (!usageTrackingEnabled) return;
     const userId = me.data?.id ?? "guest";
     const pathKey = userCacheKey(userId, "usage");
     const legacyPathKey = `saha-usage:${userId}`;
@@ -337,10 +357,11 @@ export function AppShell() {
     };
     recordTime();
     return () => {
+      try { if (localStorage.getItem("saha-usage-tracking-enabled") === "false") return; } catch { return; }
       const elapsed = Math.max(0, Math.min(4 * 60 * 60_000, Date.now() - enteredAt));
       try { const usage = JSON.parse(localStorage.getItem(pathKey) ?? localStorage.getItem(legacyPathKey) ?? "{}") as Record<string, number>; usage[path] = (Number(usage[path]) || 0) + elapsed; localStorage.setItem(pathKey, JSON.stringify(usage)); } catch { /* optional */ }
     };
-  }, [path, me.data?.id]);
+  }, [path, me.data?.id, usageTrackingEnabled]);
 
   useEffect(() => {
     try {
@@ -427,7 +448,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      <header className="relative sticky top-0 z-[60] pointer-events-auto border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur">
+      <header className={cn("relative sticky top-0 z-[60] pointer-events-auto border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur transition-[border-color,box-shadow] duration-[180ms]", isScrolled ? "border-border/85 shadow-md" : "border-border/30 shadow-none")}>
         <div className="mb-2 flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const next = root.dataset.appTheme === "obsidian" ? "emerald" : root.dataset.appTheme === "emerald" ? "soft-light" : "obsidian"; root.dataset.appTheme = next; root.dataset.appMode = next === "soft-light" ? "light" : "dark"; localStorage.setItem("app_theme", next); }}><Palette className="size-3.5"/>Tema</Button>
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const next = root.classList.contains("no-animations") ? "full" : root.classList.contains("subtle-animations") ? "off" : "subtle"; root.classList.toggle("no-animations", next === "off"); root.classList.toggle("subtle-animations", next === "subtle"); localStorage.setItem("app_animations", next); }}><Sparkles className="size-3.5"/>Hareket</Button>
@@ -456,7 +477,7 @@ export function AppShell() {
         ].filter((item) => isUsta && canUseModule(item.to)).map((item) => ({ ...item, label: t(item.label), locked: !canUsePath(item.to) }))}><MoreHorizontal className="size-4"/></ShellMenu></div></div>
         {isUsta && businessProfile.profileError && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100" role="status"><Building2 className="size-4 shrink-0"/><span className="min-w-0 flex-1">{businessProfile.profileError}</span>{businessProfile.profiles.length === 0 && <Button asChild size="sm" variant="secondary"><a href="/ayarlar">Ayarları aç</a></Button>}<Button type="button" size="sm" variant="ghost" onClick={() => void businessProfile.refreshProfiles()}>Yenile</Button></div>}
         {isUsta && businessProfile.isUsta && businessProfile.activeProfile && <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.045] px-3 py-2"><Building2 className="size-4 shrink-0 text-primary"/><label htmlFor="active-business-profile" className="sr-only">Etkin usta profili</label><select id="active-business-profile" value={businessProfile.activeProfileId ?? ""} onChange={(event) => businessProfile.switchProfile(event.target.value)} className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-foreground outline-none" aria-label="Etkin usta profili">{businessProfile.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? " · Varsayılan" : ""}{profile.is_archived ? " · Arşivli (yalnızca geçmiş)" : ""}</option>)}</select><span className="hidden text-[10px] text-muted-foreground sm:inline">Kayıt ve rapor kapsamı</span></div>}
-        {(!isOnline || queuedWrites > 0) && <div className={cn("mt-2 flex items-center gap-1.5 text-xs font-semibold", isOnline ? "text-warning" : "text-destructive")} role="status"><span className={cn("size-2 rounded-full", isOnline ? "bg-warning" : "animate-pulse bg-destructive")}/>{!isOnline ? "Çevrimdışı" : "Senkronizasyon bekliyor"}{queuedWrites > 0 && <> · <CloudUpload className="size-3.5"/>{queuedWrites} kayıt</>}</div>}
+        {(!isOnline || queuedWrites > 0) && <div className={cn("offline-status-enter mt-2 flex items-center gap-1.5 text-xs font-semibold", isOnline ? "text-warning" : "text-destructive")} role="status"><span className={cn("size-2 rounded-full", isOnline ? "bg-warning" : "animate-pulse bg-destructive")}/>{!isOnline ? "Çevrimdışı" : "Senkronizasyon bekliyor"}{queuedWrites > 0 && <> · <CloudUpload className="size-3.5"/>{queuedWrites} kayıt</>}</div>}
         <nav className="mt-3 hidden items-center gap-1 overflow-x-auto border-t border-white/10 pt-2 lg:flex" aria-label={t("Ana gezinme")}>{NAV.filter((item) => canUseModule(item.to)).map((item) => {
           const active = path.startsWith(item.to);
           const locked = !canUsePath(item.to);
@@ -494,7 +515,7 @@ export function AppShell() {
           </div>
         )}
         {me.isLoading ? (
-          <AppLoadingState />
+          <AppLoadingState variant={path === "/panel" ? "dashboard" : path.startsWith("/cari") || path === "/isler" || path === "/ekipman" ? "list" : "form"} />
         ) : !isUsta && !["/ayarlar", "/yevmiye"].includes(path) ? (
           <div className="rounded-2xl border bg-card p-6 text-center">
             <h2 className="text-lg font-semibold">{t("Bu bölüm çalışma alanı sahibine açık")}</h2>
@@ -544,8 +565,13 @@ export function AppShell() {
                 href={n.to}
                 onClick={() => haptic(8)}
                 aria-current={active ? "page" : undefined}
+                onPointerDown={() => { longPressTimer.current = window.setTimeout(() => { setLongPressedPath(target); haptic.light(); if (longPressHintTimer.current !== null) window.clearTimeout(longPressHintTimer.current); longPressHintTimer.current = window.setTimeout(() => setLongPressedPath(null), 1100); }, 350); }}
+                onPointerUp={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
+                onPointerCancel={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
+                onPointerLeave={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
                 className={cn("glass-nav-item relative flex min-w-0 flex-col items-center gap-1 py-3 text-[11px] font-medium", active ? "is-active text-primary" : "text-muted-foreground")}
               >
+                {longPressedPath === target && <span className="pointer-events-none absolute -top-8 z-50 whitespace-nowrap rounded-lg border bg-popover px-2 py-1 text-[10px] font-semibold text-popover-foreground shadow-lg">{t(n.label)}</span>}
                 <span className="relative"><n.icon className="size-5" />{locked && <span className="absolute -right-2 -top-1 rounded-full bg-primary px-1 text-[7px] font-bold text-primary-foreground">K</span>}</span>
                 {t(n.label)}
                 {n.to === "/isler" && openToday.length > 0 && <span className="absolute right-1/4 top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[9px] leading-4 text-primary-foreground" aria-label={`${openToday.length} açık iş`}>{openToday.length}</span>}

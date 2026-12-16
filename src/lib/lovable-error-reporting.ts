@@ -1,3 +1,5 @@
+import { redactPII } from "@/lib/security/redactPII";
+
 type LovableErrorOptions = {
   mechanism?: "manual" | "onerror" | "unhandledrejection" | "react_error_boundary";
   handled?: boolean;
@@ -26,12 +28,18 @@ declare global {
 
 export function reportLovableError(error: unknown, context: Record<string, unknown> = {}) {
   if (typeof window === "undefined") return;
+  const safeMessage = redactPII(describeThrown(error));
+  const safeContext = Object.fromEntries(Object.entries(context)
+    .filter(([key]) => ["source", "route", "status", "code", "mechanism"].includes(key))
+    .map(([key, value]) => [key, typeof value === "string" ? redactPII(value) : value]));
+  const safeError = new Error(safeMessage);
+  if (error instanceof Error) safeError.name = redactPII(error.name);
   window.__lovableEvents?.captureException?.(
-    error,
+    safeError,
     {
       source: "react_error_boundary",
       route: window.location.pathname,
-      ...context,
+      ...safeContext,
     },
     {
       mechanism: "react_error_boundary",
@@ -42,10 +50,8 @@ export function reportLovableError(error: unknown, context: Record<string, unkno
   // Prod React does not rethrow boundary-caught errors to window.onerror, so the
   // editor's telemetry never sees them. Forward to lovable.js's reporting hook,
   // which is present only inside the editor preview.
-  const stack = error instanceof Error ? error.stack : undefined;
   window.__lovableReportRuntimeError?.({
-    message: describeThrown(error),
-    ...(stack !== undefined && { stack }),
+    message: safeMessage,
     filename: window.location.pathname,
   });
 }

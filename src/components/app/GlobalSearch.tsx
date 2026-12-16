@@ -9,22 +9,31 @@ type FinanceHit = { id: string; description: string | null; amount: number; occu
 type RecordHit = { id: string; payload: Record<string, unknown> };
 type Results = { customers: CustomerHit[]; transactions: FinanceHit[]; expenses: FinanceHit[]; jobs: RecordHit[]; equipment: RecordHit[] };
 const EMPTY: Results = { customers: [], transactions: [], expenses: [], jobs: [], equipment: [] };
-const safeTerm = (value: string) => value.replace(/[%,_()\\"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+const safeTerm = (value: string) => value.replace(/[%,_().*\\"',]/g, " ").replace(/\s+/g, " ").trim().slice(0, 64);
 
 export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: { open: boolean; initialQuery?: string; onOpenChange: (open: boolean) => void; onPick: (customerId: string) => void }) {
   const [query, setQuery] = useState(initialQuery);
+  const [recent, setRecent] = useState<string[]>(() => { try { const value: unknown = JSON.parse(localStorage.getItem("saha.search.recent.v1") || "[]"); return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, 5) : []; } catch { return []; } });
   useEffect(() => { if (open) setQuery(initialQuery); }, [open, initialQuery]);
   if (!open) return null;
-  const close = () => onOpenChange(false);
-  return <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/60 p-3 pt-[12dvh] sm:p-6 sm:pt-[15dvh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-    <section role="dialog" aria-modal="true" aria-label="Uygulama genelinde ara" className="w-full max-w-xl overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
+  const close = () => {
+    const value = query.trim();
+    if (value.length >= 2) {
+      const next = [value, ...recent.filter((item) => item !== value)].slice(0, 5);
+      setRecent(next);
+      try { localStorage.setItem("saha.search.recent.v1", JSON.stringify(next)); } catch { /* Search history is optional and stays on this device. */ }
+    }
+    onOpenChange(false);
+  };
+  return <div className="app-dialog-backdrop fixed inset-0 z-[100] flex items-start justify-center bg-black/60 p-3 pt-[12dvh] sm:p-6 sm:pt-[15dvh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <section role="dialog" aria-modal="true" aria-label="Uygulama genelinde ara" className="app-dialog-panel w-full max-w-xl overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
       <div className="flex h-12 items-center gap-3 border-b px-4"><Search className="size-4 shrink-0 text-muted-foreground"/><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Müşteri adı · iş:montaj · gider:yemek · ekipman:tırpan" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"/><button type="button" onClick={close} aria-label="Aramayı kapat" className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><X className="size-4"/></button></div>
-      <SearchResults query={query} onClose={close} onPick={onPick}/>
+      <SearchResults query={query} recent={recent} onRecent={setQuery} onClose={close} onPick={onPick}/>
     </section>
   </div>;
 }
 
-function SearchResults({ query, onClose, onPick }: { query: string; onClose: () => void; onPick: (id: string) => void }) {
+function SearchResults({ query, recent, onRecent, onClose, onPick }: { query: string; recent: string[]; onRecent: (value: string) => void; onClose: () => void; onPick: (id: string) => void }) {
   const profile = useBusinessProfile();
   const [results, setResults] = useState<Results>(EMPTY);
   const [loading, setLoading] = useState(false);
@@ -71,11 +80,11 @@ function SearchResults({ query, onClose, onPick }: { query: string; onClose: () 
   }, [term, profile.isUsta, profile.loading, profile.activeProfileId]);
   const go = (path: string) => { onClose(); window.location.assign(path); };
   const section = (title: string, items: React.ReactNode) => items ? <section className="p-2"><h3 className="px-3 py-1.5 text-xs font-semibold text-muted-foreground">{title}</h3><div className="space-y-1">{items}</div></section> : null;
-  const button = (key: string, label: React.ReactNode, action: () => void) => <button type="button" key={key} onClick={action} className="flex min-h-11 w-full items-center rounded-lg px-3 py-2 text-left text-sm hover:bg-accent">{label}</button>;
-  if (term.length < 2) return <p className="px-3 py-5 text-center text-sm text-muted-foreground">Aramak için en az 2 karakter yazın.</p>;
+  const button = (key: string, label: React.ReactNode, action: () => void) => <button type="button" key={key} onClick={action} className="app-search-result flex min-h-11 w-full items-center rounded-lg px-3 py-2 text-left text-sm hover:bg-accent">{label}</button>;
+  if (term.length < 2) return <div className="space-y-3 p-4">{recent.length > 0 && <><p className="text-xs font-semibold text-muted-foreground">Son aramalar</p><div className="flex flex-wrap gap-2">{recent.map((item) => <button type="button" key={item} onClick={() => onRecent(item)} className="rounded-full border px-3 py-1.5 text-xs transition hover:-translate-y-px hover:border-primary/50 hover:bg-primary/5">{item}</button>)}</div></>}<p className="py-2 text-center text-sm text-muted-foreground">Aramak için en az 2 karakter yazın.</p></div>;
   if (loading && !results.customers.length && !results.transactions.length && !results.expenses.length && !results.jobs.length && !results.equipment.length) return <p className="px-3 py-5 text-center text-sm text-muted-foreground">Aranıyor…</p>;
   return <div className="max-h-[min(65dvh,32rem)] overflow-y-auto p-2">
-    {!results.customers.length && !results.transactions.length && !results.expenses.length && !results.jobs.length && !results.equipment.length && <p className="px-3 py-5 text-center text-sm text-muted-foreground">{loading ? "Aranıyor…" : "Sonuç yok"}</p>}
+    {!results.customers.length && !results.transactions.length && !results.expenses.length && !results.jobs.length && !results.equipment.length && <div className="px-3 py-5 text-center"><p className="text-sm text-muted-foreground">{loading ? "Aranıyor…" : "Sonuç yok"}</p>{!loading && <button type="button" onClick={() => { onClose(); window.dispatchEvent(new Event("saha-open-quick-add")); }} className="mt-3 rounded-xl border border-primary/30 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5">Yeni kayıt oluştur</button>}</div>}
     {section("Müşteriler", results.customers.map((c) => button(c.id, <>{c.name}<span className="ml-auto text-xs text-muted-foreground">{c.phone}</span></>, () => { onClose(); onPick(c.id); })))}
     {section("İşler", results.jobs.map((r) => button(r.id, <>{String(r.payload.title ?? "İş")}</>, () => go("/isler"))))}
     {section("Ekipman", results.equipment.map((r) => button(r.id, <>{String(r.payload.name ?? "Ekipman")}</>, () => go("/ekipman"))))}

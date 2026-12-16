@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { InstallButton } from "@/components/app/InstallButton";
 import { useMe } from "@/hooks/use-me";
 import { APP_NAME } from "@/config/app";
-import { clearClientStorage } from "@/lib/security/appGuard";
+import { clearClientStorage, userCacheKey } from "@/lib/security/appGuard";
 import { useRecords, useSaveRecord, pageHead, type Payload } from "@/lib/work";
 import { useCustomers, useExpenses, useTemplates, useUpsert, useTransactions } from "@/lib/data";
 import { createApprentice } from "@/lib/team.functions";
@@ -85,6 +85,8 @@ function Settings() {
   const [appMode, setAppMode] = useState(() => { try { const stored = localStorage.getItem("app_theme"); return stored === "emerald" || stored === "soft-light" || stored === "obsidian" ? stored : "obsidian"; } catch { return "obsidian"; } });
   const [animationMode, setAnimationMode] = useState<"full" | "subtle" | "off">(() => { try { const stored = localStorage.getItem("app_animations"); return stored === "subtle" || stored === "off" ? stored : "full"; } catch { return "full"; } });
   const [autoPaymentThanks, setAutoPaymentThanks] = useState(true);
+  const [remindersEnabled, setRemindersEnabled] = useState(() => { try { return localStorage.getItem("saha-reminders-enabled") !== "false"; } catch { return false; } });
+  const [usageTrackingEnabled, setUsageTrackingEnabled] = useState(() => { try { return localStorage.getItem("saha-usage-tracking-enabled") !== "false"; } catch { return false; } });
   useEffect(() => { if (me.data?.id) setAutoPaymentThanks(paymentThanksEnabled(me.data.id)); }, [me.data?.id]);
   const settingsRecord = settings.data?.find((row) => row.payload.key !== "navigation-preferences");
   useEffect(() => {
@@ -131,12 +133,15 @@ function Settings() {
         <p className="text-sm text-muted-foreground">{me.data?.isUsta ? "Usta" : "Çırak"}</p>
       </div>
       <ThemeSettings value={theme} onChange={setTheme} mode={appMode} onModeChange={setAppMode} animationMode={animationMode} onAnimationModeChange={setAnimationMode} />
+      <BrowserPermissionSettings />
       {me.data?.isAdmin && <AdminAppBranding />}
       {me.data?.isAdmin && <AuthorizedAccounts />}
       {me.data?.isAdmin && <AdminUsageDashboard />}
       {me.data?.email.toLocaleLowerCase("en-US") === "abdullahkurban670@gmail.com" && !me.data.isAdmin && <section role="alert" className="space-y-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-amber-600"/><div><h2 className="font-semibold">Yönetici yetkisi doğrulanamadı</h2><p className="mt-1 text-sm text-muted-foreground">Oturum açık, ancak yönetici araçları için Supabase hesabının e-postası doğrulanmış ve yetki kaydı etkin olmalı. Yönetici hesabı normal giriş bilgileriyle veya hesabın bağlı olduğu Google hesabıyla açılır; ayrı bir yönetici parolası yoktur.</p><p className="mt-2 text-xs text-muted-foreground">{me.data.accessCheckError ? "Yetki doğrulama servisine ulaşılamadı. Veritabanı migration’ı veya bağlantı kontrol edilmeli." : "Hesap doğrulaması yanıt verdi fakat yönetici rolü dönmedi. E-posta doğrulaması ve 0023_user_access_and_premium migration’ındaki yetkili e-posta kaydı kontrol edilmeli."}</p><p className="mt-1 break-all text-[11px] text-muted-foreground">Oturum e-postası: {me.data.email}</p></div></div><Button type="button" variant="outline" size="sm" onClick={() => void me.refetch()} disabled={me.isFetching}><RefreshCw className={`mr-2 size-4 ${me.isFetching ? "animate-spin" : ""}`}/>Yönetici yetkisini yeniden kontrol et</Button></section>}
       <section className="space-y-2 rounded-2xl border bg-card p-4"><h2 className="font-semibold">Özelliklere erişim</h2><p className="text-sm text-muted-foreground">Bu çalışma alanındaki özellikler hesabınızın ve yöneticinizin erişim izinlerine göre kullanılabilir.</p></section>
       <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Kişisel verilerim</h2><p className="text-sm text-muted-foreground">Uygulama kayıtlarınız ve hesabınızın erişebildiği cari/finans verileri RLS korumasıyla okunup bu cihaza indirilir.</p></div><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "json")}>JSON indir</Button><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "pdf")}>PDF indir</Button><Link to="/hesap-silme" className="inline-flex min-h-10 items-center rounded-xl border border-destructive/40 px-4 text-sm font-medium text-destructive hover:bg-destructive/10">Hesabımı ve verilerimi sil</Link></div>{(allWorkData.isError || customers.isError || txs.isError || expenses.isError || templates.isError || settings.isError) && <p role="alert" className="text-xs text-destructive">Bazı kayıtlar yüklenemedi; veri bütünlüğü için dışa aktarma kapatıldı.</p>}</section>
+      <section className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Randevu ve taksit bildirimleri</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Yalnızca kendi oluşturduğunuz vade/randevu hatırlatmalarıdır; reklam gönderilmez. Kapalıyken sistem bildirimi gösterilmez.</p></div><input aria-label="Randevu ve taksit bildirimlerini aç" type="checkbox" checked={remindersEnabled} onChange={(event) => { const enabled = event.target.checked; setRemindersEnabled(enabled); try { localStorage.setItem("saha-reminders-enabled", String(enabled)); } catch { toast.error("Bildirim tercihi bu cihazda kaydedilemedi."); } }} /></section>
+      <section className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Yerel kullanım istatistikleri</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Bölümlerde geçirilen süre yalnızca bu cihazda tutulur; kapatınca kaydedilmiş kullanım özeti de silinir.</p></div><input aria-label="Yerel kullanım istatistiklerini aç" type="checkbox" checked={usageTrackingEnabled} onChange={(event) => { const enabled = event.target.checked; setUsageTrackingEnabled(enabled); try { localStorage.setItem("saha-usage-tracking-enabled", String(enabled)); if (!enabled && me.data?.id) { localStorage.removeItem(userCacheKey(me.data.id, "usage")); localStorage.removeItem(`saha-usage:${me.data.id}`); } } catch { toast.error("Kullanım tercihi bu cihazda kaydedilemedi."); } window.dispatchEvent(new CustomEvent("saha-usage-tracking", { detail: enabled })); }} /></section>
       <section className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Ödeme alınca müşteriye teşekkür e-postası</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Müşteri kartında e-posta varsa tahsilat kaydedildikten sonra gönderilir. Gönderim sunucu ayarları eksikse tahsilatınız etkilenmez.</p></div><input aria-label="Ödeme alınca otomatik teşekkür maili gönder" type="checkbox" checked={autoPaymentThanks} onChange={(event) => { const enabled = event.target.checked; setAutoPaymentThanks(enabled); if (me.data?.id) setPaymentThanksEnabled(me.data.id, enabled); }} /></section>
       <InstallButton />
       {me.data?.isUsta && (
@@ -1095,4 +1100,26 @@ function TemplateEditor({
       </Button>
     </details>
   );
+}
+
+function BrowserPermissionSettings() {
+  const [states, setStates] = useState<Record<string, string>>({ camera: "unknown", microphone: "unknown", geolocation: "unknown" });
+  useEffect(() => {
+    if (!navigator.permissions) return;
+    let active = true;
+    const subscriptions: Array<{ key: string; status: PermissionStatus }> = [];
+    const refresh = () => { if (active) setStates(Object.fromEntries(subscriptions.map(({ key, status }) => [key, status.state]))); };
+    void Promise.all(([["camera", "Kamera"], ["microphone", "Mikrofon"], ["geolocation", "Konum"]] as const).map(async ([key]) => {
+      try { const status = await navigator.permissions.query({ name: key as PermissionName }); if (active) { subscriptions.push({ key, status }); status.addEventListener("change", refresh); } }
+      catch { /* Permission status is not supported by every browser. */ }
+    })).then(refresh);
+    return () => { active = false; subscriptions.forEach(({ status }) => status.removeEventListener("change", refresh)); };
+  }, []);
+  const items = [
+    ["camera", "Kamera", "QR ve barkod tarama; kamera yalnızca tarama sırasında açılır."],
+    ["microphone", "Mikrofon", "Sesli komut/not; arka planda dinleme yapılmaz."],
+    ["geolocation", "Konum", "Yalnızca kullanıcı mevcut konum düğmesine bastığında seçili kayda eklenir."],
+  ] as const;
+  const label = (state: string) => state === "granted" ? "İzin verildi" : state === "denied" ? "Engellendi" : state === "prompt" ? "Henüz karar verilmedi" : "Tarayıcı durumu bildirmiyor";
+  return <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">İzinler ve veri kullanımı</h2><p className="mt-1 text-sm text-muted-foreground">İzinler özellik kullanılırken istenir; burada durum yalnızca okunur, hiçbir izin kendiliğinden açılmaz.</p></div><div className="grid gap-2 sm:grid-cols-3">{items.map(([key, name, purpose]) => <article key={key} className="rounded-xl border bg-background p-3"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">{name}</h3><span className="text-[10px] text-muted-foreground">{label(states[key] ?? "unknown")}</span></div><p className="mt-2 text-xs leading-5 text-muted-foreground">{purpose}</p></article>)}</div><p className="text-xs text-muted-foreground">İzni değiştirmek için tarayıcı adres çubuğundaki site izinlerini kullanın. Uygulama arka plan konumu veya arka plan mikrofonu istemez.</p></section>;
 }
