@@ -6,6 +6,7 @@ import { DEFAULT_TEMPLATES } from "@/lib/templates";
 import { haptic } from "@/lib/haptic";
 import { cachedRead, persistWrite } from "@/lib/offline";
 import { useBusinessProfile } from "@/lib/work-profile-context";
+import { z, type ZodType } from "zod";
 
 export interface Customer {
   id: string;
@@ -29,6 +30,23 @@ export interface Template {
   body: string;
 }
 
+const cachedCustomerSchema = z.array(z.object({
+  id: z.string(), name: z.string(), email: z.string().nullable(), phone: z.string().nullable(),
+  address: z.string().nullable(), rating: z.number().nullable(), notes: z.string().nullable(),
+  credit_limit: z.number(), payment_due_days: z.number(), is_blocked: z.boolean(),
+  latitude: z.number().nullable(), longitude: z.number().nullable(), created_at: z.string(),
+}).passthrough()) as unknown as ZodType<Customer[]>;
+const cachedTransactionSchema = z.array(z.object({
+  id: z.string(), customer_id: z.string(), kind: z.enum(["debt", "payment"]), amount: z.number().finite(),
+  material_cost: z.number().finite(), vat_rate: z.number().finite(), occurred_on: z.string(),
+  description: z.string().nullable().optional(), method: z.string().nullable().optional(),
+}).passthrough()) as unknown as ZodType<Tx[]>;
+const cachedExpenseSchema = z.array(z.object({
+  id: z.string(), category: z.enum(["yakit", "yemek", "hirdavat", "vergi", "diger"]), amount: z.number().finite(),
+  occurred_on: z.string(), description: z.string().nullable().optional(), receipt_photo_url: z.string().nullable().optional(),
+  job_record_id: z.string().nullable().optional(),
+}).passthrough()) as unknown as ZodType<Expense[]>;
+
 function check<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);
   return r.data as T;
@@ -47,7 +65,7 @@ export const useCustomers = (enabled = true) => {
     retry: false,
     queryFn: ({ signal }) => cachedRead("customers", async (requestSignal) => check(await supabase.from("customers").select("*").order("name").abortSignal(requestSignal)) as Customer[], (rows, snapshot) => {
       if (isUnchangedSnapshot(qc.getQueryData<Customer[]>(queryKey), snapshot)) qc.setQueryData(queryKey, rows);
-    }, signal),
+    }, signal, cachedCustomerSchema),
   });
 };
 
@@ -69,7 +87,7 @@ export const useTransactions = (enabled = true) => {
       return rows.map((r) => ({ ...r, amount: Number(r.amount), material_cost: Number(r.material_cost) })) as Tx[];
     }, (rows, snapshot) => {
       if (isUnchangedSnapshot(qc.getQueryData<Tx[]>(queryKey), snapshot)) qc.setQueryData(queryKey, rows);
-    }, signal),
+    }, signal, cachedTransactionSchema),
   });
 };
 
@@ -91,7 +109,7 @@ export const useExpenses = (enabled = true) => {
       return rows.map((r) => ({ ...r, amount: Number(r.amount) })) as Expense[];
     }, (rows, snapshot) => {
       if (isUnchangedSnapshot(qc.getQueryData<Expense[]>(queryKey), snapshot)) qc.setQueryData(queryKey, rows);
-    }, signal),
+    }, signal, cachedExpenseSchema),
   });
 };
 

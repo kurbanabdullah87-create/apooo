@@ -1,4 +1,5 @@
 import { del, get, set } from "idb-keyval";
+import type { ZodType } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { sanitizePayload } from "@/lib/security/wafGuard";
@@ -63,6 +64,7 @@ export async function cachedRead<T>(
   read: (signal: AbortSignal) => Promise<T>,
   onRefresh?: (data: T, snapshot: T) => void,
   signal?: AbortSignal,
+  schema?: ZodType<T>,
 ): Promise<T> {
   const uid = await userId();
   const cache = "cache:" + uid + ":" + key;
@@ -73,6 +75,11 @@ export async function cachedRead<T>(
   try {
     rawSaved = await boundedCacheStep(get<unknown>(cache), "okuması");
     saved = await boundedCacheStep(decryptUserCache<T>(uid, rawSaved), "şifre çözmesi");
+    if (saved !== undefined && schema) {
+      const validated = schema.safeParse(saved);
+      if (validated.success) saved = validated.data;
+      else { saved = undefined; await boundedCacheStep(del(cache), "bozuk önbelleği silmesi"); }
+    }
   } catch (error) {
     // A stuck IndexedDB must not keep the dashboard or forms in a permanent
     // loading state. Online reads can recover directly from Supabase below.
@@ -98,7 +105,7 @@ export async function cachedRead<T>(
       const timeout = setTimeout(() => controller.abort(new DOMException("Supabase yenilemesi zaman aşımına uğradı.", "TimeoutError")), 12_000);
       const abort = () => controller.abort(signal?.reason);
       if (signal?.aborted) abort(); else signal?.addEventListener("abort", abort, { once: true });
-      void read(controller.signal).then(async (data) => {
+      void read(controller.signal).then((value) => schema ? schema.parse(value) : value).then(async (data) => {
         if ((await get<string>(revisionKey)) !== revision) return;
         await boundedCacheStep(saveCache(uid, cache, data), "yenileme verisini yazması");
         onRefresh?.(data, saved);
@@ -115,7 +122,10 @@ export async function cachedRead<T>(
     const abort = () => controller.abort(signal?.reason);
     if (signal?.aborted) abort(); else signal?.addEventListener("abort", abort, { once: true });
     let data: T;
-    try { data = await read(controller.signal); }
+    try {
+      const value = await read(controller.signal);
+      data = schema ? schema.parse(value) : value;
+    }
     finally { clearTimeout(timeout); signal?.removeEventListener("abort", abort); }
     if (cacheAvailable) {
       try { await boundedCacheStep(saveCache(uid, cache, data), "veriyi yazması"); }

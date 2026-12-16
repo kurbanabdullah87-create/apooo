@@ -4,10 +4,16 @@ import { supabase } from '@/integrations/supabase/client';
 import { cachedRead, persistWrite } from '@/lib/offline';
 import { useBusinessProfile } from '@/lib/work-profile-context';
 import { APP_NAME } from '@/config/app';
+import { z, type ZodType } from 'zod';
 
 export type WorkKind = 'job' | 'payroll' | 'advance' | 'payment' | 'workplace' | 'equipment' | 'maintenance' | 'shopping' | 'job_template' | 'settings' | 'appointment' | 'inventory' | 'stock_movement' | 'attendance' | 'exchange_rate';
 export type Payload = Record<string, string | number | boolean | null | undefined> & {seconds?: string | number | boolean | null | undefined; started_at?: string | number | boolean | null | undefined; business?: string | number | boolean | null | undefined; status?: string | number | boolean | null | undefined; date?: string | number | boolean | null | undefined; title?: string | number | boolean | null | undefined; customer_id?: string | number | boolean | null | undefined; address?: string | number | boolean | null | undefined; hourly_rate?: string | number | boolean | null | undefined; price?: string | number | boolean | null | undefined; billed?: string | number | boolean | null | undefined; notes?: string | number | boolean | null | undefined; material_cost?: string | number | boolean | null | undefined; vat_rate?: string | number | boolean | null | undefined; days?: string | number | boolean | null | undefined; rate?: string | number | boolean | null | undefined; multiplier?: string | number | boolean | null | undefined; amount?: string | number | boolean | null | undefined; site?: string | number | boolean | null | undefined; name?: string | number | boolean | null | undefined; borrower?: string | number | boolean | null | undefined; borrowed_on?: string | number | boolean | null | undefined; last_service_seconds?: string | number | boolean | null | undefined; maintenance_hours?: string | number | boolean | null | undefined; purchased?: string | number | boolean | null | undefined; years?: string | number | boolean | null | undefined; code?: string | number | boolean | null | undefined; equipment_id?: string | number | boolean | null | undefined; cost?: string | number | boolean | null | undefined; done?: string | number | boolean | null | undefined; target?: string | number | boolean | null | undefined; owner_id?: string | number | boolean | null | undefined; job_seconds?: string | number | boolean | null | undefined; time?: string | number | boolean | null | undefined; planned_hours?: string | number | boolean | null | undefined; no_machine?: string | number | boolean | null | undefined; machine_applied_seconds?: string | number | boolean | null | undefined; machine_applied_to?: string | number | boolean | null | undefined;};
 export interface WorkRecord { id: string; owner_id: string; team_id: string; profile_id?: string | null; kind: WorkKind; payload: Payload; created_at: string; }
+const cachedWorkRecordSchema = z.array(z.object({
+  id: z.string(), owner_id: z.string(), team_id: z.string(), profile_id: z.string().nullable().optional(),
+  kind: z.enum(['job','payroll','advance','payment','workplace','equipment','maintenance','shopping','job_template','settings','appointment','inventory','stock_movement','attendance','exchange_rate']),
+  payload: z.record(z.string(), z.union([z.string(), z.number().finite(), z.boolean(), z.null()])), created_at: z.string(),
+}).passthrough()) as unknown as ZodType<WorkRecord[]>;
 /** Randevular, mevcut "shopping" türünde (payload._t = 'appointment') saklanır; ek migration gerekmez. */
 const shoppingSubtypes = ['appointment', 'inventory_item', 'stock_movement', 'attendance'] as const;
 const subtypeOf = (kind: WorkKind) => kind === 'appointment' ? 'appointment' : kind === 'inventory' ? 'inventory_item' : kind === 'stock_movement' ? 'stock_movement' : kind === 'attendance' ? 'attendance' : null;
@@ -36,7 +42,7 @@ export function useRecords(kind: WorkKind, enabled = true) {
     }, (freshRows, snapshot) => {
       const visibleSnapshot = visibleWorkRows(kind, snapshot);
       if (isUnchangedSnapshot(qc.getQueryData<WorkRecord[]>(queryKey), visibleSnapshot)) qc.setQueryData(queryKey, visibleWorkRows(kind, freshRows));
-    }, signal);
+    }, signal, cachedWorkRecordSchema);
     return visibleWorkRows(kind, rows);
   }});
 }
