@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { IbanInput } from "@/components/app/IbanInput";
 import { Textarea } from "@/components/ui/textarea";
 import { InstallButton } from "@/components/app/InstallButton";
 import { useMe } from "@/hooks/use-me";
@@ -19,14 +20,15 @@ import { savePin, savePattern, registerBiometric } from "@/lib/device-lock";
 import { PatternGrid } from "@/components/app/PatternGrid";
 import { supabase } from "@/integrations/supabase/client";
 import { todayISO, formatTL } from "@/lib/finance";
+import { clear as clearIdb } from "idb-keyval";
+import { clearBankKeyCache } from "@/lib/bank";
 import { pendingCount, flushQueue } from "@/lib/offline";
-import { IbanInput } from "@/components/app/IbanInput";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { LanguageSelect, useLanguage } from "@/lib/language";
 import { SoundEffectsSetting } from "@/components/app/SoundEffectsSetting";
 import { feedback } from "@/utils/feedback";
+import { getMotion, setMotion, type MotionMode } from "@/lib/motion";
 import { defaultBrandMark, useAppBranding, useSaveAppLogo } from "@/lib/app-branding";
-import { paymentThanksEnabled, setPaymentThanksEnabled } from "@/lib/payment-thanks";
 import { authRedirectTo } from "@/lib/auth-redirect";
 import { saveFile } from "@/lib/file-transfer";
 export const Route = createFileRoute("/_authenticated/ayarlar")({
@@ -83,11 +85,9 @@ function Settings() {
   const [fieldMode, setFieldMode] = useState(() => { try { return localStorage.getItem("saha-field-mode") === "sunlight"; } catch { return false; } });
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem("saha-theme") ?? "ocean"; } catch { return "ocean"; } });
   const [appMode, setAppMode] = useState(() => { try { const stored = localStorage.getItem("app_theme"); return stored === "emerald" || stored === "soft-light" || stored === "obsidian" ? stored : "obsidian"; } catch { return "obsidian"; } });
-  const [animationMode, setAnimationMode] = useState<"full" | "subtle" | "off">(() => { try { const stored = localStorage.getItem("app_animations"); return stored === "subtle" || stored === "off" ? stored : "full"; } catch { return "full"; } });
-  const [autoPaymentThanks, setAutoPaymentThanks] = useState(true);
+  const [animationMode, setAnimationMode] = useState<MotionMode>(() => getMotion());
   const [remindersEnabled, setRemindersEnabled] = useState(() => { try { return localStorage.getItem("saha-reminders-enabled") !== "false"; } catch { return false; } });
   const [usageTrackingEnabled, setUsageTrackingEnabled] = useState(() => { try { return localStorage.getItem("saha-usage-tracking-enabled") !== "false"; } catch { return false; } });
-  useEffect(() => { if (me.data?.id) setAutoPaymentThanks(paymentThanksEnabled(me.data.id)); }, [me.data?.id]);
   const settingsRecord = settings.data?.find((row) => row.payload.key !== "navigation-preferences");
   useEffect(() => {
     if (settingsRecord) setForm(settingsRecord.payload);
@@ -115,10 +115,10 @@ function Settings() {
     if (meta) meta.content = appMode === "soft-light" ? "#f4f6f9" : appMode === "emerald" ? "#09251f" : "#070b14";
   }, [appMode]);
   useEffect(() => {
-    document.documentElement.classList.toggle("no-animations", animationMode === "off");
-    document.documentElement.classList.toggle("subtle-animations", animationMode === "subtle");
-    try { localStorage.setItem("app_animations", animationMode); } catch { /* device storage can be disabled */ }
-  }, [animationMode]);
+    const syncMotion = (event: Event) => setAnimationMode((event as CustomEvent<MotionMode>).detail);
+    window.addEventListener("motion-change", syncMotion);
+    return () => window.removeEventListener("motion-change", syncMotion);
+  }, []);
   const completed = (jobs.data ?? []).filter((j) => j.payload.status === "Tamamlandı").length;
   const premiumEnd = me.data?.premiumExpiresAt ? new Date(me.data.premiumExpiresAt) : null;
   const validPremiumEnd = premiumEnd && Number.isFinite(premiumEnd.getTime());
@@ -135,17 +135,21 @@ function Settings() {
         <p className="text-sm text-muted-foreground">{me.data?.isUsta ? "Usta" : "Çırak"}</p>
       </div>
       <section aria-label="Abonelik durumu" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Abonelik durumu</h2><p className="mt-1 text-sm">{me.data?.hasFullAccess ? "Premium etkin" : "Ücretsiz plan etkin"}</p>{validPremiumEnd && <p className="mt-1 text-xs text-muted-foreground">Erişim bitişi: {premiumEnd.toLocaleDateString("tr-TR", { year: "numeric", month: "long", day: "numeric" })}</p>}</div><div className="flex flex-wrap gap-2"><Link to="/premium" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground">Plan ayrıntıları <ArrowUpRight className="size-4"/></Link><a href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-medium">Google Play fatura / iptal <ArrowUpRight className="size-4"/></a></div></section>
-      <ThemeSettings value={theme} onChange={setTheme} mode={appMode} onModeChange={setAppMode} animationMode={animationMode} onAnimationModeChange={setAnimationMode} />
+      <section className="space-y-2 rounded-2xl border bg-card p-4"><h2 className="font-semibold">Hakkında ve destek</h2><p className="text-sm text-muted-foreground">Bu uygulama banka, ödeme kuruluşu veya finansal danışman değildir.</p><div className="flex flex-wrap gap-2 text-sm"><a className="rounded-lg border px-3 py-2" href={`mailto:abdullahkurban670@gmail.com?subject=${encodeURIComponent("Yevmiyelerim geri bildirim")}&body=${encodeURIComponent(`Cihaz: ${typeof navigator !== "undefined" ? navigator.userAgent : "Bilinmiyor"}\nUygulama: 1.0.10`)}`}>Geri bildirim / Sorun bildir</a><Link className="rounded-lg border px-3 py-2" to="/gizlilik">Gizlilik</Link><Link className="rounded-lg border px-3 py-2" to="/kullanim-sartlari">Kullanım şartları</Link><Link className="rounded-lg border px-3 py-2" to="/hesap-sil">Hesap silme</Link><a className="rounded-lg border px-3 py-2" href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer">Abonelik yönetimi</a></div><p className="text-xs text-muted-foreground">Sürüm 1.0.10 · Destek: abdullahkurban670@gmail.com</p></section>
+      <ThemeSettings value={theme} onChange={setTheme} mode={appMode} onModeChange={setAppMode} animationMode={animationMode} onAnimationModeChange={(mode) => { setAnimationMode(mode); setMotion(mode); toast.success(`Hareket: ${mode === "full" ? "Tam" : mode === "subtle" ? "Sade" : "Kapalı"}`); }} />
+      <section aria-live="polite" className="motion-preview rounded-2xl border bg-card p-4">
+        <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Canlı hareket önizlemesi</h2><span className="text-xs text-muted-foreground">{animationMode === "full" ? "Tam" : animationMode === "subtle" ? "Sade" : "Kapalı"}</span></div>
+        <div className={`motion-preview-stage motion-preview-${animationMode} flex min-h-20 items-center gap-3 rounded-xl border bg-background p-3`}><span className="motion-preview-orb size-8 shrink-0 rounded-full bg-primary"/><div className="motion-preview-card h-10 flex-1 rounded-lg border bg-card"/><span className="text-xs text-muted-foreground">Modu değiştirerek farkı görün</span></div>
+      </section>
       <BrowserPermissionSettings />
       {me.data?.isAdmin && <AdminAppBranding />}
       {me.data?.isAdmin && <AuthorizedAccounts />}
       {me.data?.isAdmin && <AdminUsageDashboard />}
       {me.data?.email.toLocaleLowerCase("en-US") === "abdullahkurban670@gmail.com" && !me.data.isAdmin && <section role="alert" className="space-y-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-amber-600"/><div><h2 className="font-semibold">Yönetici yetkisi doğrulanamadı</h2><p className="mt-1 text-sm text-muted-foreground">Oturum açık, ancak yönetici araçları için Supabase hesabının e-postası doğrulanmış ve yetki kaydı etkin olmalı. Yönetici hesabı normal giriş bilgileriyle veya hesabın bağlı olduğu Google hesabıyla açılır; ayrı bir yönetici parolası yoktur.</p><p className="mt-2 text-xs text-muted-foreground">{me.data.accessCheckError ? "Yetki doğrulama servisine ulaşılamadı. Veritabanı migration’ı veya bağlantı kontrol edilmeli." : "Hesap doğrulaması yanıt verdi fakat yönetici rolü dönmedi. E-posta doğrulaması ve 0023_user_access_and_premium migration’ındaki yetkili e-posta kaydı kontrol edilmeli."}</p><p className="mt-1 break-all text-[11px] text-muted-foreground">Oturum e-postası: {me.data.email}</p></div></div><Button type="button" variant="outline" size="sm" onClick={() => void me.refetch()} disabled={me.isFetching}><RefreshCw className={`mr-2 size-4 ${me.isFetching ? "animate-spin" : ""}`}/>Yönetici yetkisini yeniden kontrol et</Button></section>}
       <section className="space-y-2 rounded-2xl border bg-card p-4"><h2 className="font-semibold">Özelliklere erişim</h2><p className="text-sm text-muted-foreground">Bu çalışma alanındaki özellikler hesabınızın ve yöneticinizin erişim izinlerine göre kullanılabilir.</p></section>
-      <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Kişisel verilerim</h2><p className="text-sm text-muted-foreground">Uygulama kayıtlarınız ve hesabınızın erişebildiği cari/finans verileri RLS korumasıyla okunup bu cihaza indirilir.</p></div><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "json")}>JSON indir</Button><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "pdf")}>PDF indir</Button><Link to="/hesap-silme" className="inline-flex min-h-10 items-center rounded-xl border border-destructive/40 px-4 text-sm font-medium text-destructive hover:bg-destructive/10">Hesabımı ve verilerimi sil</Link></div>{(allWorkData.isError || customers.isError || txs.isError || expenses.isError || templates.isError || settings.isError) && <p role="alert" className="text-xs text-destructive">Bazı kayıtlar yüklenemedi; veri bütünlüğü için dışa aktarma kapatıldı.</p>}</section>
+      <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Kişisel verilerim</h2><p className="text-sm text-muted-foreground">Uygulama kayıtlarınız ve hesabınızın erişebildiği cari/finans verileri RLS korumasıyla okunup bu cihaza indirilir.</p></div><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "json")}>JSON indir</Button><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "pdf")}>PDF indir</Button><Link to="/hesap-sil" className="inline-flex min-h-10 items-center rounded-xl border border-destructive/40 px-4 text-sm font-medium text-destructive hover:bg-destructive/10">Hesabımı ve verilerimi sil</Link></div>{(allWorkData.isError || customers.isError || txs.isError || expenses.isError || templates.isError || settings.isError) && <p role="alert" className="text-xs text-destructive">Bazı kayıtlar yüklenemedi; veri bütünlüğü için dışa aktarma kapatıldı.</p>}</section>
       <section className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Randevu ve taksit bildirimleri</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Yalnızca kendi oluşturduğunuz vade/randevu hatırlatmalarıdır; reklam gönderilmez. Kapalıyken sistem bildirimi gösterilmez.</p></div><input aria-label="Randevu ve taksit bildirimlerini aç" type="checkbox" checked={remindersEnabled} onChange={(event) => { const enabled = event.target.checked; setRemindersEnabled(enabled); try { localStorage.setItem("saha-reminders-enabled", String(enabled)); } catch { toast.error("Bildirim tercihi bu cihazda kaydedilemedi."); } }} /></section>
       <section className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Yerel kullanım istatistikleri</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Bölümlerde geçirilen süre yalnızca bu cihazda tutulur; kapatınca kaydedilmiş kullanım özeti de silinir.</p></div><input aria-label="Yerel kullanım istatistiklerini aç" type="checkbox" checked={usageTrackingEnabled} onChange={(event) => { const enabled = event.target.checked; setUsageTrackingEnabled(enabled); try { localStorage.setItem("saha-usage-tracking-enabled", String(enabled)); if (!enabled && me.data?.id) { localStorage.removeItem(userCacheKey(me.data.id, "usage")); localStorage.removeItem(`saha-usage:${me.data.id}`); } } catch { toast.error("Kullanım tercihi bu cihazda kaydedilemedi."); } window.dispatchEvent(new CustomEvent("saha-usage-tracking", { detail: enabled })); }} /></section>
-      <section className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Ödeme alınca müşteriye teşekkür e-postası</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Müşteri kartında e-posta varsa tahsilat kaydedildikten sonra gönderilir. Gönderim sunucu ayarları eksikse tahsilatınız etkilenmez.</p></div><input aria-label="Ödeme alınca otomatik teşekkür maili gönder" type="checkbox" checked={autoPaymentThanks} onChange={(event) => { const enabled = event.target.checked; setAutoPaymentThanks(enabled); if (me.data?.id) setPaymentThanksEnabled(me.data.id, enabled); }} /></section>
       <InstallButton />
       {me.data?.isUsta && (
         <>
@@ -402,6 +406,8 @@ function Settings() {
           await supabase.auth.signOut();
           clearClientStorage();
           qc.clear();
+          clearBankKeyCache(me.data?.id);
+          await Promise.allSettled([clearIdb()]);
           navigate({ to: "/auth" });
         }}
       >
@@ -471,7 +477,7 @@ function AdminControlCenter() {
 
 const AUTHORIZED_MODULES = [
   ["panel", "Panel"], ["isler", "İşler"], ["cari", "Cari"], ["yevmiye", "Yevmiye"],
-  ["ekipman", "Ekipman"], ["doviz", "Döviz"], ["banka", "Banka"], ["borc", "Borç ve taksitler"],
+  ["ekipman", "Ekipman"], ["doviz", "Döviz"], ["banka", "Kasa & Para Akışı"], ["borc", "Borç ve taksitler"],
   ["giderler", "Giderler"], ["randevu", "Randevular"], ["rapor", "Raporlar"], ["hesaplayici", "Maliyet"],
   ["alim", "Alım ve stok"], ["puantaj", "Puantaj"], ["hava", "Hava"],
   ["ayarlar", "Ayarlar"], ["premium", "Premium"],
@@ -573,8 +579,7 @@ const freeFeatureLabels: Record<string, { label: string; description: string; gr
   yevmiye: { label: "Yevmiye", description: "Çalışma, hak ediş ve ödeme takibi", group: "Temel kullanım" },
   giderler: { label: "Giderler", description: "Gider kaydı ve listesi", group: "Temel kullanım" },
   ayarlar: { label: "Ayarlar", description: "İşletme ve uygulama ayarları", group: "Temel kullanım" },
-  banka: { label: "Banka hareketleri", description: "Elle eklenen hesap hareketleri ve dekontlar", group: "Finans araçları" },
-  banka_pdf_raporu: { label: "Banka · ayrıntılı PDF raporu", description: "Banka hareketlerinden kapsamlı PDF özetini indirme", group: "Banka · ayrıntılı yetkiler" },
+  banka: { label: "Kasa & Para Akışı", description: "Uygulama içindeki para hareketleri", group: "Finans araçları" },
   taksitler: { label: "Taksit ve kart planları", description: "Borç, taksit ve kredi kartı planları", group: "Finans araçları" },
   taksit_kart_ekleme: { label: "Taksitler · kredi kartı ekleme", description: "Kredi kartı kaydı oluşturma", group: "Taksitler · ayrıntılı yetkiler" },
   taksit_plan_ekleme: { label: "Taksitler · alışveriş planı", description: "Kart alışverişi ve taksit planı oluşturma", group: "Taksitler · ayrıntılı yetkiler" },
@@ -642,7 +647,7 @@ type AdminUsageSummary = {
   modules: { module: string; views: number }[];
   users: { id: string; email: string; last_seen: string; sessions: number; views: number }[];
 };
-const usageModuleNames: Record<string, string> = { app: "Uygulama oturumu", panel: "Ana sayfa", isler: "İşler", cari: "Cari", yevmiye: "Yevmiye", ekipman: "Ekipman", doviz: "Döviz", banka: "Banka", randevu: "Randevu", rapor: "Raporlar", ayarlar: "Ayarlar", premium: "Planlar", giderler: "Giderler", alim: "Alımlar", borc: "Borçlar", puantaj: "Puantaj", hava: "Hava", hesaplayici: "Hesaplayıcı", other: "Diğer" };
+const usageModuleNames: Record<string, string> = { app: "Uygulama oturumu", panel: "Ana sayfa", isler: "İşler", cari: "Cari", yevmiye: "Yevmiye", ekipman: "Ekipman", doviz: "Döviz", banka: "Kasa & Para Akışı", randevu: "Randevu", rapor: "Raporlar", ayarlar: "Ayarlar", premium: "Planlar", giderler: "Giderler", alim: "Alımlar", borc: "Borçlar", puantaj: "Puantaj", hava: "Hava", hesaplayici: "Hesaplayıcı", other: "Diğer" };
 function AdminUsageDashboard() {
   const usage = useQuery({ queryKey: ["admin-usage-summary"], queryFn: async () => {
     const { data, error } = await supabase.rpc("admin_usage_summary");
@@ -656,7 +661,7 @@ function AdminUsageDashboard() {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{periods.map(({ label, values }) => <article key={label} className="rounded-xl border bg-background/40 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-bold">{values?.users ?? 0} <span className="text-xs font-normal text-muted-foreground">kişi</span></p><p className="text-xs text-muted-foreground">{values?.sessions ?? 0} oturum · {values?.views ?? 0} sayfa ziyareti</p></article>)}</div>
       <div className="grid gap-4 md:grid-cols-2"><div><h3 className="mb-2 text-sm font-semibold">En çok ziyaret edilen bölümler</h3><div className="space-y-1">{(usage.data?.modules ?? []).slice(0, 8).map((item) => <div key={item.module} className="flex justify-between rounded-lg bg-background/40 px-3 py-2 text-sm"><span>{usageModuleNames[item.module] ?? item.module}</span><span className="num text-muted-foreground">{item.views}</span></div>)}{!usage.data?.modules?.length && <p className="text-xs text-muted-foreground">Henüz ziyaret kaydı yok.</p>}</div></div>
         <div><h3 className="mb-2 text-sm font-semibold">Son aktif hesaplar</h3><div className="max-h-64 space-y-1 overflow-auto">{(usage.data?.users ?? []).map((user) => <div key={user.id} className="rounded-lg bg-background/40 px-3 py-2"><div className="truncate text-sm">{user.email}</div><div className="flex justify-between gap-2 text-[11px] text-muted-foreground"><span>{user.sessions} oturum · {user.views} ziyaret</span><time>{new Date(user.last_seen).toLocaleString(getAppLocale(), { dateStyle: "short", timeStyle: "short" })}</time></div></div>)}{!usage.data?.users?.length && <p className="text-xs text-muted-foreground">Henüz kullanım kaydı yok.</p>}</div></div></div>
-      <p className="text-[11px] leading-relaxed text-muted-foreground">Yalnızca oturum, bölüm ziyareti ve zaman bilgisi kaydedilir. Banka hareketleri, e-posta içeriği, formlara yazılanlar ve işlem ayrıntıları izlenmez. Rapor yalnızca yönetici hesabına açıktır.</p>
+      <p className="text-[11px] leading-relaxed text-muted-foreground">Yalnızca oturum, bölüm ziyareti ve zaman bilgisi kaydedilir. Kasa hareketleri, e-posta içeriği, formlara yazılanlar ve işlem ayrıntıları izlenmez. Rapor yalnızca yönetici hesabına açıktır.</p>
     </>}
   </section>;
 }
@@ -790,7 +795,7 @@ function UsageStats({ userId }: { userId: string }) {
     return () => window.clearInterval(timer);
   }, [userId]);
   const pages = Object.entries(usage).filter(([, seconds]) => Number.isFinite(seconds) && seconds > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const labels: Record<string, string> = { "/panel": "Panel", "/isler": "İşler", "/cari": "Cari", "/yevmiye": "Yevmiye", "/ekipman": "Ekipman", "/doviz": "Döviz", "/banka": "Banka", "/randevu": "Randevular", "/rapor": "Raporlar" };
+  const labels: Record<string, string> = { "/panel": "Panel", "/isler": "İşler", "/cari": "Cari", "/yevmiye": "Yevmiye", "/ekipman": "Ekipman", "/doviz": "Döviz", "/banka": "Kasa & Para Akışı", "/randevu": "Randevular", "/rapor": "Raporlar" };
   const duration = (seconds: number) => seconds >= 3600 ? `${(seconds / 3600).toFixed(1)} sa` : `${Math.max(1, Math.round(seconds / 60))} dk`;
   return <details className="rounded-2xl border bg-card p-4"><summary className="cursor-pointer list-none font-semibold">Bu cihazdaki kullanım özeti</summary><p className="mt-1 text-xs text-muted-foreground">Sayfada geçirilen süre yerel depolamada tutulur, dışarı gönderilmez.</p>{pages.length ? <ul className="mt-3 space-y-2">{pages.map(([path, seconds]) => <li key={path} className="flex items-center justify-between rounded-xl bg-background/40 px-3 py-2 text-sm"><span>{labels[path] ?? path}</span><span className="num font-semibold text-primary">{duration(seconds)}</span></li>)}</ul> : <p className="mt-3 rounded-xl border border-dashed p-3 text-center text-xs text-muted-foreground">Kullanım özeti oluşturmak için uygulamayı kullanmaya devam edin.</p>}</details>;
 }
@@ -826,7 +831,7 @@ const launchChecklistGroups = [
     items: [
       ["pwa", "Mobil PWA kurulumu ve güncellemesi doğrulandı", "Eski service worker önbelleğinden yeni sürüme geçişi de deneyin."],
       ["a11y", "Klavye, kontrast ve azaltılmış hareket kontrol edildi", "Telefon ve masaüstünde temel ekranları gözden geçirin."],
-      ["finance", "Finans hesapları ve PDF raporları örneklerle mutabık", "Bilinen gelir, gider, yevmiye ve banka örneklerini çıktıyla karşılaştırın."],
+      ["finance", "Finans hesapları ve PDF raporları örneklerle mutabık", "Kasa ve uygulama içi gelir-gider örneklerini çıktıyla karşılaştırın."],
       ["privacy", "KVKK, saklama, dışa aktarma ve silme süreçleri gözden geçirildi", "Gerekli aydınlatma, saklama süresi ve kullanıcı taleplerini doğrulayın."],
       ["play-financial", "Google Play finansal özellik beyanı ve Data safety eşleştirildi", "Play Console beyanlarını uygulamanın gerçek işlevleriyle karşılaştırıp yanlış finansal hizmet iddiası olmadığını doğrulayın."],
     ],
@@ -834,7 +839,7 @@ const launchChecklistGroups = [
   {
     title: "Canlı kullanım provası",
     items: [
-      ["smoke", "Uçtan uca canlı prova tamamlandı", "Giriş, iş oluşturma, tahsilat, banka PDF’i, çıkış ve yeniden girişi deneyin."],
+      ["smoke", "Uçtan uca canlı prova tamamlandı", "Giriş, iş oluşturma, tahsilat, Kasa & Para Akışı’i, çıkış ve yeniden girişi deneyin."],
       ["support", "Sorun bildirme ve geri alma adımları hazır", "Sürüm sorunu halinde kimin ne yapacağını ve önceki sürüme dönüşü belirleyin."],
     ],
   },
@@ -929,7 +934,7 @@ function AccessibilitySettings() {
 
 const mobileNavigationChoices = [
   ["/panel", "Panel"], ["/isler", "İşler"], ["/cari", "Cari"], ["/yevmiye", "Yevmiye"], ["/ekipman", "Ekipman"], ["/doviz", "Döviz"],
-  ["/randevu", "Randevular"], ["/rapor", "Rapor"], ["/banka", "Banka"], ["/giderler", "Giderler"], ["/hava", "Hava"], ["/borc", "Borç"], ["/ayarlar", "Ayarlar"], ["/alim", "Alım & stok"], ["/puantaj", "Puantaj"], ["/hesaplayici", "Maliyet"], ["/muzik", "Müzik"],
+  ["/randevu", "Randevular"], ["/rapor", "Rapor"], ["/banka", "Kasa & Para Akışı"], ["/giderler", "Giderler"], ["/hava", "Hava"], ["/borc", "Borç"], ["/ayarlar", "Ayarlar"], ["/alim", "Alım & stok"], ["/puantaj", "Puantaj"], ["/hesaplayici", "Maliyet"],
 ] as const;
 const defaultMobileNavigation = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
 function NavigationSettings() {

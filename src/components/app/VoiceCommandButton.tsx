@@ -32,7 +32,7 @@ export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => 
     const routes: Array<[string[], string]> = [
       [["panel", "ana sayfa"], "/panel"], [["işler", "iş listesi"], "/isler"], [["müşteriler", "cari"], "/cari"],
       [["yevmiye", "bordro"], "/yevmiye"], [["ekipman", "makineler"], "/ekipman"], [["randevular", "randevu"], "/randevu"],
-      [["giderler", "gider"], "/giderler"], [["banka", "hesap hareketleri"], "/banka"], [["döviz", "kur"], "/doviz"],
+      [["giderler", "gider"], "/giderler"], [["kasa", "para akışı", "hesap hareketleri"], "/banka"], [["döviz", "kur"], "/doviz"],
     ];
     if (normalized === "yeni iş ekle" || normalized === "iş ekle") {
       window.dispatchEvent(new Event("saha-request-job-form"));
@@ -53,7 +53,7 @@ export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => 
     }
     const match = routes.find(([words]) => words.includes(normalized));
     if (match) { window.dispatchEvent(new CustomEvent("saha-navigate", { detail: match[1] })); toast.success(`Açılıyor: ${command}`); return; }
-    toast.error("Komutu anlayamadım. Panel, İşler, Cari, Randevu, Banka, ‘müşteri ara …’ veya ‘not ekle …’ deneyin.");
+    toast.error("Komutu anlayamadım. Panel, İşler, Cari, Randevu, Kasa veya Para Akışı deneyin.");
   }
 
   function startListening() {

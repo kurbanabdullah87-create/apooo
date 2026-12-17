@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { isPositiveAmount, isValidTurkishIban, safeJsonParse, sanitizeText } from "@/lib/security/appGuard";
-import type { ImportedBankMovement } from "@/lib/bank-statement";
+import { isPositiveAmount, safeJsonParse, sanitizeText } from "@/lib/security/appGuard";
+import { haptic } from "@/lib/haptic";
 
 export type BankDirection = "incoming" | "outgoing";
 export interface BankMovement {
@@ -17,45 +17,19 @@ export interface BankMovement {
   date: string;
   counterparty: string;
   description: string;
-  type?: string;
-  reference?: string;
-  status?: string;
-  balance_after?: number;
-  counterparty_iban?: string;
-  transaction_reason?: string;
-  bank_name?: string;
-  transaction_type?: string;
-  channel?: string;
-  location?: string;
-  fee_amount?: number;
-  currency?: string;
-  value_date?: string;
-  source_fields?: Record<string, string>;
-  source_document_name?: string;
-  raw_source_snippet?: string;
   source?: string | null;
   source_transaction_id?: string;
   source_record_key?: string;
   created_at: string;
 }
-export type BankMovementInput = Pick<BankMovement, "direction" | "amount" | "date" | "counterparty" | "description">;
+export type BankMovementInput = Pick<BankMovement, "direction" | "amount" | "date" | "counterparty" | "description"> & { account_id?: string };
 export interface BankAccountOption {
   id: string;
-  bank_name: string;
   account_name: string;
-  currency: string;
-  holder_name?: string;
-  iban?: string;
-  account_kind?: "personal" | "business" | "ledger";
+  currency?: string;
+  account_kind?: "personal" | "business" | "ledger" | "internal";
 }
-export interface BankDocument {
-  id: string;
-  file_name: string;
-  mime_type: string;
-  file_data: string;
-  imported_at: string;
-  movement_count: number;
-}
+type BankDocument = { id: string; file_name: string; mime_type: string; file_data: string; imported_at: string; movement_count: number };
 type BankVault = { accounts: BankAccountOption[]; transactions: BankMovement[]; documents?: BankDocument[] };
 type EncryptedVault = { version: 1; salt: string; iv: string; ciphertext: string };
 type EncryptedVaultBackup = { format: "saha-encrypted-bank-vault"; version: 1; createdAt: string; vault: EncryptedVault };
@@ -65,14 +39,44 @@ const PBKDF2_ITERATIONS = 600_000;
 const vaultKey = (ownerId: string) => `saha-bank-vault-v1:${ownerId}`;
 const biometricVaultKey = (ownerId: string) => `saha-bank-vault-biometric-v1:${ownerId}`;
 const vaultLockDurationKey = (ownerId: string) => `saha-bank-vault-lock-duration-v1:${ownerId}`;
+const vaultPasswordEnabledKey = (ownerId: string) => `saha-bank-vault-password-enabled-v1:${ownerId}`;
+const vaultDeviceKey = (ownerId: string) => `saha-bank-vault-device-key-v1:${ownerId}`;
+const legacyVaultBackupKey = (ownerId: string) => `saha-bank-vault-legacy-backup-v1:${ownerId}`;
+const previousEncryptedVaultKey = (ownerId: string) => `saha-bank-vault-previous-ciphertext-v1:${ownerId}`;
 const keyCache = new Map<string, CryptoKey>();
+export function clearBankKeyCache(ownerId: string | null | undefined) { if (ownerId) keyCache.delete(ownerId); }
+function removeLegacyLocalVaultForUser(ownerId: string) {
+  if (typeof localStorage === "undefined") return;
+  const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => Boolean(key && /bankvault/i.test(key) && (key === "bankVault" || key.includes(ownerId))));
+  for (const key of keys) {
+    if (key === "bankVault") {
+      try {
+        const parsed = safeJsonParse<Record<string, unknown>>(localStorage.getItem(key) ?? "null");
+        if (Object.prototype.hasOwnProperty.call(parsed, ownerId)) {
+          delete parsed[ownerId];
+          if (Object.keys(parsed).length) localStorage.setItem(key, JSON.stringify(parsed));
+          else localStorage.removeItem(key);
+          continue;
+        }
+      } catch { continue; }
+    }
+    localStorage.removeItem(key);
+  }
+}
 const utf8 = new TextEncoder();
 const decoder = new TextDecoder();
 const vaultAad = (ownerId: string) => utf8.encode(`saha-bank-vault-v1:${ownerId}`);
+async function getVaultDeviceKey(ownerId: string) {
+  const existing = await get<string>(vaultDeviceKey(ownerId));
+  if (existing) return existing;
+  const generated = bytesToBase64(crypto.getRandomValues(new Uint8Array(32)));
+  await set(vaultDeviceKey(ownerId), generated);
+  return generated;
+}
 export function clearBankQueryData(queryClient: ReturnType<typeof useQueryClient>, ownerId: string) {
   queryClient.removeQueries({ queryKey: ["bank-accounts", ownerId] });
   queryClient.removeQueries({ queryKey: ["bank-movements", ownerId] });
-  queryClient.removeQueries({ queryKey: ["bank-documents", ownerId] });
+  queryClient.removeQueries({ queryKey: ["bank-legacy-data", ownerId] });
 }
 const bytesToBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
 const base64ToBytes = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
@@ -165,7 +169,7 @@ async function readVault(ownerId: string): Promise<BankVault> {
     const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(encrypted.iv), additionalData: vaultAad(ownerId) }, key, base64ToBytes(encrypted.ciphertext));
   const parsed = safeJsonParse<BankVault>(decoder.decode(plaintext));
     if (!Array.isArray(parsed.accounts) || !Array.isArray(parsed.transactions)) throw new Error("Kasa verisi doğrulanamadı.");
-    return { ...parsed, documents: Array.isArray(parsed.documents) ? parsed.documents : [] };
+    return { accounts: parsed.accounts, transactions: parsed.transactions, ...(Array.isArray(parsed.documents) ? { documents: parsed.documents } : {}) };
   } catch {
     keyCache.delete(ownerId);
     throw new Error("Kasa kilitlendi. Parolanla yeniden aç.");
@@ -182,12 +186,132 @@ async function writeVault(ownerId: string, vault: BankVault) {
   await set(vaultKey(ownerId), { ...previous, iv: bytesToBase64(iv), ciphertext: bytesToBase64(new Uint8Array(ciphertext)) });
 }
 
+async function migrateEncryptedLegacyAccounts(ownerId: string, vault: BankVault) {
+  const needsMigration = vault.accounts.some((account) => account.account_kind === "personal" || account.account_kind === "business" || Object.keys(account).some((key) => !["id", "account_name", "account_kind", "currency"].includes(key)));
+  if (!needsMigration) return;
+  const original = await get<EncryptedVault>(vaultKey(ownerId));
+  if (!original) throw new Error("Şifreli kasa yedeği oluşturulamadı.");
+  if (!(await get<EncryptedVault>(previousEncryptedVaultKey(ownerId)))) await set(previousEncryptedVaultKey(ownerId), original);
+  const normalized: BankVault = {
+    accounts: vault.accounts.map(({ id, account_name, account_kind }) => ({ id, account_name: sanitizeText(account_name).slice(0, 60), account_kind: account_kind === "ledger" ? "ledger" : "internal", currency: "TRY" })),
+    transactions: vault.transactions,
+    ...(vault.documents ? { documents: vault.documents } : {}),
+  };
+  await writeVault(ownerId, normalized);
+}
+
+export async function restorePreviousEncryptedBankVault(ownerId: string) {
+  const previous = await get<EncryptedVault>(previousEncryptedVaultKey(ownerId));
+  if (!previous) throw new Error("Önceki kasa yedeği bulunamadı.");
+  const current = await get<EncryptedVault>(vaultKey(ownerId));
+  if (current) await set(previousEncryptedVaultKey(ownerId), current);
+  await set(vaultKey(ownerId), previous);
+  keyCache.delete(ownerId);
+}
+
+export async function hasPreviousEncryptedBankVault(ownerId: string) {
+  return Boolean(await get<EncryptedVault>(previousEncryptedVaultKey(ownerId)));
+}
+
+async function migrateLegacyLocalVault(ownerId: string) {
+  if (typeof localStorage === "undefined") return undefined;
+  const existing = await get<EncryptedVault>(vaultKey(ownerId));
+  if (existing) return existing;
+  const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => Boolean(key && /bankvault/i.test(key) && (key === "bankVault" || key.includes(ownerId))));
+  const originals = keys.flatMap((key) => {
+    const raw = localStorage.getItem(key);
+    if (!raw || raw.length < 14) return [];
+    if (key === "bankVault") {
+      try {
+        const parsed = safeJsonParse<Record<string, unknown>>(raw);
+        if (Object.prototype.hasOwnProperty.call(parsed, ownerId)) return [{ key, value: JSON.stringify({ [ownerId]: parsed[ownerId] }) }];
+      } catch { /* Keep the raw legacy string in the encrypted backup. */ }
+    }
+    return [{ key, value: raw }];
+  });
+  if (!originals.length) return undefined;
+  const deviceSecret = await getVaultDeviceKey(ownerId);
+  const backupKey = await crypto.subtle.importKey("raw", utf8.encode(deviceSecret), { name: "AES-GCM" }, false, ["encrypt"]);
+  const backupIv = crypto.getRandomValues(new Uint8Array(12));
+  const backupAad = utf8.encode(`saha-bank-vault-legacy-backup-v1:${ownerId}`);
+  const backupCiphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv: backupIv, additionalData: backupAad }, backupKey, utf8.encode(JSON.stringify(originals)));
+  await set(legacyVaultBackupKey(ownerId), { version: 1, iv: bytesToBase64(backupIv), ciphertext: bytesToBase64(new Uint8Array(backupCiphertext)) });
+  const root = (() => {
+    for (const item of originals) {
+      try {
+        const parsed = safeJsonParse<Record<string, unknown>>(item.value);
+        const scoped = item.key === "bankVault" && parsed[ownerId] && typeof parsed[ownerId] === "object" ? parsed[ownerId] as Record<string, unknown> : parsed;
+        const candidate = scoped.vault && typeof scoped.vault === "object" ? scoped.vault as Record<string, unknown> : scoped;
+        if (Array.isArray(candidate.accounts) || Array.isArray(candidate.transactions)) return candidate;
+      } catch { /* Preserve unknown legacy payload only in the encrypted backup. */ }
+    }
+    return undefined;
+  })();
+  if (!root) return undefined;
+  const oldAccounts = Array.isArray(root.accounts) ? root.accounts as Record<string, unknown>[] : [];
+  const idMap = new Map<string, string>();
+  const accounts: BankAccountOption[] = oldAccounts.map((row, index) => {
+    const id = typeof row.id === "string" && row.id ? row.id : crypto.randomUUID();
+    const oldId = typeof row.id === "string" ? row.id : id;
+    idMap.set(oldId, id);
+    return { id, account_name: sanitizeText(String(row.account_name ?? row.name ?? row.title ?? `İç hesap ${index + 1}`)).slice(0, 60), account_kind: row.account_kind === "ledger" ? "ledger" : "internal", currency: "TRY" };
+  });
+  if (!accounts.length) accounts.push({ id: crypto.randomUUID(), account_name: "Nakit kasa", account_kind: "ledger", currency: "TRY" });
+  const fallbackAccountId = accounts[0]?.id ?? crypto.randomUUID();
+  const rows = Array.isArray(root.transactions) ? root.transactions as Record<string, unknown>[] : [];
+  const transactions: BankMovement[] = rows.flatMap((row) => {
+    const amount = Math.abs(Number(row.amount));
+    const direction = row.direction === "incoming" ? "incoming" : row.direction === "outgoing" ? "outgoing" : null;
+    if (!direction || !Number.isFinite(amount) || amount <= 0) return [];
+    const oldAccountId = typeof row.account_id === "string" ? row.account_id : "";
+    return [{
+      id: typeof row.id === "string" ? row.id : crypto.randomUUID(), owner_id: ownerId,
+      account_id: idMap.get(oldAccountId) ?? fallbackAccountId, direction, amount,
+      date: typeof row.date === "string" ? row.date.slice(0, 10) : new Date().toISOString().slice(0, 10),
+      counterparty: sanitizeText(String(row.counterparty ?? "")).slice(0, 120),
+      description: sanitizeText(String(row.description ?? "")).slice(0, 500),
+      source: "legacy", created_at: typeof row.created_at === "string" ? row.created_at : new Date().toISOString(),
+    }];
+  });
+  const encrypted = await encryptVault(ownerId, deviceSecret, { accounts, transactions });
+  await set(vaultKey(ownerId), encrypted);
+  await set(vaultPasswordEnabledKey(ownerId), false);
+  removeLegacyLocalVaultForUser(ownerId);
+  return encrypted;
+}
+
+export async function restoreLegacyBankVaultBackup(ownerId: string) {
+  if (typeof localStorage === "undefined") throw new Error("Yerel depolama desteklenmiyor.");
+  const backup = await get<{ version: 1; iv: string; ciphertext: string }>(legacyVaultBackupKey(ownerId));
+  if (!backup || backup.version !== 1) throw new Error("Eski kasa yedeği bulunamadı.");
+  const secret = await getVaultDeviceKey(ownerId);
+  const key = await crypto.subtle.importKey("raw", utf8.encode(secret), { name: "AES-GCM" }, false, ["decrypt"]);
+  const clear = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(backup.iv), additionalData: utf8.encode(`saha-bank-vault-legacy-backup-v1:${ownerId}`) }, key, base64ToBytes(backup.ciphertext));
+  const originals = safeJsonParse<Array<{ key: string; value: string }>>(decoder.decode(clear));
+  if (!Array.isArray(originals) || originals.some((entry) => typeof entry.key !== "string" || typeof entry.value !== "string")) throw new Error("Eski kasa yedeği doğrulanamadı.");
+  for (const entry of originals) {
+    if (entry.key === "bankVault") {
+      const old = safeJsonParse<Record<string, unknown>>(entry.value);
+      let current: Record<string, unknown> = {};
+      try { current = safeJsonParse<Record<string, unknown>>(localStorage.getItem(entry.key) ?? "{}"); } catch { /* Restore the verified legacy snapshot below. */ }
+      localStorage.setItem(entry.key, JSON.stringify({ ...current, ...old }));
+    } else localStorage.setItem(entry.key, entry.value);
+  }
+  return originals.length;
+}
+
 /** Create a portable file containing only ciphertext. The encryption key is never written into the backup. */
 export async function createEncryptedBankBackup(ownerId: string) {
-  await readVault(ownerId);
-  const encrypted = await get<EncryptedVault>(vaultKey(ownerId));
-  if (!encrypted) throw new Error("Şifreli kasa bulunamadı.");
-  const backup: EncryptedVaultBackup = { format: "saha-encrypted-bank-vault", version: 1, createdAt: new Date().toISOString(), vault: encrypted };
+  const vault = await readVault(ownerId);
+  const ledgerVault: BankVault = { accounts: vault.accounts.map(({ id, account_name, account_kind, currency }) => ({ id, account_name, ...(account_kind ? { account_kind } : {}), ...(currency ? { currency } : {}) })), transactions: vault.transactions, ...(vault.documents ? { documents: vault.documents } : {}) };
+  const key = keyCache.get(ownerId);
+  if (!key) throw new Error("Kasa kilitli.");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const current = await get<EncryptedVault>(vaultKey(ownerId));
+  if (!current) throw new Error("Şifreli kasa bulunamadı.");
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: vaultAad(ownerId) }, key, utf8.encode(JSON.stringify(ledgerVault)));
+  const backupEncrypted: EncryptedVault = { version: 1, salt: current.salt, iv: bytesToBase64(iv), ciphertext: bytesToBase64(new Uint8Array(ciphertext)) };
+  const backup: EncryptedVaultBackup = { format: "saha-encrypted-bank-vault", version: 1, createdAt: new Date().toISOString(), vault: backupEncrypted };
   return new Blob([JSON.stringify(backup)], { type: "application/json" });
 }
 
@@ -208,15 +332,22 @@ export async function inspectEncryptedBankBackup(ownerId: string, file: File, pa
   try { backup = parseEncryptedBankBackup(safeJsonParse(await file.text())); }
   catch (error) { throw new Error(error instanceof Error ? error.message : "Yedek dosyası okunamadı."); }
   const data = await decryptVault(ownerId, passphrase, backup.vault, false);
-  if (data.accounts.length > 2_000 || data.transactions.length > 500_000 || (data.documents?.length ?? 0) > 10_000) throw new Error("Yedekteki kayıt sayısı güvenli sınırın üzerinde.");
-  return { backup, counts: { accounts: data.accounts.length, movements: data.transactions.length, documents: data.documents?.length ?? 0 } };
+  if (data.accounts.length > 2_000 || data.transactions.length > 500_000) throw new Error("Yedekteki kayıt sayısı güvenli sınırın üzerinde.");
+  return { backup, counts: { accounts: data.accounts.length, movements: data.transactions.length } };
 }
 
 /** Restore only after a separate UI preview and confirmation; AES-GCM verifies the encrypted contents. */
 export async function restoreEncryptedBankBackup(ownerId: string, backup: EncryptedVaultBackup, passphrase: string) {
   const data = await decryptVault(ownerId, passphrase, backup.vault);
-  await set(vaultKey(ownerId), backup.vault);
-  return { accounts: data.accounts.length, movements: data.transactions.length, documents: data.documents?.length ?? 0 };
+  const ids = new Set(data.accounts.map((account) => account.id));
+  const cleaned: BankVault = {
+    accounts: data.accounts.map(({ id, account_name, account_kind, currency }) => ({ id, account_name: sanitizeText(account_name).slice(0, 60), account_kind: account_kind === "ledger" ? "ledger" : "internal", currency: "TRY" })),
+    transactions: data.transactions.filter((row) => ids.has(row.account_id)),
+    ...(data.documents ? { documents: data.documents } : {}),
+  };
+  const encrypted = await encryptVault(ownerId, passphrase, cleaned);
+  await set(vaultKey(ownerId), encrypted);
+  return { accounts: cleaned.accounts.length, movements: cleaned.transactions.length };
 }
 
 /** Resolve the signed-in identity without requesting financial data from the server. */
@@ -240,13 +371,14 @@ export function useBankVault(ownerId: string | null | undefined) {
   const [exists, setExists] = useState<boolean | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [biometricReady, setBiometricReady] = useState(false);
+  const [passwordProtected, setPasswordProtected] = useState(false);
   const [lockDurationMinutes, setLockDurationMinutesState] = useState<1 | 5 | 10>(5);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
     setExists(null);
     setUnlocked(false);
-    if (ownerId) void get<EncryptedVault>(vaultKey(ownerId)).then((saved) => { if (active) setExists(Boolean(saved)); });
+    if (ownerId) void migrateLegacyLocalVault(ownerId).then((saved) => { if (active) setExists(Boolean(saved)); }).catch(() => { if (active) setExists(false); });
     else setExists(false);
     return () => { active = false; if (ownerId) { keyCache.delete(ownerId); clearBankQueryData(queryClient, ownerId); } };
   }, [ownerId, queryClient]);
@@ -257,6 +389,13 @@ export function useBankVault(ownerId: string | null | undefined) {
       if (active && (minutes === 1 || minutes === 5 || minutes === 10)) setLockDurationMinutesState(minutes);
     });
     else setLockDurationMinutesState(5);
+    return () => { active = false; };
+  }, [ownerId]);
+
+  useEffect(() => {
+    let active = true;
+    if (ownerId) void get<boolean>(vaultPasswordEnabledKey(ownerId)).then((enabled) => { if (active) setPasswordProtected(enabled !== false); });
+    else setPasswordProtected(false);
     return () => { active = false; };
   }, [ownerId]);
 
@@ -299,11 +438,14 @@ export function useBankVault(ownerId: string | null | undefined) {
 
   async function create(passphrase: string) {
     if (!ownerId) throw new Error("Oturum gerekli.");
-    if (passphrase.length < 14) throw new Error("Kasa parolası en az 14 karakter olmalı.");
+    if (passphrase && passphrase.length < 6) throw new Error("Kasa parolası en az 6 karakter olmalı.");
     setBusy(true);
     try {
-      const encrypted = await encryptVault(ownerId, passphrase, { accounts: [{ id: crypto.randomUUID(), bank_name: "Elle kayıt", account_name: "Kişisel hesap", currency: "TRY" }], transactions: [] });
+      const secret = passphrase || await getVaultDeviceKey(ownerId);
+      const encrypted = await encryptVault(ownerId, secret, { accounts: [{ id: crypto.randomUUID(), account_name: "Nakit kasa", account_kind: "ledger", currency: "TRY" }], transactions: [] });
       await set(vaultKey(ownerId), encrypted);
+      await set(vaultPasswordEnabledKey(ownerId), Boolean(passphrase));
+      setPasswordProtected(Boolean(passphrase));
       setExists(true);
       setUnlocked(true);
     } finally { setBusy(false); }
@@ -314,7 +456,7 @@ export function useBankVault(ownerId: string | null | undefined) {
     const saved = await get<EncryptedVault>(vaultKey(ownerId));
     if (!saved) throw new Error("Bu cihazda kasa bulunamadı.");
     setBusy(true);
-    try { await decryptVault(ownerId, passphrase, saved); setUnlocked(true); }
+    try { const data = await decryptVault(ownerId, passphrase || await getVaultDeviceKey(ownerId), saved); await migrateEncryptedLegacyAccounts(ownerId, data); setUnlocked(true); haptic.light(); }
     catch { keyCache.delete(ownerId); throw new Error("Parola yanlış veya kasa verisi açılamadı."); }
     finally { setBusy(false); }
   }
@@ -328,8 +470,10 @@ export function useBankVault(ownerId: string | null | undefined) {
       const passphrase = await openBiometricCredential(ownerId, saved);
       const encrypted = await get<EncryptedVault>(vaultKey(ownerId));
       if (!encrypted) throw new Error("Şifreli kasa bulunamadı.");
-      await decryptVault(ownerId, passphrase, encrypted);
+      const data = await decryptVault(ownerId, passphrase, encrypted);
+      await migrateEncryptedLegacyAccounts(ownerId, data);
       setUnlocked(true);
+      haptic.light();
     } finally { setBusy(false); }
   }
 
@@ -347,75 +491,34 @@ export function useBankVault(ownerId: string | null | undefined) {
     setBiometricReady(false);
   }
 
+  async function setPasswordProtection(passphrase: string) {
+    if (!ownerId || !unlocked) throw new Error("Önce kasayı açın.");
+    if (passphrase && passphrase.length < 6) throw new Error("Kasa parolası en az 6 karakter olmalı.");
+    const data = await readVault(ownerId);
+    const secret = passphrase || await getVaultDeviceKey(ownerId);
+    await set(vaultKey(ownerId), await encryptVault(ownerId, secret, data));
+    await set(vaultPasswordEnabledKey(ownerId), Boolean(passphrase));
+    setPasswordProtected(Boolean(passphrase));
+  }
+
   function lock() {
     if (ownerId) keyCache.delete(ownerId);
     setUnlocked(false);
+    haptic.light();
     if (ownerId) window.setTimeout(() => clearBankQueryData(queryClient, ownerId), 0);
   }
 
   async function erase() {
     if (ownerId) keyCache.delete(ownerId);
+    if (ownerId) removeLegacyLocalVaultForUser(ownerId);
     if (ownerId) await del(vaultKey(ownerId));
+    if (ownerId) { await del(vaultPasswordEnabledKey(ownerId)); await del(vaultDeviceKey(ownerId)); await del(biometricVaultKey(ownerId)); await del(legacyVaultBackupKey(ownerId)); await del(previousEncryptedVaultKey(ownerId)); await del(vaultLockDurationKey(ownerId)); }
     setExists(false);
     setUnlocked(false);
+    setPasswordProtected(false);
     if (ownerId) clearBankQueryData(queryClient, ownerId);
   }
-  return { exists, unlocked, busy, biometricReady, lockDurationMinutes, setLockDurationMinutes, create, unlock, unlockBiometric, enableBiometric, disableBiometric, lock, erase };
-}
-
-/** One-time user-triggered migration: encrypt legacy cloud rows locally, verify write, then delete plaintext cloud rows. */
-export async function migrateLegacyBankData(ownerId: string) {
-  const { data: auth, error: authError } = await supabase.auth.getUser();
-  if (authError || auth.user?.id !== ownerId) throw new Error("Oturum değişti. Lütfen yeniden giriş yap.");
-  const { data: cloudAccounts, error: accountError } = await supabase.from("bank_accounts").select("*").eq("owner_id", ownerId);
-  if (accountError) throw new Error("Eski hesap kayıtları okunamadı; bulut kayıtları değiştirilmedi.");
-  const { data: cloudRows, error: movementError } = await supabase.from("bank_transactions").select("*").eq("owner_id", ownerId);
-  if (movementError) throw new Error("Eski hareketler okunamadı; bulut kayıtları değiştirilmedi.");
-  const vault = await readVault(ownerId);
-  const accountIds = new Map<string, string>();
-  for (const account of cloudAccounts ?? []) {
-    const localAccountId = crypto.randomUUID();
-    accountIds.set(account.id, localAccountId);
-    vault.accounts.push({ id: localAccountId, bank_name: account.bank_name || "Banka", account_name: account.account_name || "Kişisel hesap", currency: account.currency || "TRY", account_kind: account.account_kind === "business" ? "business" : "personal" });
-  }
-  for (const row of cloudRows ?? []) {
-    const localAccountId = accountIds.get(row.account_id);
-    if (!localAccountId) throw new Error("Bir hareketin hesabı eşleşmedi; bulut kayıtları değiştirilmedi.");
-    vault.transactions.push({
-      id: crypto.randomUUID(), owner_id: ownerId, account_id: localAccountId,
-      direction: row.direction === "in" || row.direction === "incoming" ? "incoming" : "outgoing",
-      amount: Number(row.amount), date: row.date, counterparty: row.counterparty || "", description: row.description || "",
-        ...(row.type ? { type: row.type } : {}),
-        ...(row.reference ? { reference: row.reference } : {}),
-        ...(row.status ? { status: row.status } : {}),
-        ...(Number(row.balance_after) ? { balance_after: Number(row.balance_after) } : {}),
-        source: row.source, created_at: row.created_at,
-    });
-  }
-  await writeVault(ownerId, vault);
-  const verified = await readVault(ownerId);
-  if (verified.transactions.length < (cloudRows?.length ?? 0)) throw new Error("Şifreli kopya doğrulanamadı; bulut kayıtları silinmedi.");
-  const { error: deleteTransactionsError } = await supabase.from("bank_transactions").delete().eq("owner_id", ownerId);
-  if (deleteTransactionsError) throw new Error("Şifreli kopya oluşturuldu ancak buluttaki eski hareketler silinemedi. Kişisel kasada kopya var; bulut kayıtlarını ayrıca temizlemek gerekiyor.");
-  const { error: deleteAccountsError } = await supabase.from("bank_accounts").delete().eq("owner_id", ownerId);
-  if (deleteAccountsError) throw new Error("Hareketler buluttan silindi, ancak eski hesap kaydı silinemedi. Hesap kaydını Supabase tablosundan ayrıca temizlemek gerekiyor.");
-  return { accountCount: cloudAccounts?.length ?? 0, movementCount: cloudRows?.length ?? 0 };
-}
-
-/** Delete previously archived plaintext PDFs after the user explicitly requests cloud cleanup. */
-export async function deleteLegacyBankDocuments(ownerId: string) {
-  const { data: auth, error: authError } = await supabase.auth.getUser();
-  if (authError || auth.user?.id !== ownerId) throw new Error("Oturum değişti. Lütfen yeniden giriş yap.");
-  const { data: documents, error } = await supabase.from("bank_documents").select("id, object_path").eq("owner_id", ownerId);
-  if (error) throw new Error("Buluttaki banka PDF listesi alınamadı.");
-  const paths = (documents ?? []).map((doc) => doc.object_path);
-  for (let offset = 0; offset < paths.length; offset += 100) {
-    const { error: storageError } = await supabase.storage.from("bank-private").remove(paths.slice(offset, offset + 100));
-    if (storageError) throw new Error("Bazı PDF dosyaları bulut depolamadan silinemedi.");
-  }
-  const { error: rowsError } = await supabase.from("bank_documents").delete().eq("owner_id", ownerId);
-  if (rowsError) throw new Error("PDF dosyaları silindi ancak belge kayıtları temizlenemedi.");
-  return paths.length;
+  return { exists, unlocked, busy, biometricReady, passwordProtected, setPasswordProtection, lockDurationMinutes, setLockDurationMinutes, create, unlock, unlockBiometric, enableBiometric, disableBiometric, lock, erase };
 }
 
 export function useBankAccounts(ownerId: string | null | undefined, unlocked: boolean) {
@@ -423,20 +526,6 @@ export function useBankAccounts(ownerId: string | null | undefined, unlocked: bo
     queryKey: ["bank-accounts", ownerId, unlocked], enabled: Boolean(ownerId && unlocked), staleTime: 0,
     queryFn: async () => (ownerId ? (await readVault(ownerId)).accounts : []) as BankAccountOption[],
   });
-}
-
-export async function updateBankAccountDetails(ownerId: string, accountId: string, details: { bank_name: string; account_name: string; holder_name: string; iban: string }) {
-  const bankName = sanitizeText(details.bank_name).trim().slice(0, 100);
-  const accountName = sanitizeText(details.account_name).trim().slice(0, 100);
-  const holderName = sanitizeText(details.holder_name).trim().slice(0, 120);
-  const iban = details.iban.replace(/\s+/g, "").toLocaleUpperCase("en-US");
-  if (!bankName || !accountName || !holderName) throw new Error("Banka, hesap etiketi ve hesap sahibi zorunludur.");
-  if (iban && !isValidTurkishIban(iban)) throw new Error("Geçerli bir TR IBAN girin.");
-  const vault = await readVault(ownerId);
-  const account = vault.accounts.find((item) => item.id === accountId);
-  if (!account || account.account_kind === "ledger") throw new Error("Düzenlenebilir banka hesabı bulunamadı.");
-  Object.assign(account, { bank_name: bankName, account_name: accountName, holder_name: holderName, iban });
-  await writeVault(ownerId, vault);
 }
 
 export function useBankMovements(ownerId: string | null | undefined, accountId: string | null | undefined, unlocked: boolean) {
@@ -448,6 +537,39 @@ export function useBankMovements(ownerId: string | null | undefined, accountId: 
       return vault.transactions.filter((row) => accountId === "all" || row.account_id === accountId).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
     },
   });
+}
+
+export async function addInternalBankAccount(ownerId: string, name: string) {
+  const accountName = sanitizeText(name).trim().slice(0, 60);
+  if (!accountName) throw new Error("Hesap adı girin.");
+  const vault = await readVault(ownerId);
+  if (vault.accounts.some((account) => account.account_name.toLocaleLowerCase("tr-TR") === accountName.toLocaleLowerCase("tr-TR"))) throw new Error("Bu isimde bir iç hesap zaten var.");
+  vault.accounts.push({ id: crypto.randomUUID(), account_name: accountName, account_kind: "internal", currency: "TRY" });
+  await writeVault(ownerId, vault);
+}
+
+export function buildInternalTransferMovements(ownerId: string, from: BankAccountOption, to: BankAccountOption, amount: number, date: string, description: string, transferId: string = crypto.randomUUID(), createdAt = new Date().toISOString()): BankMovement[] {
+  if (!isPositiveAmount(amount)) throw new Error("Tutar sıfırdan büyük olmalı.");
+  if (!from.id || !to.id || from.id === to.id) throw new Error("Farklı iki iç hesap seçin.");
+  const detail = sanitizeText(description).slice(0, 500);
+  const common = { owner_id: ownerId, amount, date, source: "transfer", source_record_key: transferId, created_at: createdAt };
+  return [
+    { ...common, id: crypto.randomUUID(), account_id: from.id, direction: "outgoing", counterparty: to.account_name, description: detail ? `İç hesaba transfer · ${detail}` : "İç hesaba transfer" },
+    { ...common, id: crypto.randomUUID(), account_id: to.id, direction: "incoming", counterparty: from.account_name, description: detail ? `İç hesaptan transfer · ${detail}` : "İç hesaptan transfer" },
+  ];
+}
+
+export async function transferBankFunds(ownerId: string, fromId: string, toId: string, amount: number, date: string, description: string) {
+  if (!isPositiveAmount(amount)) throw new Error("Tutar sıfırdan büyük olmalı.");
+  if (!fromId || !toId || fromId === toId) throw new Error("Farklı iki iç hesap seçin.");
+  const vault = await readVault(ownerId);
+  const from = vault.accounts.find((account) => account.id === fromId);
+  const to = vault.accounts.find((account) => account.id === toId);
+  if (!from || !to) throw new Error("İç hesap bulunamadı.");
+  const available = vault.transactions.filter((row) => row.account_id === fromId).reduce((total, row) => total + (row.direction === "incoming" ? row.amount : -row.amount), 0);
+  if (amount > available) throw new Error("Kaynak iç hesapta yeterli bakiye yok.");
+  vault.transactions.unshift(...buildInternalTransferMovements(ownerId, from, to, amount, date, description));
+  await writeVault(ownerId, vault);
 }
 
 export type FinanceMovementForBank = {
@@ -469,7 +591,7 @@ async function writeFinanceMovementsToBankVault(ownerId: string, entries: Financ
   let ledger = vault.accounts.find((account) => account.account_kind === "ledger");
   const createdLedger = !ledger;
   if (!ledger) {
-    ledger = { id: crypto.randomUUID(), bank_name: "Uygulama kayıtları", account_name: "Finans hareketleri", currency: "TRY", account_kind: "ledger" };
+    ledger = { id: crypto.randomUUID(), account_name: "Uygulama Kasası", account_kind: "ledger" };
     vault.accounts.push(ledger);
   }
   const linkedIds = new Set(vault.transactions.flatMap((row) => [row.source_transaction_id, row.source_record_key].filter((id): id is string => Boolean(id))));
@@ -485,8 +607,6 @@ async function writeFinanceMovementsToBankVault(ownerId: string, entries: Financ
     if (match) {
       match.source_transaction_id = entry.id;
       match.source_record_key = recordKey;
-      match.transaction_reason ||= "Cari tahsilat";
-      match.source_fields = { ...match.source_fields, ...(entry.customer_id ? { "Müşteri no": entry.customer_id } : {}), "Cari kayıt no": entry.id, "Ödeme şekli": entry.method || "Belirtilmedi" };
     } else {
       const detail = entry.description?.trim();
       const reason = entry.kind === "expense" ? "Gider kaydı" : "Cari tahsilat";
@@ -494,11 +614,9 @@ async function writeFinanceMovementsToBankVault(ownerId: string, entries: Financ
         id: crypto.randomUUID(), owner_id: ownerId, account_id: ledger.id, direction: entry.direction, amount: entry.amount,
         date: entry.date, counterparty: entry.counterparty,
         description: [reason, entry.method, detail].filter(Boolean).join(" · "),
-        type: entry.kind, status: "completed", source: entry.kind, source_record_key: recordKey,
+        source: entry.kind, source_record_key: recordKey,
         ...(entry.kind === "customer_payment" ? { source_transaction_id: entry.id } : {}),
-        transaction_reason: detail || reason, transaction_type: reason,
-        ...(entry.method ? { channel: entry.method } : {}), currency: "TRY", created_at: new Date().toISOString(),
-        source_fields: { "İlgili kayıt": entry.id, ...(entry.customer_id ? { "Müşteri no": entry.customer_id } : {}), ...(entry.method ? { "Ödeme şekli": entry.method } : {}) },
+        created_at: new Date().toISOString(),
       });
     }
     linkedIds.add(recordKey);
@@ -521,94 +639,6 @@ export function syncFinanceMovementsToBankVault(ownerId: string, entries: Financ
   return next;
 }
 
-export function useBankDocuments(ownerId: string | null | undefined, unlocked: boolean) {
-  return useQuery({
-    queryKey: ["bank-documents", ownerId, unlocked], enabled: Boolean(ownerId && unlocked), staleTime: 0,
-    queryFn: async () => ownerId ? (await readVault(ownerId)).documents ?? [] : [],
-  });
-}
-
-/** Save the original statement and its parsed movements together in the encrypted local vault. */
-export function countPotentialBankMovementDuplicates(existingRows: BankMovement[], importedRows: ImportedBankMovement[], accountId: string) {
-  const existing = new Set(existingRows.filter((row) => row.account_id === accountId).map((row) => bankMovementFingerprint(accountId, row)));
-  const seen = new Set<string>();
-  let possibleDuplicates = 0;
-  for (const row of importedRows) {
-    const key = bankMovementFingerprint(accountId, row);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    if (!row.reference?.trim() && existing.has(key)) possibleDuplicates++;
-  }
-  return possibleDuplicates;
-}
-
-export async function importBankStatementFile(ownerId: string, accountId: string, file: File, parsedRows: ImportedBankMovement[], includePossibleDuplicates = false) {
-  const { data: auth, error } = await supabase.auth.getUser();
-  if (error || auth.user?.id !== ownerId) throw new Error("Oturum değişti. Yeniden giriş yap.");
-  if (file.size > 8 * 1024 * 1024) throw new Error("Ekstre dosyası en fazla 8 MB olabilir.");
-  if (parsedRows.length === 0) throw new Error("Dosyada aktarılabilir hareket yok.");
-  const vault = await readVault(ownerId);
-  vault.documents ??= [];
-  const account = vault.accounts.find((candidate) => candidate.id === accountId);
-  if (!account) throw new Error("Aktarım hesabı bulunamadı.");
-  const documentId = crypto.randomUUID();
-  const binary = new Uint8Array(await file.arrayBuffer());
-  let binaryString = "";
-  for (let offset = 0; offset < binary.length; offset += 0x8000) binaryString += String.fromCharCode(...binary.subarray(offset, offset + 0x8000));
-  const fileData = btoa(binaryString);
-  const existing = new Set(vault.transactions.map((row) => bankMovementFingerprint(row.account_id, row)));
-  const seenInFile = new Set<string>();
-  const now = new Date().toISOString();
-  let importedCount = 0;
-  for (const row of parsedRows) {
-    const key = bankMovementFingerprint(account.id, row);
-    if (seenInFile.has(key)) continue;
-    seenInFile.add(key);
-    if (existing.has(key) && (row.reference?.trim() || !includePossibleDuplicates)) continue;
-    existing.add(key);
-    vault.transactions.unshift({
-      id: crypto.randomUUID(), owner_id: ownerId, account_id: account.id,
-      direction: row.direction, amount: row.amount, date: row.date,
-      counterparty: row.counterparty, description: row.description,
-      ...(row.reference ? { reference: row.reference } : {}),
-      ...(row.balance_after !== undefined ? { balance_after: row.balance_after } : {}),
-      ...(row.counterparty_iban ? { counterparty_iban: row.counterparty_iban } : {}),
-      ...(row.transaction_reason ? { transaction_reason: row.transaction_reason } : {}),
-      ...(row.transaction_type ? { transaction_type: row.transaction_type } : {}),
-      ...(row.channel ? { channel: row.channel } : {}),
-      ...(row.location ? { location: row.location } : {}),
-      ...(row.fee_amount !== undefined && Number.isFinite(row.fee_amount) ? { fee_amount: row.fee_amount } : {}),
-      ...(row.currency ? { currency: row.currency } : {}),
-      ...(row.value_date ? { value_date: row.value_date } : {}),
-      ...(row.source_fields ? { source_fields: row.source_fields } : {}),
-      ...(row.source_document_name ? { source_document_name: row.source_document_name.slice(0, 180) } : { source_document_name: file.name.slice(0, 180) }),
-      bank_name: row.bank_name || account.bank_name,
-      ...(row.raw_source_snippet ? { raw_source_snippet: row.raw_source_snippet.slice(0, 4000) } : {}),
-      status: "completed", source: "email_attachment", created_at: now,
-    });
-    importedCount++;
-  }
-  vault.documents.unshift({ id: documentId, file_name: file.name.slice(0, 180), mime_type: file.type || "application/octet-stream", file_data: fileData, imported_at: now, movement_count: importedCount });
-  await writeVault(ownerId, vault);
-  return { importedCount, duplicateCount: parsedRows.length - importedCount, documentId };
-}
-
-/** Store only extracted transaction fields in the already encrypted, device-local vault. */
-export function bankMovementFingerprint(accountId: string, row: Pick<BankMovement, "reference" | "date" | "direction" | "amount" | "counterparty" | "description">) {
-  const normalize = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
-  const reference = row.reference?.trim();
-  if (reference) return `${accountId}|ref|${normalize(reference)}`;
-  return `${accountId}|${row.date.trim()}|${row.direction}|${row.amount.toFixed(2)}|${normalize(row.counterparty)}|${normalize(row.description)}`;
-}
-
-export async function getBankDocumentFile(ownerId: string, documentId: string) {
-  const document = (await readVault(ownerId)).documents?.find((item) => item.id === documentId);
-  if (!document) throw new Error("Ekstre dosyası bulunamadı.");
-  const binary = atob(document.file_data);
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  return new File([bytes], document.file_name, { type: document.mime_type });
-}
-
 export function useAddBankMovement(ownerId: string | null | undefined, accountId: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
@@ -616,9 +646,10 @@ export function useAddBankMovement(ownerId: string | null | undefined, accountId
       if (!ownerId) throw new Error("Oturum gerekli");
       if (!isPositiveAmount(input.amount)) throw new Error("Tutar sıfırdan büyük olmalı.");
       const vault = await readVault(ownerId);
-      const account = accountId ? vault.accounts.find((candidate) => candidate.id === accountId) : vault.accounts[0];
-      if (!account) throw new Error("Önce kişisel hesap kasasını oluşturup kilidini aç.");
-      vault.transactions.unshift({ id: crypto.randomUUID(), owner_id: ownerId, account_id: account.id, direction: input.direction, amount: input.amount, date: input.date, counterparty: sanitizeText(input.counterparty).slice(0, 120), description: sanitizeText(input.description).slice(0, 500), type: "diger", status: "completed", source: "manual", created_at: new Date().toISOString() });
+      const selectedAccountId = input.account_id ?? accountId;
+      const account = selectedAccountId ? vault.accounts.find((candidate) => candidate.id === selectedAccountId) : vault.accounts[0];
+      if (!account) throw new Error("Önce bir iç hesap oluşturun.");
+      vault.transactions.unshift({ id: crypto.randomUUID(), owner_id: ownerId, account_id: account.id, direction: input.direction, amount: input.amount, date: input.date, counterparty: sanitizeText(input.counterparty).slice(0, 120), description: sanitizeText(input.description).slice(0, 500), source: "manual", created_at: new Date().toISOString() });
       await writeVault(ownerId, vault);
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["bank-movements", ownerId] }); toast.success("Hareket bu cihazdaki şifreli kasaya kaydedildi"); },

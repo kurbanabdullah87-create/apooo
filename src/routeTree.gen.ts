@@ -29,7 +29,7 @@ import { Route as AuthenticatedGiderlerRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedHavaRouteImport } from './routes/_authenticated/hava'
 import { Route as AuthenticatedHesaplayiciRouteImport } from './routes/_authenticated/hesaplayici'
 import { Route as AuthenticatedIslerRouteImport } from './routes/_authenticated/isler'
-import { Route as AuthenticatedMuzikRouteImport } from './routes/_authenticated/muzik'
+import { Route as AuthenticatedKasaRouteImport } from './routes/_authenticated/kasa'
 import { Route as AuthenticatedPanelRouteImport } from './routes/_authenticated/panel'
 import { Route as AuthenticatedPremiumRouteImport } from './routes/_authenticated/premium'
 import { Route as AuthenticatedPuantajRouteImport } from './routes/_authenticated/puantaj'
@@ -143,9 +143,9 @@ const AuthenticatedIslerRoute = AuthenticatedIslerRouteImport.update({
   path: '/isler',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedMuzikRoute = AuthenticatedMuzikRouteImport.update({
-  id: '/muzik',
-  path: '/muzik',
+const AuthenticatedKasaRoute = AuthenticatedKasaRouteImport.update({
+  id: '/kasa',
+  path: '/kasa',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPanelRoute = AuthenticatedPanelRouteImport.update({
@@ -229,7 +229,7 @@ export interface FileRoutesByFullPath {
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/isler': typeof AuthenticatedIslerRoute
-  '/muzik': typeof AuthenticatedMuzikRoute
+  '/kasa': typeof AuthenticatedKasaRoute
   '/panel': typeof AuthenticatedPanelRoute
   '/premium': typeof AuthenticatedPremiumRoute
   '/puantaj': typeof AuthenticatedPuantajRoute
@@ -263,7 +263,7 @@ export interface FileRoutesByTo {
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/isler': typeof AuthenticatedIslerRoute
-  '/muzik': typeof AuthenticatedMuzikRoute
+  '/kasa': typeof AuthenticatedKasaRoute
   '/panel': typeof AuthenticatedPanelRoute
   '/premium': typeof AuthenticatedPremiumRoute
   '/puantaj': typeof AuthenticatedPuantajRoute
@@ -299,7 +299,7 @@ export interface FileRoutesById {
   '/_authenticated/hava': typeof AuthenticatedHavaRoute
   '/_authenticated/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/_authenticated/isler': typeof AuthenticatedIslerRoute
-  '/_authenticated/muzik': typeof AuthenticatedMuzikRoute
+  '/_authenticated/kasa': typeof AuthenticatedKasaRoute
   '/_authenticated/panel': typeof AuthenticatedPanelRoute
   '/_authenticated/premium': typeof AuthenticatedPremiumRoute
   '/_authenticated/puantaj': typeof AuthenticatedPuantajRoute
@@ -335,7 +335,7 @@ export interface FileRouteTypes {
     | '/hava'
     | '/hesaplayici'
     | '/isler'
-    | '/muzik'
+    | '/kasa'
     | '/panel'
     | '/premium'
     | '/puantaj'
@@ -369,7 +369,7 @@ export interface FileRouteTypes {
     | '/hava'
     | '/hesaplayici'
     | '/isler'
-    | '/muzik'
+    | '/kasa'
     | '/panel'
     | '/premium'
     | '/puantaj'
@@ -404,7 +404,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hava'
     | '/_authenticated/hesaplayici'
     | '/_authenticated/isler'
-    | '/_authenticated/muzik'
+    | '/_authenticated/kasa'
     | '/_authenticated/panel'
     | '/_authenticated/premium'
     | '/_authenticated/puantaj'
@@ -574,11 +574,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIslerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/muzik': {
-      id: '/_authenticated/muzik'
-      path: '/muzik'
-      fullPath: '/muzik'
-      preLoaderRoute: typeof AuthenticatedMuzikRouteImport
+    '/_authenticated/kasa': {
+      id: '/_authenticated/kasa'
+      path: '/kasa'
+      fullPath: '/kasa'
+      preLoaderRoute: typeof AuthenticatedKasaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/panel': {
@@ -679,7 +679,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHavaRoute: typeof AuthenticatedHavaRoute
   AuthenticatedHesaplayiciRoute: typeof AuthenticatedHesaplayiciRoute
   AuthenticatedIslerRoute: typeof AuthenticatedIslerRoute
-  AuthenticatedMuzikRoute: typeof AuthenticatedMuzikRoute
+  AuthenticatedKasaRoute: typeof AuthenticatedKasaRoute
   AuthenticatedPanelRoute: typeof AuthenticatedPanelRoute
   AuthenticatedPremiumRoute: typeof AuthenticatedPremiumRoute
   AuthenticatedPuantajRoute: typeof AuthenticatedPuantajRoute
@@ -703,7 +703,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHavaRoute: AuthenticatedHavaRoute,
   AuthenticatedHesaplayiciRoute: AuthenticatedHesaplayiciRoute,
   AuthenticatedIslerRoute: AuthenticatedIslerRoute,
-  AuthenticatedMuzikRoute: AuthenticatedMuzikRoute,
+  AuthenticatedKasaRoute: AuthenticatedKasaRoute,
   AuthenticatedPanelRoute: AuthenticatedPanelRoute,
   AuthenticatedPremiumRoute: AuthenticatedPremiumRoute,
   AuthenticatedPuantajRoute: AuthenticatedPuantajRoute,

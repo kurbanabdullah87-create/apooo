@@ -1,7 +1,7 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Music2, Sparkles, Palette } from "lucide-react";
+import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Sparkles, Palette, Waves, CircleOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DeviceLock } from "./DeviceLock";
 import { useEffect } from "react";
@@ -23,8 +23,11 @@ import { useBusinessProfile } from "@/lib/work-profile-context";
 import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
 import { readUserActivity, markUserActivity } from "@/lib/auth-activity";
 import { getRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
+import { getMotion, setMotion, type MotionMode } from "@/lib/motion";
 import { APP_NAME } from "@/config/app";
 import { useLanguage } from "@/lib/language";
+import { clear as clearIdb } from "idb-keyval";
+import { clearBankKeyCache } from "@/lib/bank";
 import { AppLoadingState } from "@/components/app/AppLoadingState";
 
 const NAV = [
@@ -33,7 +36,6 @@ const NAV = [
   { to: "/yevmiye", label: "Yevmiye", icon: CalendarDays },
   { to: "/ekipman", label: "Ekipman", icon: Wrench },
   { to: "/doviz", label: "Döviz", icon: Coins },
-  { to: "/muzik", label: "Müzik", icon: Music2 },
   { to: "/yapay-zeka", label: "Yapay Zeka", icon: Sparkles },
   { to: "/panel", label: "Panel", icon: LayoutDashboard },
 ] as const;
@@ -43,12 +45,11 @@ const MOBILE_NAV_OPTIONS = [
   { to: "/cari", label: "Cari", icon: Users }, { to: "/yevmiye", label: "Yevmiye", icon: CalendarDays },
   { to: "/ekipman", label: "Ekipman", icon: Wrench }, { to: "/doviz", label: "Döviz", icon: Coins },
   { to: "/randevu", label: "Randevular", icon: CalendarClock }, { to: "/rapor", label: "Rapor", icon: ClipboardList },
-  { to: "/banka", label: "Banka", icon: Landmark }, { to: "/giderler", label: "Giderler", icon: Receipt },
+  { to: "/banka", label: "Kasa & Para Akışı", icon: Landmark }, { to: "/giderler", label: "Giderler", icon: Receipt },
   { to: "/hava", label: "Hava", icon: Cloud }, { to: "/borc", label: "Borç", icon: HandCoins },
   { to: "/ayarlar", label: "Ayarlar", icon: Settings },
   { to: "/alim", label: "Alım & stok", icon: ShoppingCart }, { to: "/puantaj", label: "Puantaj", icon: ClipboardList },
   { to: "/hesaplayici", label: "Maliyet", icon: Calculator },
-  { to: "/muzik", label: "Müzik", icon: Music2 },
   { to: "/yapay-zeka", label: "Yapay Zeka", icon: Sparkles },
 ] as const;
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
@@ -87,7 +88,7 @@ const ROUTE_MODULES: Record<string, string> = {
   "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
   "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "borc",
   "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
-  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/muzik": "muzik", "/yapay-zeka": "yapay-zeka",
+  "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/yapay-zeka": "yapay-zeka",
 };
 const moduleForPath = (path: string) => Object.entries(ROUTE_MODULES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 
@@ -132,6 +133,7 @@ export function AppShell() {
   const [queuedWrites, setQueuedWrites] = useState(0);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
   const [searchSeed, setSearchSeed] = useState("");
+  const [motionMode, setMotionMode] = useState<MotionMode>(() => getMotion());
   const handleSearchOpenChange = useCallback((open: boolean) => {
     setSearchOpen(open);
     if (!open) setSearchSeed("");
@@ -156,6 +158,11 @@ export function AppShell() {
   const edgeStartX = useRef<number | null>(null);
   const longPressTimer = useRef<number | null>(null);
   const longPressHintTimer = useRef<number | null>(null);
+  useEffect(() => {
+    const syncMotion = (event: Event) => setMotionMode((event as CustomEvent<MotionMode>).detail);
+    window.addEventListener("motion-change", syncMotion);
+    return () => window.removeEventListener("motion-change", syncMotion);
+  }, []);
   useEffect(() => {
     const update = () => { setShowScrollTop(window.scrollY > 720); setIsScrolled(window.scrollY > 12); };
     update();
@@ -249,9 +256,7 @@ export function AppShell() {
       const storedTheme = localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode");
       root.dataset.appTheme = storedTheme === "emerald" || storedTheme === "soft-light" ? storedTheme : "obsidian";
       root.dataset.appMode = root.dataset.appTheme === "soft-light" ? "light" : "dark";
-      const motion = localStorage.getItem("app_animations") || "full";
-      root.classList.toggle("no-animations", motion === "off");
-      root.classList.toggle("subtle-animations", motion === "subtle");
+      setMotion(getMotion());
     } catch { document.documentElement.dataset.appMode = "dark"; }
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (themeColor) themeColor.content = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#4fd1b5";
@@ -327,7 +332,7 @@ export function AppShell() {
   }, [isUsta, me.data?.id, openToday.length]);
 
   useEffect(() => {
-    const pageName: Record<string, string> = { "/panel": "Panel", "/isler": "İşler", "/cari": "Cari", "/yevmiye": "Yevmiye", "/ekipman": "Ekipman", "/doviz": "Döviz", "/randevu": "Randevular", "/banka": "Banka", "/muzik": "Müzik" };
+    const pageName: Record<string, string> = { "/panel": "Panel", "/isler": "İşler", "/cari": "Cari", "/yevmiye": "Yevmiye", "/ekipman": "Ekipman", "/doviz": "Döviz", "/randevu": "Randevular", "/banka": "Kasa & Para Akışı" };
     const base = `${pageName[path] ?? "Panel"} — ${APP_NAME}`;
     if (!activeJob) { document.title = base; return; }
     const tick = () => {
@@ -381,7 +386,7 @@ export function AppShell() {
       const last = readUserActivity(userId);
       if (last && Date.now() - last >= maxIdle) {
         ending = true;
-        void supabase.auth.signOut({ scope: "local" }).finally(() => { clearClientStorage(); toast.info("Güvenlik için oturum kapatıldı. Yeniden giriş yapın."); });
+        void supabase.auth.signOut({ scope: "local" }).finally(async () => { clearClientStorage(); clearBankKeyCache(userId); qc.clear(); await Promise.allSettled([clearIdb()]); toast.info("Güvenlik için oturum kapatıldı. Yeniden giriş yapın."); });
         return;
       }
       // Pointer/scroll events can fire in bursts. Keep the security timestamp
@@ -431,7 +436,7 @@ export function AppShell() {
             { to: "/randevu", label: "Randevular", icon: CalendarClock },
             { to: "/rapor", label: "Aylık rapor", icon: LayoutDashboard },
             { to: "/hesaplayici", label: "Maliyet hesaplayıcı", icon: Coins },
-            { to: "/banka", label: "Banka", icon: Landmark },
+            { to: "/banka", label: "Kasa & Para Akışı", icon: Landmark },
             { to: "/giderler", label: "Giderler", icon: Receipt },
             { to: "/hava", label: "Hava durumu", icon: Cloud },
             { to: "/ayarlar", label: "Ayarlar", icon: Settings },
@@ -451,7 +456,10 @@ export function AppShell() {
       <header className={cn("relative sticky top-0 z-[60] pointer-events-auto border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur transition-[border-color,box-shadow] duration-[180ms]", isScrolled ? "border-border/85 shadow-md" : "border-border/30 shadow-none")}>
         <div className="mb-2 flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const next = root.dataset.appTheme === "obsidian" ? "emerald" : root.dataset.appTheme === "emerald" ? "soft-light" : "obsidian"; root.dataset.appTheme = next; root.dataset.appMode = next === "soft-light" ? "light" : "dark"; localStorage.setItem("app_theme", next); }}><Palette className="size-3.5"/>Tema</Button>
-          <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const next = root.classList.contains("no-animations") ? "full" : root.classList.contains("subtle-animations") ? "off" : "subtle"; root.classList.toggle("no-animations", next === "off"); root.classList.toggle("subtle-animations", next === "subtle"); localStorage.setItem("app_animations", next); }}><Sparkles className="size-3.5"/>Hareket</Button>
+          <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" aria-label={`Hareket modu: ${motionMode === "full" ? "Tam" : motionMode === "subtle" ? "Sade" : "Kapalı"}`} aria-pressed={motionMode !== "off"} onClick={() => { const next: Record<MotionMode, MotionMode> = { full: "subtle", subtle: "off", off: "full" }; const mode = next[motionMode]; setMotion(mode); haptic.light(); toast.success(`Hareket: ${mode === "full" ? "Tam" : mode === "subtle" ? "Sade" : "Kapalı"}`); }}>
+            {motionMode === "full" ? <Sparkles className="size-3.5"/> : motionMode === "subtle" ? <Waves className="size-3.5"/> : <CircleOff className="size-3.5"/>}
+            Hareket: {motionMode === "full" ? "Tam" : motionMode === "subtle" ? "Sade" : "Kapalı"}
+          </Button>
         </div>
         <div className={cn("flex flex-wrap items-center gap-1.5", !isOnline && "text-destructive", activeJob && "text-primary")}><Link to="/panel" className="mr-1 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/15" aria-label="Panele dön"><img src={appLogo} alt="" className="size-full object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/></Link><Button variant="ghost"
           onClick={() => setSearchOpen(true)}
@@ -468,7 +476,7 @@ export function AppShell() {
             { to: "/ekipman", label: "Ekipman", icon: Wrench },
             { to: "/doviz", label: "Döviz", icon: Coins },
             { to: "/giderler", label: "Giderler", icon: Receipt },
-            { to: "/banka", label: "Banka hareketleri", icon: Landmark },
+            { to: "/banka", label: "Kasa & Para Akışı", icon: Landmark },
             { to: "/borc", label: "Taksitler", icon: HandCoins },
             { to: "/randevu", label: "Randevular", icon: CalendarClock },
             { to: "/hava", label: "Hava durumu", icon: Cloud },

@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Activity, Banknote, BriefcaseBusiness, CalendarDays, Check, ChevronRight, CircleHelp, Gauge, Headphones, Landmark, Mic, MicOff, Send, ShieldCheck, Sparkles, Users, Wallet, Wrench, X, Cloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { confirmPermissionPrimer } from "@/components/app/PermissionPrimer";
 import { useMe } from "@/hooks/use-me";
 import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
 import { formatTL, todayISO } from "@/lib/finance";
@@ -15,14 +17,14 @@ import { findSensitiveText } from "@/lib/security/sensitiveText";
 
 type Scope = "work" | "customers" | "finance" | "debt" | "equipment" | "attendance";
 type HubTab = { id: Scope; label: string; icon: typeof BriefcaseBusiness; route: string; summary: string; prompts: string[] };
-type ChatMessage = { id: number; role: "user" | "assistant"; text: string; action?: { label: string; route: string; event?: string } };
+type ChatMessage = { id: number; role: "user" | "assistant"; text: string; scope?: Scope; action?: { label: string; route: string; event?: string } };
 type Recognition = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((event: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start(): void; stop(): void };
 type RecognitionCtor = new () => Recognition;
 
 const TABS: HubTab[] = [
   { id: "work", label: "Yevmiye & İşler", icon: BriefcaseBusiness, route: "/yevmiye", summary: "İş yoğunluğunu, çalışma kayıtlarını ve yevmiye toplamlarını birlikte inceleyin.", prompts: ["Bu ayki toplam yevmiyeyi özetle", "Açık işlerimi göster", "Bu ay kaç gün çalışma kaydı var?", "Yeni iş kaydı oluştur"] },
   { id: "customers", label: "Cari & Müşteri", icon: Users, route: "/cari", summary: "Müşteri hesaplarını, tahsilatları ve güncel alacak bakiyelerini görün.", prompts: ["Toplam alacağım ne kadar?", "En yüksek bakiyesi olan carileri listele", "Son eklenen müşteriler", "Cari hesapları aç"] },
-  { id: "finance", label: "Kasa & Giderler", icon: Wallet, route: "/rapor", summary: "Dönem gelir, tahsilat ve giderlerini aynı görünümde karşılaştırın.", prompts: ["Bu ay toplam giderim ne kadar?", "Bu ay gelir gider özetimi göster", "Son kasa hareketlerini özetle", "Rapor sayfasını aç"] },
+  { id: "finance", label: "Kasa & Para Akışı", icon: Wallet, route: "/rapor", summary: "Dönem gelir, tahsilat ve giderlerini aynı görünümde karşılaştırın.", prompts: ["Bu ay toplam giderim ne kadar?", "Bu ay gelir gider özetimi göster", "Son kasa hareketlerini özetle", "Rapor sayfasını aç"] },
   { id: "debt", label: "Borç & Taksit", icon: Landmark, route: "/borc", summary: "Cari hareketlerden kalan alacakları ve ödeme bekleyen hesapları çıkarın.", prompts: ["En yüksek alacağı olan carileri listele", "Toplam açık alacağımı hesapla", "Borç durumumu özetle", "Borç sayfasını aç"] },
   { id: "equipment", label: "Ekipman & Bakım", icon: Wrench, route: "/ekipman", summary: "Makine envanterini ve bakım saati yaklaşan ekipmanları kontrol edin.", prompts: ["Bakımı yaklaşan makineleri kontrol et", "Kaç ekipmanım var?", "Bakım durumu özetini göster", "Ekipman sayfasını aç"] },
   { id: "attendance", label: "Puantaj & Randevu", icon: CalendarDays, route: "/puantaj", summary: "Puantaj kayıtlarını ve yaklaşan randevuları tek noktadan inceleyin.", prompts: ["Bugünkü randevularımı göster", "Bu hafta kaç puantaj kaydı var?", "Yaklaşan randevuları özetle", "Puantaj sayfasını aç"] },
@@ -31,7 +33,7 @@ const TABS: HubTab[] = [
 const normalize = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("ı", "i");
 const monthPrefix = todayISO().slice(0, 7);
 const currentTab = (scope: Scope) => TABS.find((tab) => tab.id === scope) ?? TABS[0]!;
-const readGeminiConsent = (userId?: string) => { try { return Boolean(userId && typeof window !== "undefined" && localStorage.getItem(`app_ai_gemini_gdpr_${userId}`) === "granted"); } catch { return false; } };
+
 
 function classify(question: string): Scope {
   const q = normalize(question);
@@ -117,11 +119,13 @@ export function AiOrbitalHub() {
   const [geminiMode, setGeminiMode] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
+  const [reportingId, setReportingId] = useState<number | null>(null);
+  const [reportReason, setReportReason] = useState("Yanlış bilgi");
+  const [reportNote, setReportNote] = useState("");
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([{ id: 1, role: "assistant", text: "Merhaba. İş, cari ve finans kayıtlarını uygulama içinden analiz edebilirim. Bir örnek komut seçin veya sorunuzu yazın." }]);
   const [listening, setListening] = useState(false);
-  const [voiceLevel, setVoiceLevel] = useState(0);
   const [payrollDraft, setPayrollDraft] = useState<{ memberId: string; memberName: string; amount: number } | null>(null);
   const [workplaceId, setWorkplaceId] = useState("");
   const messageEnd = useRef<HTMLDivElement>(null);
@@ -129,8 +133,6 @@ export function AiOrbitalHub() {
   const pendingMode = useRef<"local" | "gemini">("local");
   const startedRequest = useRef<string | null>(null);
   const recognition = useRef<Recognition | null>(null);
-  const voiceSession = useRef(0);
-  const voiceMeter = useRef<{ stream: MediaStream; context: AudioContext; frame: number } | null>(null);
   const savePayroll = useSaveRecord("payroll");
   const jobs = useRecords("job", scope === "work" || scope === "attendance");
   const payroll = useRecords("payroll", scope === "work");
@@ -155,9 +157,21 @@ export function AiOrbitalHub() {
     return attendance.isLoading || appointments.isLoading || jobs.isLoading;
   }, [pending, scope, jobs.isLoading, payroll.isLoading, customers.isLoading, transactions.isLoading, expenses.isLoading, equipment.isLoading, maintenance.isLoading, attendance.isLoading, appointments.isLoading]);
 
-  useEffect(() => { setGeminiConsent(readGeminiConsent(me.data?.id)); setGeminiMode(false); }, [me.data?.id]);
+  useEffect(() => {
+    setGeminiMode(false);
+    setGeminiConsent(false);
+    if (!me.data?.id) return;
+    const userId = me.data.id;
+    let active = true;
+    void supabase.from("ai_consents").select("granted_at,revoked_at").eq("user_id", userId).maybeSingle().then(({ data }) => {
+      if (!active) return;
+      const granted = Boolean(data?.granted_at && !data.revoked_at);
+      setGeminiConsent(granted);
+      try { if (granted) localStorage.setItem(`app_ai_gemini_gdpr_${userId}`, "granted"); else localStorage.removeItem(`app_ai_gemini_gdpr_${userId}`); } catch { /* Cache is optional. */ }
+    });
+    return () => { active = false; };
+  }, [me.data?.id]);
   useEffect(() => { messageEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, pending]);
-  useEffect(() => () => { voiceSession.current += 1; if (voiceMeter.current) { cancelAnimationFrame(voiceMeter.current.frame); voiceMeter.current.stream.getTracks().forEach((track) => track.stop()); void voiceMeter.current.context.close(); voiceMeter.current = null; } }, []);
   useEffect(() => {
     if (!pending || isPending) return;
     if (startedRequest.current === pending) return;
@@ -169,12 +183,18 @@ export function AiOrbitalHub() {
     const data = { jobs: jobs.data ?? [], payroll: payroll.data ?? [], equipment: equipment.data ?? [], maintenance: maintenance.data ?? [], attendance: attendance.data ?? [], appointments: appointments.data ?? [], customers: customers.data, transactions: transactions.data, expenses: expenses.data };
     if (pendingMode.current === "gemini") {
       startedRequest.current = pending;
-      const question = pending;
-      void supabase.functions.invoke("gemini-assistant", { body: { message: question, scope, context: metricsFor(scope, data) } }).then(({ data: result, error }) => {
+      void supabase.functions.invoke("gemini-assistant", { body: { message: "Bu anonim sayısal özeti kısa ve anlaşılır biçimde açıkla.", scope, context: metricsFor(scope, data) } }).then(({ data: result, error }) => {
         if (error || typeof result?.answer !== "string") throw error ?? new Error("empty_ai_response");
-        setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: result.answer.slice(0, 5000) }]);
-      }).catch(() => {
-        setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: "Gemini şu anda hazır değil. Sunucuda GEMINI_API_KEY ve ücretli API veri koruma ayarı yapılandırılmalı; yerel analiz modu çalışmaya devam eder." }]);
+        setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: result.answer.slice(0, 5000), scope }]);
+      }).catch(async (cause: unknown) => {
+        const context = cause && typeof cause === "object" && "context" in cause ? cause.context : null;
+        let code = "provider_unavailable";
+        if (context instanceof Response) {
+          try { code = String((await context.clone().json() as { error?: string }).error ?? code); } catch { /* Keep the generic provider code. */ }
+        }
+        setGeminiMode(false);
+        const text = code === "daily_limit" ? "Bugünlük AI hakkın doldu; yerel mod açık." : code === "rate_limited" ? "AI isteği çok sık gönderildi; biraz sonra yeniden deneyin. Yerel mod açık." : code === "consent_required" ? "Gemini izniniz etkin değil; yerel mod açık." : "Gemini şu anda kullanılamıyor; yerel mod açık.";
+        setMessages((current) => [...current, { id: Date.now(), role: "assistant", text }]);
       }).finally(() => { setPending(null); pendingMode.current = "local"; startedRequest.current = null; });
       return;
     }
@@ -184,7 +204,7 @@ export function AiOrbitalHub() {
   }, [pending, isPending, scope, jobs.data, jobs.isError, payroll.data, payroll.isError, equipment.data, equipment.isError, maintenance.data, maintenance.isError, attendance.data, attendance.isError, appointments.data, appointments.isError, customers.data, customers.isError, transactions.data, transactions.isError, expenses.data, expenses.isError]);
 
   function sendQuestion(raw: string) {
-    const question = raw.trim();
+    const question = raw.trim().slice(0, 600);
     if (!question || pending) return;
     const sensitive = findSensitiveText(question);
     if (geminiMode && sensitive.length && !window.confirm(`Mesajda ${sensitive.join(" ve ")} olabilir. Gemini modunda içerik harici AI sağlayıcısına gönderilir. Yine de göndermek istiyor musunuz?`)) return;
@@ -214,48 +234,20 @@ export function AiOrbitalHub() {
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); sendQuestion(draft); }
-  function stopVoiceMeter() {
-    const meter = voiceMeter.current;
-    voiceMeter.current = null;
-    if (meter) { cancelAnimationFrame(meter.frame); meter.stream.getTracks().forEach((track) => track.stop()); void meter.context.close(); }
-    setVoiceLevel(0);
-  }
-  async function startVoiceMeter(session: number) {
-    if (!navigator.mediaDevices?.getUserMedia || typeof window.AudioContext === "undefined") return;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (session !== voiceSession.current) { stream.getTracks().forEach((track) => track.stop()); return; }
-      const context = new AudioContext();
-      const analyser = context.createAnalyser(); analyser.fftSize = 256;
-      context.createMediaStreamSource(stream).connect(analyser);
-      const samples = new Uint8Array(analyser.fftSize);
-      const meter = { stream, context, frame: 0 };
-      voiceMeter.current = meter;
-      const sample = () => {
-        if (voiceMeter.current !== meter || session !== voiceSession.current) return;
-        analyser.getByteTimeDomainData(samples);
-        let energy = 0; for (const value of samples) { const wave = (value - 128) / 128; energy += wave * wave; }
-        setVoiceLevel(Math.min(1, Math.sqrt(energy / samples.length) * 4));
-        meter.frame = requestAnimationFrame(sample);
-      };
-      sample();
-    } catch { /* Speech recognition remains usable if a local amplitude meter is unavailable. */ }
-  }
   function beginVoice() {
     const speechWindow = window as Window & { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
     const Ctor = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!Ctor) return;
     if (listening) { recognition.current?.stop(); return; }
+    if (!confirmPermissionPrimer("microphone")) return;
     try {
-      voiceSession.current += 1;
-      const session = voiceSession.current;
       const instance = new Ctor();
       instance.lang = "tr-TR"; instance.continuous = false; instance.interimResults = false;
       instance.onresult = (event) => { const result = event.results[event.resultIndex]; const transcript = result?.[0]?.transcript; if (result?.isFinal && transcript) sendQuestion(transcript); };
-      instance.onerror = () => { setListening(false); stopVoiceMeter(); };
-      instance.onend = () => { setListening(false); voiceSession.current += 1; stopVoiceMeter(); };
-      recognition.current = instance; instance.start(); setListening(true); void startVoiceMeter(session);
-    } catch { setListening(false); voiceSession.current += 1; stopVoiceMeter(); }
+      instance.onerror = () => { setListening(false); };
+      instance.onend = () => { setListening(false); };
+      recognition.current = instance; instance.start(); setListening(true);
+    } catch { setListening(false); }
   }
   function confirmPayroll() {
     if (!payrollDraft || !workplaceId || savePayroll.isPending) return;
@@ -270,12 +262,15 @@ export function AiOrbitalHub() {
     if (geminiConsent) { setGeminiMode(true); return; }
     setConsentChecked(false); setConsentOpen(true);
   }
-  function acceptGeminiConsent() {
+  async function acceptGeminiConsent() {
     if (!consentChecked || !me.data?.id) return;
+    const { error } = await supabase.from("ai_consents").upsert({ user_id: me.data.id, granted_at: new Date().toISOString(), revoked_at: null });
+    if (error) return;
     setGeminiConsent(true); setGeminiMode(true); setConsentOpen(false);
     try { localStorage.setItem(`app_ai_gemini_gdpr_${me.data.id}`, "granted"); } catch { /* Consent remains active for this view. */ }
   }
-  function revokeGeminiConsent() {
+  async function revokeGeminiConsent() {
+    if (me.data?.id) await supabase.from("ai_consents").upsert({ user_id: me.data.id, granted_at: null, revoked_at: new Date().toISOString() });
     setGeminiMode(false); setGeminiConsent(false); setConsentOpen(false); setConsentChecked(false);
     try { if (me.data?.id) localStorage.removeItem(`app_ai_gemini_gdpr_${me.data.id}`); } catch { /* No stored consent to remove. */ }
   }
@@ -301,7 +296,7 @@ export function AiOrbitalHub() {
 
     <section className="grid gap-4 lg:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.1fr)]" aria-label="Yapay zeka modülleri">
       <div className="relative overflow-hidden rounded-[1.5rem] border bg-card p-4 sm:p-6">
-        <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">İnceleme alanı</p><p className="text-xs text-muted-foreground">Bir konu seçerek başlayın</p></div><span className="flex items-center gap-1.5 text-[11px] text-emerald-600"><span className={`ai-orbit-indicator ${listening ? "is-listening" : pending ? "is-thinking" : "is-idle"}`} style={{ "--voice-level": voiceLevel } as CSSProperties} aria-hidden="true"><i/><i/><i/><i/></span><span>{statusLabel}</span></span></div>
+        <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">İnceleme alanı</p><p className="text-xs text-muted-foreground">Bir konu seçerek başlayın</p></div><span className="flex items-center gap-1.5 text-[11px] text-emerald-600"><span className={`ai-status-dot ${listening ? "is-listening" : pending ? "is-thinking" : "is-idle"}`} aria-hidden="true"/><span>{statusLabel}</span></span></div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-2.5">{TABS.map((tab) => { const selected = tab.id === scope; return <button key={tab.id} type="button" onClick={() => { setScope(tab.id); setPending(null); }} aria-pressed={selected} className={`flex min-h-14 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${selected ? "border-primary/50 bg-primary/10 text-foreground" : "bg-background text-muted-foreground hover:border-primary/35 hover:text-foreground"}`}><span className={`grid size-8 shrink-0 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-muted"}`}><tab.icon className="size-4"/></span><span className="text-xs font-semibold leading-tight sm:text-sm">{tab.label}</span></button>; })}</div>
         <div className="mt-3 rounded-xl border border-dashed bg-muted/30 p-3 text-xs leading-5 text-muted-foreground"><strong className="text-foreground">{activeTab.label}.</strong> {activeTab.summary}</div>
       </div>
@@ -311,8 +306,8 @@ export function AiOrbitalHub() {
 
         <div className="flex min-h-[430px] flex-1 flex-col overflow-hidden rounded-[2rem] border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary p-2 text-primary-foreground"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Uygulama asistanı</h2><p className="text-[11px] text-muted-foreground">{geminiMode ? "Google Gemini · açık onaylı bulut sohbeti" : "Yerel analiz · hesabınızdaki kayıtlar"}</p></div></div><div className="flex items-center gap-2"><span className="flex items-center gap-1 text-[10px] text-muted-foreground"><ShieldCheck className="size-3.5 text-emerald-500"/> {geminiMode ? "Onaylı aktarım" : "Veri dışarı gönderilmez"}</span><Button type="button" size="sm" variant={geminiMode ? "default" : "outline"} className="h-8 rounded-lg text-xs" onClick={toggleGemini}><Cloud className="mr-1.5 size-3.5"/>{geminiMode ? "Gemini açık" : "Gemini modu"}</Button>{geminiConsent && <button type="button" onClick={revokeGeminiConsent} className="text-[10px] text-muted-foreground underline">Onayı kaldır</button>}</div></div>
-          {consentOpen && <section className="border-b bg-primary/5 p-4" role="region" aria-labelledby="gemini-consent-title"><h3 id="gemini-consent-title" className="text-sm font-semibold">Google Gemini ile sohbeti aç</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Açıkça onay verdikten sonra mesajınız ve yalnızca kişi adı/iletişim bilgisi içermeyen sayısal özetler (ör. toplam alacak, dönem gideri, açık iş adedi) yanıt üretmek için Google Gemini API’ye gönderilir. Müşteri adları, telefon/e-posta, açıklama ve banka bilgileri aktarılmaz. Gemini modunda ses kaydı gönderilmez; sesli yazım yalnız yerel modda tarayıcı/cihaz konuşma tanımasıyla çalışır. Google’ın API koşulları geçerlidir; ücretli API kullanımı maliyet doğurabilir. Sunucu API anahtarı bu uygulamaya veya APK’ya yazılmaz. <a href="/gizlilik" className="font-medium text-primary underline">Gizlilik metni</a></p><label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5"><input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} className="mt-1 size-4 accent-primary"/><span>Mesajımın ve yukarıda açıklanan kişisizleştirilmiş sayısal özetin Google Gemini API’ye gönderilmesini anladım ve kabul ediyorum.</span></label><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" className="rounded-lg" disabled={!consentChecked || !me.data?.id} onClick={acceptGeminiConsent}>Onayla ve Gemini’yi aç</Button><Button size="sm" variant="ghost" className="rounded-lg" onClick={() => setConsentOpen(false)}>Şimdi değil</Button></div></section>}
-          <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4" aria-live="polite" aria-relevant="additions text">{messages.map((message) => <div key={message.id} className={`ai-chat-message flex ${message.role === "user" ? "is-user justify-end" : "is-assistant justify-start"}`}><div className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-muted/70"}`}><p>{message.text}</p>{message.action && <Button size="sm" variant="outline" className="ai-message-action mt-2 h-8 rounded-lg bg-background" onClick={() => goTo(message.action!.route, message.action!.event)}>{message.action.label}<ChevronRight className="ml-1 size-3.5"/></Button>}</div></div>)}{pending && <div className="ai-chat-message is-assistant flex"><div className="rounded-2xl bg-muted/70 px-4 py-3 text-xs text-muted-foreground"><span className="ai-thinking-bars" role="status" aria-label="Kayıtlar inceleniyor"><i/><i/><i/></span> Kayıtlar inceleniyor…</div></div>}
+          {consentOpen && <section className="border-b bg-primary/5 p-4" role="region" aria-labelledby="gemini-consent-title"><h3 id="gemini-consent-title" className="text-sm font-semibold">Google Gemini ile analizi aç</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Onay verirseniz yalnızca kişi adı, iletişim bilgisi veya serbest not içermeyen sayısal özet Google Gemini API’ye gönderilir. Yazdığınız soru ve sohbet geçmişi gönderilmez. Bu aktarım yanıt üretmek için Google’a yapılır; tercih istediğiniz zaman geri alınabilir. Gemini modunda ses kaydı gönderilmez. Google API koşulları geçerlidir ve kullanım maliyet doğurabilir. <a href="/gizlilik" className="font-medium text-primary underline">Gizlilik metni</a></p><label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5"><input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} className="mt-1 size-4 accent-primary"/><span>Yalnızca anonim sayısal özetin Google Gemini API’ye gönderilmesini kabul ediyorum.</span></label><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" className="rounded-lg" disabled={!consentChecked || !me.data?.id} onClick={acceptGeminiConsent}>Onayla ve Gemini’yi aç</Button><Button size="sm" variant="ghost" className="rounded-lg" onClick={() => setConsentOpen(false)}>Şimdi değil</Button></div></section>}
+          <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4" aria-live="polite" aria-relevant="additions text">{messages.map((message) => <div key={message.id} className={`ai-chat-message flex ${message.role === "user" ? "is-user justify-end" : "is-assistant justify-start"}`}><div className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-muted/70"}`}><p>{message.text}</p>{message.action && <Button size="sm" variant="outline" className="ai-message-action mt-2 h-8 rounded-lg bg-background" onClick={() => goTo(message.action!.route, message.action!.event)}>{message.action.label}<ChevronRight className="ml-1 size-3.5"/></Button>}{message.role === "assistant" && <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/50 pt-1"><span className="mr-auto text-[10px] text-muted-foreground">Yapay zekâ tarafından üretildi; hatalı olabilir. Mali/hukuki tavsiye değildir.</span><Button type="button" variant="ghost" className="min-h-11 px-2 text-xs" onClick={() => { void navigator.clipboard?.writeText(message.text); }}>Kopyala</Button><Button type="button" variant="ghost" className="min-h-11 px-2 text-xs" onClick={() => { setReportingId(reportingId === message.id ? null : message.id); setReportNote(""); }}>Bildir</Button></div>}{reportingId === message.id && <form className="mt-2 grid gap-2" onSubmit={(event) => { event.preventDefault(); if (!me.data?.id) return; void supabase.from("ai_reports").insert({ user_id: me.data.id, scope: message.scope ?? scope, reason: reportReason, note: reportNote.slice(0, 300), answer_excerpt: message.text.slice(0, 500) }).then(({ error }) => { if (error) return; setReportingId(null); setReportNote(""); }); }}><select aria-label="Bildirim nedeni" className="h-10 rounded-lg border bg-background px-2 text-xs" value={reportReason} onChange={(event) => setReportReason(event.target.value)}>{["Yanlış bilgi", "Zararlı", "Uygunsuz", "Diğer"].map((reason) => <option key={reason}>{reason}</option>)}</select><Textarea maxLength={300} value={reportNote} onChange={(event) => setReportNote(event.target.value)} placeholder="İsteğe bağlı not (300 karakter)"/><Button type="submit" variant="outline" className="min-h-11">Bildirimi gönder</Button></form>}</div></div>)}{pending && <div className="ai-chat-message is-assistant flex"><div className="rounded-2xl bg-muted/70 px-4 py-3 text-xs text-muted-foreground"><span className="ai-thinking-bars" role="status" aria-label="Kayıtlar inceleniyor"><i/><i/><i/></span> Kayıtlar inceleniyor…</div></div>}
             {payrollDraft && <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3.5"><div className="flex items-start justify-between gap-2"><div><p className="flex items-center gap-2 text-sm font-semibold"><Banknote className="size-4 text-primary"/> Yevmiye taslağı</p><p className="mt-1 text-xs text-muted-foreground">{payrollDraft.memberName} · {formatTL(payrollDraft.amount)} · bugün</p></div><button type="button" aria-label="Taslağı iptal et" onClick={() => setPayrollDraft(null)} className="rounded-lg p-1 text-muted-foreground hover:bg-muted"><X className="size-4"/></button></div><label className="mt-3 block text-xs font-medium" htmlFor="ai-workplace">İşyeri / çalışma kategorisi</label><select id="ai-workplace" value={workplaceId} onChange={(event) => setWorkplaceId(event.target.value)} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm"><option value="">İşyeri seçin</option>{(workplaces.data ?? []).map((workplace) => <option key={workplace.id} value={workplace.id}>{String(workplace.payload.name ?? "İşyeri")}</option>)}</select><p className="mt-2 text-[11px] text-muted-foreground">Kayıt ancak aşağıdaki onaydan sonra bugünün tarihine eklenir.</p><Button className="mt-3 w-full rounded-xl" disabled={!workplaceId || savePayroll.isPending || workplaces.isLoading} onClick={confirmPayroll}>{savePayroll.isPending ? "Kaydediliyor…" : <><Check className="mr-2 size-4"/> Onayla ve kaydet</>}</Button></div>}
             <div ref={messageEnd}/>
           </div>

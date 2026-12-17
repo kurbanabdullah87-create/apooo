@@ -52,9 +52,9 @@ try {
             AND policyname='users read own payment orders' AND cmd='SELECT'
         ) AS "paymentOrdersReady"
     `;
-    if (!paymentOrdersReady) {
+    if (!paymentOrdersReady && await tableExists(tx, "payment_orders")) {
       await applyMigration(tx, "0029_iyzico_checkout.sql", "0029_iyzico_checkout");
-    } else {
+    } else if (paymentOrdersReady) {
       console.log("[db:migrate] iyzico checkout orders and access controls are ready.");
     }
 
@@ -283,7 +283,7 @@ try {
         AND to_regprocedure('public.get_current_access()') IS NOT NULL
         AND to_regprocedure('public.set_authorized_email(text,boolean)') IS NOT NULL
         AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='work_records' AND policyname IN ('access scoped work record writes','owner operational work record writes','free core work record writes'))
-        AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='bank_accounts' AND policyname='premium owner manages bank accounts')
+        AND (to_regclass('public.bank_accounts') IS NULL OR EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='bank_accounts' AND policyname='premium owner manages bank accounts'))
         AND has_function_privilege('authenticated', 'public.get_current_access()', 'EXECUTE')
         AND NOT has_function_privilege('anon', 'public.get_current_access()', 'EXECUTE')
         AS "accessSchemaReady"
@@ -377,21 +377,17 @@ try {
             AND coalesce(qual,'') ILIKE '%has_full_access%'
         )
         AND (
-          SELECT count(*) = 9
+          SELECT count(*) = CASE WHEN to_regclass('public.bank_accounts') IS NULL THEN 5 ELSE 9 END
           FROM pg_trigger
           WHERE NOT tgisinternal
             AND tgname='require_premium_financial_module'
-            AND tgrelid IN (
-              'public.bank_accounts'::regclass,
-              'public.bank_transactions'::regclass,
-              'public.bank_connections'::regclass,
-              'public.bank_documents'::regclass,
-              'public.debt_records'::regclass,
-              'public.debt_installments'::regclass,
-              'public.debt_payments'::regclass,
-              'public.debt_payment_promises'::regclass,
-              'public.credit_card_records'::regclass
-            )
+            AND tgrelid = ANY(ARRAY[
+              to_regclass('public.bank_accounts'), to_regclass('public.bank_transactions'),
+              to_regclass('public.bank_connections'), to_regclass('public.bank_documents'),
+              to_regclass('public.debt_records'), to_regclass('public.debt_installments'),
+              to_regclass('public.debt_payments'), to_regclass('public.debt_payment_promises'),
+              to_regclass('public.credit_card_records')
+            ])
         ) AS "freeCoreAccessReady"
     `;
     if (!freeCoreAccessReady) {
@@ -438,7 +434,7 @@ try {
         AND to_regprocedure('public.require_enabled_work_record_write()') IS NOT NULL
         AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='work_records' AND policyname='admin feature scoped work record writes')
         AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.work_records'::regclass AND tgname='require_enabled_work_record_write' AND NOT tgisinternal)
-        AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='bank_accounts' AND coalesce(qual,'') ILIKE '%has_module_access%')
+        AND (to_regclass('public.bank_accounts') IS NULL OR EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='bank_accounts' AND coalesce(qual,'') ILIKE '%has_module_access%'))
         AS "freeFeatureControlsReady"
     `;
     if (!freeFeatureControlsReady) {
@@ -451,7 +447,7 @@ try {
       SELECT to_regclass('public.audit_events') IS NOT NULL
         AND to_regprocedure('public.capture_audit_event()') IS NOT NULL
         AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='audit_events' AND policyname='team owner reads audit events' AND cmd='SELECT')
-        AND (SELECT count(*)=9 FROM pg_trigger WHERE NOT tgisinternal AND tgname IN (
+        AND (SELECT count(*)=CASE WHEN to_regclass('public.bank_accounts') IS NULL THEN 8 ELSE 9 END FROM pg_trigger WHERE NOT tgisinternal AND tgname IN (
           'audit_event_customers', 'audit_event_transactions', 'audit_event_expenses',
           'audit_event_work_records', 'audit_event_debt_records', 'audit_event_debt_installments',
           'audit_event_debt_payments', 'audit_event_credit_card_records', 'audit_event_bank_accounts'
@@ -491,9 +487,9 @@ try {
 
     const [{ adminSubfeatureMatrixReady }] = await tx`
       SELECT to_regprocedure('public.admin_set_free_feature(text,boolean)') IS NOT NULL
-        AND (SELECT count(*)=6 FROM public.free_feature_access WHERE feature_key IN (
-          'panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik'
-        )) AND EXISTS (SELECT 1 FROM public.free_feature_access WHERE feature_key='muzik') AS "adminSubfeatureMatrixReady"
+        AND (SELECT count(*)=5 FROM public.free_feature_access WHERE feature_key IN (
+          'panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis'
+        )) AS "adminSubfeatureMatrixReady"
     `;
     if (!adminSubfeatureMatrixReady) {
       await applyMigration(tx, "0037_admin_subfeature_matrix.sql", "0037_admin_subfeature_matrix");
@@ -514,23 +510,6 @@ try {
       await applyMigration(tx, "0040_credit_card_subfeature_access.sql", "0040_credit_card_subfeature_access");
     } else {
       console.log("[db:migrate] Credit-card subfeature controls are already secured.");
-    }
-
-    const [{ bankPdfSubfeatureReady }] = await tx`
-      SELECT pg_get_functiondef(to_regprocedure('public.admin_set_free_feature(text,boolean)')) ILIKE '%banka_pdf_raporu%'
-        AND EXISTS (SELECT 1 FROM public.free_feature_access WHERE feature_key='banka_pdf_raporu')
-        AND EXISTS (SELECT 1 FROM public.free_feature_access WHERE feature_key='banka' AND enabled)
-        AND NOT EXISTS (
-          SELECT 1 FROM pg_constraint
-          WHERE conrelid='public.free_feature_access'::regclass
-            AND conname='free_feature_access_feature_key_check'
-        )
-        AS "bankPdfSubfeatureReady"
-    `;
-    if (!bankPdfSubfeatureReady) {
-      await applyMigration(tx, "0044_bank_pdf_subfeature.sql", "0044_bank_pdf_subfeature");
-    } else {
-      console.log("[db:migrate] Bank PDF subfeature is ready.");
     }
 
     const [{ selfSignupOwnersReady }] = await tx`
@@ -618,18 +597,6 @@ try {
       await applyMigration(tx, "0038_pending_email_authorization.sql", "0038_pending_email_authorization");
     } else {
       console.log("[db:migrate] Email authorization can be granted before account registration.");
-    }
-
-    const [{ musicListeningLogsReady }] = await tx`
-      SELECT to_regclass('public.music_listening_logs') IS NOT NULL
-        AND to_regprocedure('public.record_music_listening(text,text,text,text,integer,text,timestamptz)') IS NOT NULL
-        AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='music_listening_logs' AND policyname='users manage own music listening logs')
-        AS "musicListeningLogsReady"
-    `;
-    if (!musicListeningLogsReady) {
-      await applyMigration(tx, "0042_music_listening_logs.sql", "0042_music_listening_logs");
-    } else {
-      console.log("[db:migrate] Private music listening history is ready.");
     }
 
     const [{ googlePlayBillingReady }] = await tx`
@@ -728,10 +695,16 @@ try {
       console.log("[db:migrate] Bank vault row-level security is ready.");
     }
     await applyMigration(tx, "0048_hash_chained_audit_events.sql", "0048_hash_chained_audit_events");
+    await applyMigration(tx, "0049_refresh_module_access.sql", "0049_refresh_module_access");
+    await applyMigration(tx, "0050_bank_fields_nullable.sql", "0050_bank_fields_nullable");
+    await applyMigration(tx, "0051_preserve_legacy_payments.sql", "0051_preserve_legacy_payments");
+    await applyMigration(tx, "0052_ai_reports.sql", "0052_ai_reports");
+    await applyMigration(tx, "0053_force_row_level_security.sql", "0053_force_row_level_security");
+    await applyMigration(tx, "0054_bank_fields_nullable.sql", "0054_bank_fields_nullable");
 
   });
 
-  const requiredTables = ["debt_records", "debt_installments", "debt_payments", "debt_payment_promises", "credit_card_records", "business_profiles", "business_profile_audit", "audit_events", "authorized_emails", "plan_entitlements", "admin_plan_grants", "admin_plan_grant_events", "free_feature_access", "plan_pricing", "plan_campaigns", "payment_orders", "app_usage_events"];
+  const requiredTables = ["debt_records", "debt_installments", "debt_payments", "debt_payment_promises", "credit_card_records", "business_profiles", "business_profile_audit", "audit_events", "authorized_emails", "plan_entitlements", "admin_plan_grants", "admin_plan_grant_events", "free_feature_access", "plan_pricing", "plan_campaigns", "app_usage_events", "ai_reports", "ai_consents", "ai_usage"];
   const missing = [];
   for (const name of requiredTables) {
     if (!(await tableExists(client, name))) missing.push(name);
