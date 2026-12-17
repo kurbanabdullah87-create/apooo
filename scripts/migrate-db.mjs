@@ -36,7 +36,9 @@ async function tableExists(tx, name) {
 
 async function applyMigration(tx, file, label) {
   const sqlPath = file.startsWith("supabase/") ? resolve(root, file) : resolve(root, "drizzle/migrations", file);
-  const sql = await readFile(sqlPath, "utf8");
+  const sql = (await readFile(sqlPath, "utf8"))
+    .replace(/^\s*BEGIN;\s*$/gim, "")
+    .replace(/^\s*COMMIT;\s*$/gim, "");
   await tx.unsafe(sql).simple();
   console.log(`[db:migrate] Applied ${label}.`);
 }

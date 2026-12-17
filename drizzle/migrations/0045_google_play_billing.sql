@@ -8,10 +8,12 @@ REVOKE UPDATE ON TABLE public.profiles FROM authenticated, anon;
 GRANT UPDATE (display_name) ON TABLE public.profiles TO authenticated;
 REVOKE UPDATE (is_pro, plan_tier, subscription_end) ON public.profiles FROM authenticated, anon;
 
-ALTER TABLE public.plan_entitlements
-  DROP CONSTRAINT IF EXISTS plan_entitlements_plan_code_check;
-ALTER TABLE public.plan_entitlements
-  ADD CONSTRAINT plan_entitlements_plan_code_check CHECK (plan_code IN ('premium_monthly','premium_annual'));
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.plan_entitlements'::regclass AND conname='plan_entitlements_google_play_plan_code_check') THEN
+    ALTER TABLE public.plan_entitlements ADD CONSTRAINT plan_entitlements_google_play_plan_code_check
+      CHECK (plan_code IN ('premium_monthly','premium_annual')) NOT VALID;
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.play_purchases (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -29,8 +31,11 @@ ALTER TABLE public.play_purchases FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.play_purchases FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.play_purchases TO authenticated;
 GRANT ALL ON public.play_purchases TO service_role;
-DROP POLICY IF EXISTS "users read own Google Play purchases" ON public.play_purchases;
-CREATE POLICY "users read own Google Play purchases" ON public.play_purchases FOR SELECT TO authenticated USING (auth.uid() = user_id);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='play_purchases' AND policyname='users read own Google Play purchases') THEN
+    CREATE POLICY "users read own Google Play purchases" ON public.play_purchases FOR SELECT TO authenticated USING (auth.uid() = user_id);
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.record_google_play_purchase(
   _user_id uuid, _product_id text, _purchase_token text, _order_id text,
@@ -89,15 +94,7 @@ $$;
 REVOKE ALL ON FUNCTION public.record_google_play_purchase(uuid,text,text,text,text,timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_google_play_purchase(uuid,text,text,text,text,timestamptz) TO service_role;
 
--- Remove retired transfer checkout RPCs while retaining prior payment history and settings.
-DROP FUNCTION IF EXISTS public.get_payment_instructions();
-DROP FUNCTION IF EXISTS public.set_payment_instructions(text,text,text,text);
-DROP FUNCTION IF EXISTS public.start_bank_transfer(text);
-DROP FUNCTION IF EXISTS public.submit_bank_transfer(uuid);
-DROP FUNCTION IF EXISTS public.list_my_bank_transfers();
-DROP FUNCTION IF EXISTS public.admin_list_bank_transfers();
-DROP FUNCTION IF EXISTS public.admin_review_bank_transfer(uuid,boolean,text);
-DROP FUNCTION IF EXISTS public.is_valid_turkish_iban(text);
+-- Retain legacy payment data and procedures for rollback compatibility.
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

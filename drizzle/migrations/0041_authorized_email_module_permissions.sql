@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS public.authorized_email_module_access (
   email text NOT NULL REFERENCES public.authorized_emails(email) ON DELETE CASCADE,
   module_key text NOT NULL CHECK (module_key IN (
     'panel','isler','cari','yevmiye','ekipman','doviz','banka','borc','giderler',
-    'randevu','rapor','hesaplayici','alim','puantaj','hava','muzik','ayarlar','premium'
+    'randevu','rapor','hesaplayici','alim','puantaj','hava','ayarlar','premium'
   )),
   enabled boolean NOT NULL DEFAULT true,
   updated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -22,7 +22,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   FROM (VALUES
     ('panel'),('isler'),('cari'),('yevmiye'),('ekipman'),('doviz'),('banka'),('borc'),
     ('giderler'),('randevu'),('rapor'),('hesaplayici'),('alim'),('puantaj'),('hava'),
-    ('muzik'),('ayarlar'),('premium')
+    ('ayarlar'),('premium')
   ) AS m(module_key)
   LEFT JOIN public.authorized_email_module_access p
     ON p.email = (SELECT lower(u.email) FROM auth.users u WHERE u.id = auth.uid())
@@ -43,7 +43,7 @@ BEGIN
     CROSS JOIN (VALUES
       ('panel'),('isler'),('cari'),('yevmiye'),('ekipman'),('doviz'),('banka'),('borc'),
       ('giderler'),('randevu'),('rapor'),('hesaplayici'),('alim'),('puantaj'),('hava'),
-      ('muzik'),('ayarlar'),('premium')
+      ('ayarlar'),('premium')
     ) AS m(module_key)
     LEFT JOIN public.authorized_email_module_access p
       ON p.email = a.email AND p.module_key = m.module_key
@@ -72,7 +72,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
           WHEN _feature = 'randevu_rota' THEN 'randevu'
           WHEN _feature = 'puantaj_csv' THEN 'puantaj'
           WHEN _feature = 'hesaplayici_gecmis' THEN 'hesaplayici'
-          WHEN _feature = 'muzik_istatistik' THEN 'muzik'
           ELSE _feature
         END
       ), true)
@@ -95,7 +94,7 @@ BEGIN
   IF _enabled IS NULL THEN RAISE EXCEPTION 'İzin durumu belirtilmeli.'; END IF;
   IF _module NOT IN (
     'panel','isler','cari','yevmiye','ekipman','doviz','banka','borc','giderler',
-    'randevu','rapor','hesaplayici','alim','puantaj','hava','muzik','ayarlar','premium'
+    'randevu','rapor','hesaplayici','alim','puantaj','hava','ayarlar','premium'
   ) THEN RAISE EXCEPTION 'Bilinmeyen bölüm.'; END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.authorized_emails a

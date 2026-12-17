@@ -5,17 +5,16 @@ ALTER TABLE public.free_feature_access
   DROP CONSTRAINT IF EXISTS free_feature_access_feature_key_check;
 ALTER TABLE public.free_feature_access
   ADD CONSTRAINT free_feature_access_feature_key_check CHECK (feature_key IN (
-    'panel','isler','cari','yevmiye','giderler','ayarlar','banka','taksitler','muzik',
+    'panel','isler','cari','yevmiye','giderler','ayarlar','banka','taksitler',
     'randevu','ekipman','stok','doviz','rapor','alim','puantaj','hava','hesaplayici',
     'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce',
-    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik',
+    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis',
     'taksit_kart_ekleme','taksit_plan_ekleme','taksit_odeme_kaydi'
   ));
 
 INSERT INTO public.free_feature_access(feature_key,enabled) VALUES
-  ('muzik',true),
   ('panel_finans_grafik',false),('isler_kar_marji',false),('randevu_rota',false),
-  ('puantaj_csv',false),('hesaplayici_gecmis',false),('muzik_istatistik',false)
+  ('puantaj_csv',false),('hesaplayici_gecmis',false)
 ON CONFLICT (feature_key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.admin_set_free_feature(_feature text, _enabled boolean)
@@ -23,10 +22,10 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF NOT public.is_app_admin() THEN RAISE EXCEPTION 'Bu ayar yalnızca yönetici tarafından değiştirilebilir.'; END IF;
   IF _feature NOT IN (
-    'panel','isler','cari','yevmiye','giderler','ayarlar','banka','taksitler','muzik',
+    'panel','isler','cari','yevmiye','giderler','ayarlar','banka','taksitler',
     'randevu','ekipman','stok','doviz','rapor','alim','puantaj','hava','hesaplayici',
     'gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce',
-    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis','muzik_istatistik',
+    'cari_kredi_kontrolu','panel_finans_grafik','isler_kar_marji','randevu_rota','puantaj_csv','hesaplayici_gecmis',
     'taksit_kart_ekleme','taksit_plan_ekleme','taksit_odeme_kaydi'
   ) THEN RAISE EXCEPTION 'Bilinmeyen özellik.'; END IF;
   INSERT INTO public.free_feature_access(feature_key,enabled,updated_by,updated_at)
@@ -54,7 +53,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
           WHEN 'ayarlar' THEN 'Ücretsiz bölüm: Ayarlar'
           WHEN 'banka' THEN 'Ücretsiz bölüm: Banka hareketleri'
           WHEN 'taksitler' THEN 'Ücretsiz bölüm: Taksitler'
-          WHEN 'muzik' THEN 'Ücretsiz bölüm: Müzik bağlantıları'
           WHEN 'randevu' THEN 'Ücretsiz bölüm: Randevular'
           WHEN 'ekipman' THEN 'Ücretsiz bölüm: Ekipman'
           WHEN 'stok' THEN 'Ücretsiz bölüm: Stok'
@@ -77,7 +75,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
           WHEN 'randevu_rota' THEN 'Randevu rota sıralama'
           WHEN 'puantaj_csv' THEN 'Puantaj CSV dışa aktarma'
           WHEN 'hesaplayici_gecmis' THEN 'Hesaplama geçmişi ve iş şablonları'
-          WHEN 'muzik_istatistik' THEN 'Müzik dinleme süresi ve istatistikleri'
         END ORDER BY f.feature_key)
         FROM public.free_feature_access f WHERE f.enabled
           AND (f.feature_key NOT IN ('gider_yakit','gider_yemek','gider_hirdavat','gider_vergi','gider_fis','gider_is_baglantisi','gider_butce')
@@ -88,7 +85,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
           AND (f.feature_key <> 'randevu_rota' OR EXISTS (SELECT 1 FROM public.free_feature_access parent WHERE parent.feature_key='randevu' AND parent.enabled))
           AND (f.feature_key <> 'puantaj_csv' OR EXISTS (SELECT 1 FROM public.free_feature_access parent WHERE parent.feature_key='puantaj' AND parent.enabled))
           AND (f.feature_key <> 'hesaplayici_gecmis' OR EXISTS (SELECT 1 FROM public.free_feature_access parent WHERE parent.feature_key='hesaplayici' AND parent.enabled))
-          AND (f.feature_key <> 'muzik_istatistik' OR EXISTS (SELECT 1 FROM public.free_feature_access parent WHERE parent.feature_key='muzik' AND parent.enabled))
       ), ARRAY[]::text[])
       ELSE ARRAY[
         'Ücretsiz planda açık olan tüm modül ve alt özellikler',
