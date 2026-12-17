@@ -16,6 +16,8 @@ buildscript {
     }
 }
 
+ext.cdvPluginPostBuildExtras = []
+
 apply from: "variables.gradle"
 
 allprojects {

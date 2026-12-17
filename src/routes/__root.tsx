@@ -20,6 +20,16 @@ import { clearQueriesForIdentityChange } from "@/lib/auth-cache";
 import { markUserActivity } from "@/lib/auth-activity";
 import { clearClientStorage } from "@/lib/security/appGuard";
 import { LanguageProvider } from "@/lib/language";
+import { setRouterAuthState } from "@/router";
+
+function saveAuthTrace(event: string, hasUser: boolean) {
+  try {
+    const previous = JSON.parse(localStorage.getItem("saha-auth-trace") ?? "[]") as Array<{ event: string; user: boolean; time: string }>;
+    const trace = [...previous.slice(-29), { event, user: hasUser, time: new Date().toISOString() }];
+    localStorage.setItem("saha-auth-trace", JSON.stringify(trace));
+    window.dispatchEvent(new Event("saha-auth-trace-updated"));
+  } catch { /* Diagnostics are optional when device storage is unavailable. */ }
+}
 
 type CrashRecord = {
   kind: string;
@@ -202,7 +212,10 @@ function RootComponent() {
     } catch { /* Device storage can be disabled. */ }
     void initializeOffline();
     let currentUserId: string | null | undefined;
+    let invalidateTimer = 0;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      setRouterAuthState(Boolean(session?.user));
+      saveAuthTrace(event, Boolean(session?.user));
       if (event === "INITIAL_SESSION") {
         currentUserId = session?.user.id ?? null;
         return;
@@ -211,12 +224,17 @@ function RootComponent() {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED" && event !== "TOKEN_REFRESHED") return;
       if (event === "SIGNED_IN" && nextUserId) markUserActivity(nextUserId);
       if (event === "SIGNED_OUT") clearClientStorage();
+      const identityChanged = currentUserId !== nextUserId;
+      if (!identityChanged && event !== "SIGNED_OUT") return;
       clearQueriesForIdentityChange(queryClient, currentUserId, nextUserId, event);
       currentUserId = nextUserId;
-      router.invalidate();
-      if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
+      window.clearTimeout(invalidateTimer);
+      invalidateTimer = window.setTimeout(() => {
+        void router.invalidate();
+        if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
+      }, 300);
     });
-    return () => { data.subscription.unsubscribe(); };
+    return () => { window.clearTimeout(invalidateTimer); data.subscription.unsubscribe(); };
   }, [router, queryClient]);
 
   return (

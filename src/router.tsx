@@ -3,7 +3,10 @@ import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { AppLoadingState } from "@/components/app/AppLoadingState";
 
-export const getRouter = () => {
+let authSessionActive = false;
+export const setRouterAuthState = (active: boolean) => { authSessionActive = active; };
+
+const createAppRouter = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -24,11 +27,19 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    defaultViewTransition: true,
+    defaultViewTransition: { types: ({ fromLocation, toLocation }) => {
+      const fromAuth = fromLocation?.pathname.startsWith("/auth") ?? true;
+      const toAuth = toLocation.pathname.startsWith("/auth");
+      return authSessionActive && !fromAuth && !toAuth ? ["authenticated"] : false;
+    } },
     defaultPreloadStaleTime: 0,
-    defaultPendingMinMs: 0,
+    defaultPendingMs: 400,
     defaultPendingComponent: AppLoadingState,
   });
 
   return router;
 };
+
+type AppRouter = ReturnType<typeof createAppRouter>;
+let routerInstance: AppRouter | undefined;
+export const getRouter = (): AppRouter => (routerInstance ??= createAppRouter());

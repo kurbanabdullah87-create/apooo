@@ -7,18 +7,19 @@ const config: CapacitorConfig = {
   webDir: ".native-dist",
   server: { androidScheme: "https" },
   android: {
+    backgroundColor: "#070b14",
     allowMixedContent: false,
   },
   plugins: {
     CapacitorHttp: { enabled: true },
     SplashScreen: {
       launchAutoHide: true,
-      backgroundColor: "#080d0d",
+      backgroundColor: "#070b14",
       showSpinner: false,
     },
     StatusBar: {
       overlaysWebView: false,
-      backgroundColor: "#0c1d20",
+      backgroundColor: "#070b14",
       style: "LIGHT",
     },
     NativePurchases: {

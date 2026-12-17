@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
+import { recordAuthBounce } from "@/lib/auth-bounce";
 import { AppShell } from "@/components/app/AppShell";
 import { BusinessProfileProvider } from "@/lib/work-profiles";
 import { useMe } from "@/hooks/use-me";
@@ -11,7 +12,10 @@ export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
     const user = await getAuthenticatedUserWithin();
-    if (!user) throw redirect({ to: "/auth" });
+    if (!user) {
+      recordAuthBounce();
+      throw redirect({ to: "/auth" });
+    }
   },
   component: AuthenticatedApp,
 });

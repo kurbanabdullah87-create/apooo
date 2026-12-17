@@ -26,4 +26,16 @@ describe("getAuthenticatedUserWithin", () => {
     await expect(getAuthenticatedUserWithin(10)).resolves.toBeNull();
     expect(auth.getUser).not.toHaveBeenCalled();
   });
+
+  it("getSession zaman aşımında 4 saniye daha bekler ve yerel kullanıcıyı kullanır", async () => {
+    vi.useFakeTimers();
+    const user = { id: "offline-user", email: "offline@example.com" };
+    localStorage.setItem("sb-project-auth-token", JSON.stringify({ user }));
+    auth.getSession.mockReturnValue(new Promise(() => undefined));
+    const pending = getAuthenticatedUserWithin(10);
+    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(4_000);
+    await expect(pending).resolves.toMatchObject(user);
+    vi.useRealTimers();
+  });
 });

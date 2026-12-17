@@ -16,6 +16,7 @@ import { getRememberMe, setRememberMe } from "@/integrations/supabase/remembered
 import { normalizeUsername, USERNAME_RE, usernameToEmail } from "@/lib/username";
 import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
 import { authRedirectTo } from "@/lib/auth-redirect";
+import { clearAuthBounce, consumeAuthBounceStop, isAuthBounceStopped, recordAuthBounce } from "@/lib/auth-bounce";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -30,8 +31,12 @@ export const Route = createFileRoute("/auth")({
     ],
   }),
   beforeLoad: async () => {
+    if (isAuthBounceStopped()) return;
     const user = await getAuthenticatedUserWithin();
-    if (user) throw redirect({ to: "/panel" });
+    if (user) {
+      if (!recordAuthBounce()) return;
+      throw redirect({ to: "/panel" });
+    }
   },
   component: AuthPage,
 });
@@ -78,6 +83,7 @@ function AuthPage() {
   const [remember, setRemember] = useState(getRememberMe);
   const [busy, setBusy] = useState(false);
   const [confirmationSent, setConfirmationSent] = useState(false);
+  const [authBounceFailed, setAuthBounceFailed] = useState(() => consumeAuthBounceStop());
   const [resetEmailSent, setResetEmailSent] = useState(false);
   useEffect(() => {
     const input = passwordInputRef.current;
@@ -147,6 +153,8 @@ function AuthPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    clearAuthBounce();
+    setAuthBounceFailed(false);
     const address = email.trim().toLowerCase();
     const attemptKey = `login-attempts:${address}`;
     if (mode === "login") {
@@ -249,6 +257,8 @@ function AuthPage() {
   }
 
   async function continueWith(provider: "google" | "apple") {
+    clearAuthBounce();
+    setAuthBounceFailed(false);
     setBusy(true);
     setRememberMe(remember);
     try {
@@ -303,6 +313,7 @@ function AuthPage() {
 
         <div className="flex min-h-dvh items-center justify-center px-6 py-10 sm:px-8 sm:py-12">
           <section className="auth-card relative w-full max-w-[440px] overflow-visible rounded-2xl border border-border p-7 sm:p-9">
+            {authBounceFailed && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">Oturum doğrulanamadı, yeniden dene</p>}
             <div className="mb-4 flex justify-end"><LanguageSelect/></div>
             <div className="relative mb-7 flex items-center justify-between gap-4 sm:mb-8 lg:hidden">
               <div className="flex items-center gap-3"><AuthBrandMark /><div><p className="text-lg font-bold tracking-tight">{APP_NAME}</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>

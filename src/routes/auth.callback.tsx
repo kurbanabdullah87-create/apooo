@@ -7,7 +7,6 @@ import { APP_NAME } from "@/config/app";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { getRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
 import { markUserActivity } from "@/lib/auth-activity";
 import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
 
@@ -29,22 +28,13 @@ function AuthCallback() {
 
   useEffect(() => {
     let active = true;
+    let errorRedirected = false;
     void (async () => {
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
         const session = sessionData.session;
         if (window.location.search || window.location.hash) window.history.replaceState(window.history.state, document.title, window.location.pathname);
         if (sessionError || !session) throw new Error("OAuth oturumu bulunamadı");
-
-        // OAuth returns through a full-page redirect. Re-save the completed session
-        // using the selected remember-me storage so it survives closing the browser.
-        if (getRememberMe()) {
-          const { error: persistError } = await supabase.auth.setSession({
-            access_token: session.access_token,
-            refresh_token: session.refresh_token,
-          });
-          if (persistError) throw persistError;
-        }
 
         const { data, error } = await supabase.auth.getUser();
         if (error || !data.user) throw new Error("Giriş doğrulanamadı");
@@ -70,7 +60,10 @@ function AuthCallback() {
       } catch {
         if (active) {
           toast.error("Giriş tamamlanamadı. Yeniden deneyebilirsin.");
-          await navigate({ to: "/auth", replace: true });
+          if (!errorRedirected) {
+            errorRedirected = true;
+            await navigate({ to: "/auth", replace: true });
+          } else setChecking(false);
         }
       }
     })();

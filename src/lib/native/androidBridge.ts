@@ -7,6 +7,7 @@ import { Share } from "@capacitor/share";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 type NativeSecurityStatus = { compromised: boolean; reasons: string[] };
 type NativeSecurityPlugin = { getStatus(): Promise<NativeSecurityStatus> };
@@ -35,26 +36,47 @@ export async function initNativeAndroid() {
     window.__NATIVE_SECURITY_STATUS__ = status;
     if (status.compromised) {
       window.dispatchEvent(new CustomEvent("saha-native-security", { detail: status }));
+      toast.warning("Cihaz güvenliği zayıf olabilir.");
       toast.warning("Cihaz güvenlik kontrolünde risk bulundu. Finans kayıtları sınırlandırıldı.");
     }
   }).catch(() => {
     window.__NATIVE_SECURITY_STATUS__ = { compromised: false, reasons: [] };
   });
 
-  let lastAuthDeepLink = "";
-  const handleAuthDeepLink = (value: string) => {
+  let consumedDeepLink = "";
+  const handleAuthDeepLink = async (value: string) => {
     try {
       const url = new URL(value);
       if (url.protocol !== "com.sahav2.app:") return;
       const callback = url.hostname === "auth-callback" || (url.hostname === "auth" && url.pathname === "/callback");
       const resetPassword = url.hostname === "auth" && url.pathname === "/reset-password";
       if (!callback && !resetPassword) return;
-      if (lastAuthDeepLink === value) return;
-      lastAuthDeepLink = value;
-      void Browser.close().catch(() => undefined);
-      const localUrl = new URL(`${callback ? "/auth/callback" : "/auth/reset-password"}${url.search}${url.hash}`, window.location.origin);
-      window.location.replace(localUrl.toString());
-    } catch { /* Ignore malformed or unrelated app links. */ }
+      if (resetPassword) {
+        if (consumedDeepLink === value) return;
+        consumedDeepLink = value;
+        window.dispatchEvent(new CustomEvent("saha-auth-deeplink", { detail: { type: "reset-password", href: `${url.search}${url.hash}` } }));
+        return;
+      }
+      const code = url.searchParams.get("code");
+      const error = url.searchParams.get("error_description") || url.searchParams.get("error");
+      if (!code && !error) return;
+      const consumed = code || `${url.searchParams.get("error")}:${error}`;
+      try {
+        if (sessionStorage.getItem("saha:oauth-consumed") === consumed || consumedDeepLink === consumed) return;
+        sessionStorage.setItem("saha:oauth-consumed", consumed);
+      } catch { if (consumedDeepLink === consumed) return; }
+      consumedDeepLink = consumed;
+      await Browser.close().catch(() => undefined);
+      if (error) {
+        window.dispatchEvent(new CustomEvent("saha-auth-deeplink", { detail: { type: "oauth-error", message: error } }));
+        return;
+      }
+      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code!);
+      if (exchangeError) throw exchangeError;
+      window.dispatchEvent(new CustomEvent("saha-auth-deeplink", { detail: { type: "oauth-success" } }));
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent("saha-auth-deeplink", { detail: { type: "oauth-error", message: error instanceof Error ? error.message : "OAuth doğrulanamadı" } }));
+    }
   };
   await App.addListener("appUrlOpen", ({ url }) => handleAuthDeepLink(url));
   const launchUrl = await App.getLaunchUrl().catch(() => undefined);
