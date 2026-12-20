@@ -48,7 +48,6 @@ class MainActivity : BridgeActivity() {
         super.onCreate(savedInstanceState)
         appUpdateManager = AppUpdateManagerFactory.create(this)
         appUpdateManager.registerListener(updateListener)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
     }
 
     override fun onResume() {

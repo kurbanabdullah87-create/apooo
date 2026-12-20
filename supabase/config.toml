@@ -6,9 +6,6 @@ verify_jwt = true
 [functions.delete-account]
 verify_jwt = true
 
-[functions.send-payment-thanks]
-verify_jwt = true
-
 [functions.verify-google-play-purchase]
 verify_jwt = true
 

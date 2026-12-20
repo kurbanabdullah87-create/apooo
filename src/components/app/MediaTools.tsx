@@ -3,6 +3,7 @@ import SignaturePad from "signature_pad";
 import { Camera, Mic, Square, Pen, Trash2, Save, ScanLine, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { confirmPermissionPrimer } from "@/components/app/PermissionPrimer";
 import { supabase } from "@/integrations/supabase/client";
 import { hasReceiptDigest, rememberReceiptDigest, validateReceiptImage } from "@/lib/security/fileFirewall";
 import { checkRateLimit } from "@/lib/security/wafGuard";
@@ -95,6 +96,7 @@ export function MediaTools({
       return;
     }
     try {
+      if (!confirmPermissionPrimer("microphone")) return;
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
       const rec = new MediaRecorder(stream.current);
       recorder.current = rec;
@@ -155,6 +157,7 @@ export function MediaTools({
               size="sm"
               disabled={busy}
               onClick={() => {
+                if (!confirmPermissionPrimer("camera")) return;
                 field.current = k;
                 input.current?.click();
               }}
@@ -163,7 +166,7 @@ export function MediaTools({
               {k === "before" ? "Öncesi" : k === "after" ? "Sonrası" : "Garanti"}
             </Button>
           ))}
-          {record.kind !== "equipment" && <><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => scanInput.current?.click()}><ScanLine/>Belge tara</Button><select aria-label="Belge renk filtresi" className="h-9 rounded-lg border bg-secondary px-2 text-xs" value={scanMode} onChange={(event) => setScanMode(event.target.value as "color" | "document")}><option value="document">Siyah-beyaz</option><option value="color">Renkli</option></select><input ref={scanInput} type="file" accept="image/*" capture="environment" hidden onChange={(event) => { void processScan(event.target.files?.[0]); event.target.value = ""; }}/></>}
+          {record.kind !== "equipment" && <><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => { if (confirmPermissionPrimer("camera")) scanInput.current?.click(); }}><ScanLine/>Belge tara</Button><select aria-label="Belge renk filtresi" className="h-9 rounded-lg border bg-secondary px-2 text-xs" value={scanMode} onChange={(event) => setScanMode(event.target.value as "color" | "document")}><option value="document">Siyah-beyaz</option><option value="color">Renkli</option></select><input ref={scanInput} type="file" accept="image/*" capture="environment" hidden onChange={(event) => { void processScan(event.target.files?.[0]); event.target.value = ""; }}/></>}
           {record.kind === "job" && (
             <>
               <Button variant="outline" size="sm" onClick={() => void audio()} disabled={busy}>
@@ -290,5 +293,5 @@ export function ReceiptPhotoField({ recordId, value, onChange }: { recordId: str
     } catch (error) { toast.error(error instanceof Error ? error.message : "Fiş yüklenemedi."); }
     finally { setBusy(false); }
   }
-  return <div className="space-y-2 rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-medium">Fiş / fatura fotoğrafı</p><p className="text-xs text-muted-foreground">Özel depoda saklanır, yalnız ekip üyeleri açabilir.</p></div><Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => input.current?.click()}><Camera/>{busy ? "Yükleniyor…" : value ? "Değiştir" : "Fotoğraf ekle"}</Button></div><Input ref={input} className="hidden" type="file" accept="image/*" capture="environment" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }}/>{signedUrl && <img src={signedUrl} alt="Yüklenen fiş" className="max-h-56 w-full rounded-lg border object-contain"/>}{value && <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => onChange(null)}><Trash2/>Fiş fotoğrafını kaldır</Button>}</div>;
+  return <div className="space-y-2 rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-medium">Fiş / fatura fotoğrafı</p><p className="text-xs text-muted-foreground">Özel depoda saklanır, yalnız ekip üyeleri açabilir.</p></div><Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => { if (confirmPermissionPrimer("camera")) input.current?.click(); }}><Camera/>{busy ? "Yükleniyor…" : value ? "Değiştir" : "Fotoğraf ekle"}</Button></div><Input ref={input} className="hidden" type="file" accept="image/*" capture="environment" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }}/>{signedUrl && <img src={signedUrl} alt="Yüklenen fiş" className="max-h-56 w-full rounded-lg border object-contain"/>}{value && <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => onChange(null)}><Trash2/>Fiş fotoğrafını kaldır</Button>}</div>;
 }

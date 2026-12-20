@@ -13,6 +13,7 @@ import { useMembers } from "@/lib/job-fields";
 import { elapsedSeconds, pageHead, useRecords, type WorkRecord } from "@/lib/work";
 import { formatDate, todayISO } from "@/lib/finance";
 import { supabase } from "@/integrations/supabase/client";
+import { confirmPermissionPrimer } from "@/components/app/PermissionPrimer";
 
 export const Route = createFileRoute("/_authenticated/puantaj")({
   head: () => pageHead("Puantaj", "Vardiya giriş/çıkışları, çalışma süresi ve konum kaydı."),
@@ -51,6 +52,7 @@ function Attendance() {
 
   async function getCoordinates(): Promise<{ lat: number; lng: number } | undefined> {
     if (!includeLocation || !navigator.geolocation) return undefined;
+    if (!confirmPermissionPrimer("location")) return undefined;
     return new Promise((resolve) => navigator.geolocation.getCurrentPosition(
       (position) => resolve({ lat: Number(position.coords.latitude.toFixed(6)), lng: Number(position.coords.longitude.toFixed(6)) }),
       () => { toast.info("Konum alınamadı; puantaj konum olmadan kaydedilecek."); resolve(undefined); },

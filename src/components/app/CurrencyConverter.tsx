@@ -53,6 +53,7 @@ export function CurrencyConverter() {
   const [quote, setQuote] = useState<CurrencyCode>("TRY");
   const [rate, setRate] = useState<number | null>(null);
   const [rateDate, setRateDate] = useState("");
+  const [rateFetchedAt, setRateFetchedAt] = useState("");
   const [rateLive, setRateLive] = useState(false);
   const [rateSource, setRateSource] = useState("");
   const [rateDataType, setRateDataType] = useState("");
@@ -113,6 +114,7 @@ export function CurrencyConverter() {
           const pair = currentResult.value.value;
           setRate(pair.rate);
           setRateDate(pair.date);
+          setRateFetchedAt(pair.fetchedAt);
           setRateSource(pair.source);
           setRateDataType(pair.dataType);
           setRefreshIntervalSeconds(pair.refreshIntervalSeconds);
@@ -129,6 +131,7 @@ export function CurrencyConverter() {
           if (fallback) {
             setRate(fallback.rate);
             setRateDate(fallback.date);
+            setRateFetchedAt(new Date(fallback.savedAt).toISOString());
             setRateSource("Frankfurter · önbellek");
             setRateDataType("mid-market referans");
             setError("");
@@ -214,6 +217,7 @@ export function CurrencyConverter() {
             {positiveTrend ? "+" : ""}{new Intl.NumberFormat(getAppLocale(), { maximumFractionDigits: 2 }).format(changePercent)}%
           </span>
         </div>
+        <p className="mt-2 text-[10px] text-muted-foreground">Kaynak: {rateSource || "—"}{rateDate && <> · Kur tarihi: {rateDate}</>}{rateFetchedAt && <> · Son güncelleme: {new Date(rateFetchedAt).toLocaleString(getAppLocale())}</>}{rateFetchedAt && Date.now() - Date.parse(rateFetchedAt) > 15 * 60_000 && <span className="ml-1 text-amber-300">Kur güncel olmayabilir.</span>}</p>
       </div>
 
       <div className="relative mt-3 space-y-2">

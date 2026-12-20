@@ -21,6 +21,7 @@ export function SwipeRow({ children, onDelete, onComplete, className }: { childr
         return () => window.clearTimeout(timer);
       }
     } catch { /* Storage can be unavailable in private browsing. */ }
+    return undefined;
   }, []);
 
   return (

@@ -5,7 +5,7 @@ import { APP_NAME } from "@/config/app";
 
 const s = (v: unknown) => (v == null ? "" : String(v));
 
-/** WhatsApp için resmi cari hesap ekstresi (kalın yazı için *…* kullanır). */
+/** WhatsApp için resmi cari hesap hesap dökümü (kalın yazı için *…* kullanır). */
 export function buildStatementText(opts: { customer: Customer; txs: Tx[]; profile?: Payload | undefined; limit?: number }) {
   const { customer, txs, profile } = opts;
   const business = s(profile?.business) || APP_NAME;
@@ -19,7 +19,7 @@ export function buildStatementText(opts: { customer: Customer; txs: Tx[]; profil
   return [
     `Sayın ${customer.name},`,
     "",
-    `${business} cari hesap ekstreniz ${formatDate(new Date().toISOString().slice(0, 10))} tarihi itibarıyla aşağıda bilgilerinize sunulmuştur.`,
+    `${business} cari hesap hesap dökümüniz ${formatDate(new Date().toISOString().slice(0, 10))} tarihi itibarıyla aşağıda bilgilerinize sunulmuştur.`,
     "",
     `*HESAP HAREKETLERİ* (son ${lines.length})`,
     ...lines,
@@ -27,7 +27,6 @@ export function buildStatementText(opts: { customer: Customer; txs: Tx[]; profil
     `Toplam Borçlandırma: ${formatTL(debt)}`,
     `Toplam Tahsilat: ${formatTL(paid)}`,
     `*GÜNCEL BAKİYE: ${formatTL(balance)}*`,
-    ...(balance > 0 && profile?.iban ? ["", "*Ödeme Bilgileri*", `IBAN: ${s(profile.iban)}`, `Alıcı: ${business}`, "Açıklama kısmına adınızı yazmanızı rica ederiz."] : []),
     "",
     "Bilgilerinize sunar, iyi çalışmalar dileriz.",
     "Saygılarımızla,",

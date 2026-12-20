@@ -2,12 +2,11 @@
 - Ürün: Yevmiyelerim Android uygulaması; React+TypeScript, Vite, TanStack Router, Capacitor, Tailwind/shadcn; Supabase Auth/Postgres/RLS/Storage.
 - Repo: GitHub `kurbanabdullah87-create/apooo`, `main`; son yerel HEAD `7b8fd29` (Gmail sorgu daraltma). Her oturum başında HEAD/deploy durumunu doğrula.
 - Mimari: Supabase Auth; tablolar RLS ile; iş/finans kayıtları profil kapsamlı. `scripts/migrate-db.mjs` deploy prebuild’de DB şeması doğrular/uygular.
-- Alanlar: Panel, İşler, Cari, Yevmiye/Gider, Banka, Borç, Ekipman, Randevu, Stok/Alım, Puantaj, Rapor, Döviz, Ayarlar; admin modül/plan kontrolleri mevcut.
-- Banka gizliliği: hassas kasa cihazda şifreli IndexedDB; ekstre ve raporlar istemcide işlenir; Gmail OAuth `gmail.readonly`, kullanıcı başlatır, erişim token’ı bellekte.
-- Gmail ekleri: PDF metni PDF.js ile yerelde ayrıştırılır, hareket önizleme ve ayrıntılı PDF/CSV var; tam kaynak satırı, tür/kanal/yer/ücret/valör vb. alanlar korunur. Görüntü PDF için OCR yok; gerçek dekontla banka-özel kalibrasyon açık iş.
-- Google OAuth Gmail kapsamı hassas/kısıtlı; Google doğrulama/erişim onayı sonucu teyit edilmedi. İzin reddi kodla aşılamaz.
+- Alanlar: Panel, İşler, Cari, Yevmiye/Gider, Kasa, Borç, Ekipman, Randevu, Stok/Alım, Puantaj, Rapor, Döviz, Ayarlar; admin modül/plan kontrolleri mevcut.
+- Kasa cihazda şifreli IndexedDB kullanır ve yalnız uygulama içindeki tahsilat, gider ve elle girilen kayıtları gösterir. Dış banka hesabı bağlama, belge/SMS/Gmail içe aktarma yoktur.
+- Harici Google giriş sağlayıcısı açıksa yalnızca temel oturum kimlik bilgileri kullanılır; Gmail posta kutusu erişimi uygulamada bulunmaz.
 - Gider kaydetme hatası: önceden oluşturulmuş fiş UUID’si yeni kaydı yanlışlıkla UPDATE ediyordu; `useUpsert(...,{insertOnly:true})` ile çözüldü.
-- Android assets `.native-dist` klasöründen paketlenir; Android derlemeleri DB migration çalıştırmaz.
+- Android web varlıkları `npm run android:sync` ile güncellenir; Supabase şema migration’ları Vercel build prebuild aşamasında `scripts/migrate-db.mjs` ile uygulanır.
 - Supabase erişim migration’ları RLS ve auth akışları içindir; uygulama içi veriler çevrim içi Supabase ile eşitlenir.
 - Yerel durum son kontrol: `src/routes/_authenticated/panel.tsx` kullanıcı değişikliği vardı; üzerine yazma/geri alma. Önceki eski HANDOFF’daki `e45b071`/0032 bekleme notu güncelliğini yitirdi.
 - Android uygulamasında Supabase OAuth için redirect listesinde `com.sahav2.app://auth-callback` izinli olmalı.

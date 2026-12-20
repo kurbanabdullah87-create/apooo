@@ -7,8 +7,6 @@ import { useCustomers, useUpsert } from "@/lib/data";
 import { formatTL, profitBreakdown, todayISO, type TxKind } from "@/lib/finance";
 import { cn } from "@/lib/utils";
 import { FormDrawer } from "./FormDrawer";
-import { useMe } from "@/hooks/use-me";
-import { sendPaymentThanksIfEnabled } from "@/lib/payment-thanks";
 import { z } from "zod";
 import { useLanguage } from "@/lib/language";
 
@@ -26,7 +24,6 @@ export function TransactionForm({
   const { t } = useLanguage();
   const customers = useCustomers();
   const upsert = useUpsert("transactions");
-  const me = useMe();
   const [kind, setKind] = useState<TxKind>(defaultKind);
   const [cid, setCid] = useState(customerId ?? "");
   const [amount, setAmount] = useState("");
@@ -79,8 +76,7 @@ export function TransactionForm({
           },
           { onSuccess: () => {
             onOpenChange(false);
-            if (kind === "payment") toast.info(t("Tahsilat kaydedildi. Şifreli Banka defterine, kasayı açtığında otomatik eklenecek."));
-            if (kind === "payment" && me.data?.id) void sendPaymentThanksIfEnabled(me.data.id, transactionId);
+            if (kind === "payment") toast.info(t("Tahsilat kaydedildi. Kasa hareketi kasayı açtığınızda cihazda eşitlenir."));
           } },
         );
       }}

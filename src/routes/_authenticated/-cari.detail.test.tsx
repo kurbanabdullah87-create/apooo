@@ -45,7 +45,7 @@ describe("Cari müşteri detayındaki temel işlemler", () => {
     expect(screen.getByRole("dialog", { name: "payment formu" })).toBeTruthy();
   });
 
-  it("ekstre filtresi seçili hareket türünü gösterir", () => {
+  it("hesap dökümü filtresi seçili hareket türünü gösterir", () => {
     render(<CustomerDetail/>);
     fireEvent.click(screen.getByRole("button", { name: "Tahsilatlar" }));
     expect(screen.getAllByText("Tahsilat").length).toBeGreaterThan(0);

@@ -39,6 +39,7 @@ import { todayISO, formatTL } from "@/lib/finance";
 import { applyVoiceJob, parseVoiceJob } from "@/lib/voice-job";
 import { openWhatsApp } from "@/lib/templates";
 import { SwipeRow } from "@/components/app/SwipeRow";
+import { confirmPermissionPrimer } from "@/components/app/PermissionPrimer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { buildSafeCsv } from "@/lib/csv";
 
@@ -399,6 +400,7 @@ function Jobs() {
   }
 
   function getWeather() {
+    if (!confirmPermissionPrimer("location")) return;
     if (!navigator.geolocation) {
       setWeather("Konum desteklenmiyor");
       return;

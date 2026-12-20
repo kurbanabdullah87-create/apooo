@@ -5,4 +5,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+*.jks
+*.keystore
+keystore.properties
+local.properties
 .vercel

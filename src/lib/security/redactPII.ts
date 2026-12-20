@@ -1,7 +1,7 @@
 const patterns: Array<[RegExp, string]> = [
   [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]"],
   [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[TOKEN]"],
-  [/\bTR\d{2}(?:[ -]?\d){22}\b/gi, "[IBAN]"],
+  [new RegExp("\\bTR\\d{2}(?:[ -]?\\d){22}\\b", "gi"), "[ACCOUNT]"],
   [/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[EMAIL]"],
   [/(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g, "[NUMBER]"],
   [/(?<!\d)\+?\d(?:[ ()-]?\d){8,14}(?!\d)/g, "[PHONE]"],

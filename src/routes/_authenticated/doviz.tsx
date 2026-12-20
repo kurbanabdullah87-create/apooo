@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeftRight, Coins } from "lucide-react";
 import { CurrencyConverter } from "@/components/app/CurrencyConverter";
 import { pageHead } from "@/lib/work";
+import { Disclaimer } from "@/components/app/Disclaimer";
 
 export const Route = createFileRoute("/_authenticated/doviz")({
   head: () => pageHead("Döviz", "Canlı döviz ve altın kurları."),
@@ -18,6 +19,7 @@ function CurrencyPage() {
         <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Döviz çevirici ve kur takibini panelden ayrı bir bölümde görüntüleyin.</p>
       </header>
       <CurrencyConverter />
+      <Disclaimer />
     </div>
   );
 }

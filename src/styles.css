@@ -7,7 +7,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html, body { overscroll-behavior-y: none; }
+html, body { background-color: var(--background); overscroll-behavior-y: none; }
 
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion="full"]) *, html:not([data-motion="full"]) *::before, html:not([data-motion="full"]) *::after {
@@ -297,7 +297,6 @@ html, body { overscroll-behavior-y: none; }
   .mobile-glass-dock .glass-nav-item.is-active::before { display: none; }
 
   .app-button { transition-property: color, background-color, border-color, box-shadow, transform; }
-  .app-page-enter { animation: page-enter 240ms cubic-bezier(.2,.75,.25,1) both; }
 
   .animate-slide-up-fade { animation: slide-up-fade 320ms cubic-bezier(.2,.75,.25,1) both; }
   .liquid-fill {
@@ -426,7 +425,6 @@ main .border.bg-card { border-color: color-mix(in oklch, var(--border) 78%, var(
 }
 main :is(input, textarea, select) { transition: border-color 160ms ease, box-shadow 180ms ease, background-color 180ms ease; }
 main :is(input, textarea, select):focus-visible { border-color: color-mix(in oklch, var(--primary) 60%, var(--border)); box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 14%, transparent); }
-.app-page-enter { animation: page-enter 260ms cubic-bezier(.2,.75,.25,1) both; }
 .dashboard-welcome { background: radial-gradient(ellipse at 78% 14%, rgba(36,199,171,.22), transparent 32%), radial-gradient(ellipse at 10% 120%, rgba(19,103,115,.42), transparent 52%), linear-gradient(116deg, #0b1420 0%, #0b282d 55%, #0c453f 100%); }
 .dashboard-welcome .text-white { color: #f4fffc; }
 .auth-shell { --background: #080b0a; --foreground: #f2f6f3; --card: #111714; --border: #28332d; --muted-foreground: #a2ada6; --primary: #39d4ad; --primary-foreground: #06221a; background: #080b0a !important; color: #f2f6f3 !important; }
@@ -811,15 +809,6 @@ html[data-native-shell="true"] :is(button, a, [role="button"]):active:not(:disab
 @keyframes auth-card-enter { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes auth-login-arrive { from { opacity: 0; transform: translate3d(0,12px,0) scale(.985); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
 @keyframes auth-intro-arrive { from { opacity: 0; transform: translate3d(-8px,0,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
-body[data-route] main .app-page-enter { animation: page-enter 360ms cubic-bezier(.2,.75,.25,1) both !important; }
-@media (prefers-reduced-motion: no-preference) {
-  body[data-route] main .app-page-enter > * { animation: page-content-reveal 320ms cubic-bezier(.2,.75,.25,1) both; }
-  body[data-route] main .app-page-enter > :nth-child(2) { animation-delay: 24ms; }
-  body[data-route] main .app-page-enter > :nth-child(3) { animation-delay: 48ms; }
-  body[data-route] main .app-page-enter > :nth-child(4) { animation-delay: 72ms; }
-  body[data-route] main .app-page-enter > :nth-child(n+5) { animation-delay: 96ms; }
-}
-@keyframes page-content-reveal { from { opacity: 0; transform: translateY(10px) scale(.992); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .auth-shell {
   background: radial-gradient(ellipse at 78% 8%, rgb(169 79 98 / .19), transparent 34rem), radial-gradient(ellipse at 12% 92%, rgb(89 43 57 / .2), transparent 34rem), #08090b !important;
 }
@@ -885,7 +874,7 @@ html.no-animations .app-loading-stage::before, html.no-animations .app-loading-s
 body[data-route] { --page-accent: var(--primary); }
 body[data-route] main .app-page-enter {
   --module-border: color-mix(in oklch, var(--page-accent, var(--primary)) 18%, var(--border));
-  animation: page-enter 220ms cubic-bezier(.2,.75,.25,1) both;
+  animation: none;
 }
 body[data-route] main .app-page-enter :is(h1, h2, h3) { text-wrap: pretty; }
 body[data-route] main .app-page-enter h1 { letter-spacing: -.035em; }
@@ -903,7 +892,6 @@ body[data-route] main .app-page-enter :is(button:not(:disabled), [role="button"]
 body[data-route] main .app-page-enter :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus-visible { border-color: color-mix(in oklch, var(--page-accent, var(--primary)) 62%, var(--border)); box-shadow: 0 0 0 3px color-mix(in oklch, var(--page-accent, var(--primary)) 18%, transparent); outline: none; }
 body[data-route] main .app-page-enter :is(.rounded-xl.border, .rounded-2xl.border):not(.bg-card) { transition: border-color 180ms ease, box-shadow 180ms ease; }
 @media (max-width: 767px) {
-  body[data-route] main .app-page-enter { animation-duration: 160ms; }
   body[data-route] main .app-page-enter .border.bg-card { box-shadow: 0 10px 26px -23px color-mix(in oklch, var(--page-accent, var(--primary)) 42%, transparent), inset 0 1px 0 color-mix(in oklch, white 5%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {

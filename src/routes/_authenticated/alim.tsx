@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
 import {
   ShoppingCart, Plus, Trash2, Calendar, CreditCard,
-  CheckCircle2, Clock, AlertCircle, FileText, Building2, Landmark
+  CheckCircle2, Clock, AlertCircle, FileText
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,9 +10,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { pageHead } from "@/lib/work";
+import { pageHead, useRecords, useSaveRecord } from "@/lib/work";
 import { formatTL, formatDate, todayISO } from "@/lib/finance";
 import { toast } from "sonner";
+import { useLanguage } from "@/lib/language";
 
 export const Route = createFileRoute("/_authenticated/alim")({
   head: () => pageHead("Alım Defteri", "Makine ve ekipman alım takibi, taksit planı."),
@@ -33,10 +34,6 @@ interface Purchase {
   installments: number;
   paidInstallments: number;
   monthlyAmount: number;
-  bank: string;
-  iban: string;
-  accountName: string;
-  accountHolder: string;
   supplier: string;
   notes: string;
   payments: { date: string; amount: number; status: InstallmentStatus; note: string }[];
@@ -58,12 +55,8 @@ const DEMO: Purchase[] = [
     installments: 9,
     paidInstallments: 1,
     monthlyAmount: 3450,
-    bank: "Ziraat Bankası",
-    iban: "TR33 0001 0017 4538 0756 5000 01",
-    accountName: "Vadesiz TL",
-    accountHolder: "Salih Kurban",
     supplier: "Tarım Makine Ltd.",
-    notes: "Salih Kurban Ziraat Bankası Hesabından",
+    notes: "İlk taksit kaydı",
     payments: Array.from({ length: 9 }, (_, i) => ({
       date: new Date(new Date().setMonth(new Date().getMonth() + i)).toISOString().slice(0, 10),
       amount: 3450,
@@ -74,6 +67,12 @@ const DEMO: Purchase[] = [
 ];
 
 function AlimDefteri() {
+  const { t } = useLanguage();
+  const stockNeeds = useRecords("shopping");
+  const stockMovements = useRecords("stock_movement");
+  const saveStockNeed = useSaveRecord("shopping");
+  const saveStockMovement = useSaveRecord("stock_movement");
+  const stockNeedRows = (stockNeeds.data ?? []).filter((row) => row.payload.source === "inventory");
   const [items, setItems] = useState<Purchase[]>(DEMO);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Purchase | null>(null);
@@ -81,6 +80,39 @@ function AlimDefteri() {
   const [tab, setTab] = useState<"liste" | "detay">("liste");
 
   const totalDebt = useMemo(() => items.reduce((s, i) => s + (i.totalAmount - i.paidAmount), 0), [items]);
+
+  async function markStockNeedPurchased(row: NonNullable<typeof stockNeeds.data>[number]) {
+    const itemId = String(row.payload.inventory_item_id ?? "");
+    const quantity = Number(row.payload.quantity ?? 0);
+    if (!itemId || !(quantity > 0)) {
+      toast.error(t("Stok bağlantısı veya miktar geçersiz."));
+      return;
+    }
+    try {
+      const alreadyReceived = (stockMovements.data ?? []).some(
+        (movement) => movement.payload.shopping_record_id === row.id,
+      );
+      if (!alreadyReceived) {
+        await saveStockMovement.mutateAsync({
+          payload: {
+            item_id: itemId,
+            operation: "in",
+            quantity,
+            unit_cost: Number(row.payload.estimated_cost ?? 0) / quantity,
+            shopping_record_id: row.id,
+            date: todayISO(),
+            notes: "Alış listesi tamamlandı",
+          },
+        });
+      }
+      await saveStockNeed.mutateAsync({
+        id: row.id,
+        payload: { ...row.payload, status: "Alındı", completed_on: todayISO() },
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("Alış listesi güncellenemedi."));
+    }
+  }
 
   function save() {
     if (!form.name || !form.totalAmount) { toast.error("Ad ve tutar zorunludur"); return; }
@@ -106,10 +138,6 @@ function AlimDefteri() {
       installments: inst,
       paidInstallments: 0,
       monthlyAmount: monthly,
-      bank: form.bank ?? "",
-      iban: form.iban ?? "",
-      accountName: form.accountName ?? "",
-      accountHolder: form.accountHolder ?? "",
       supplier: form.supplier ?? "",
       notes: form.notes ?? "",
       payments,
@@ -165,17 +193,6 @@ function AlimDefteri() {
               <div className="h-full rounded-full bg-gradient-to-r from-green-500 to-emerald-400 transition-all" style={{ width: `${progress}%` }} />
             </div>
           </div>
-          {p.iban && (
-            <div className="rounded-xl bg-secondary p-3 space-y-1">
-              <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
-                <Landmark className="size-3.5" /> BANKA BİLGİLERİ
-              </div>
-              <div className="text-sm font-medium">{p.bank}</div>
-              {p.accountHolder && <div className="text-xs text-muted-foreground">Hesap Sahibi: {p.accountHolder}</div>}
-              {p.accountName && <div className="text-xs text-muted-foreground">Hesap: {p.accountName}</div>}
-              <div className="font-mono text-xs mt-1 bg-background rounded-lg p-2 tracking-wider">{p.iban}</div>
-            </div>
-          )}
           {p.notes && <div className="mt-3 text-xs text-muted-foreground italic">{p.notes}</div>}
         </div>
 
@@ -221,6 +238,60 @@ function AlimDefteri() {
         <Button size="sm" onClick={() => setOpen(true)}><Plus className="size-4 mr-1" /> Yeni Alım</Button>
       </div>
 
+      <section aria-labelledby="stock-needs-title" className="space-y-2 rounded-2xl border bg-card p-4">
+        <h2 id="stock-needs-title" className="font-semibold">
+          {t("Alış listesi · stok kritik seviyeleri")}
+        </h2>
+        {stockNeeds.isLoading || stockMovements.isLoading ? (
+          <div
+            className="h-16 animate-pulse rounded-xl bg-muted"
+            aria-label={t("Alış listesi yükleniyor")}
+          />
+        ) : stockNeeds.isError || stockMovements.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {t("Alış listesi yüklenemedi.")}
+          </p>
+        ) : stockNeedRows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("Stok ekranından buraya ürün ekleyebilirsiniz.")}
+          </p>
+        ) : (
+          stockNeedRows.map((row) => (
+            <article
+              key={row.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">
+                  {String(row.payload.title ?? t("Malzeme"))}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {Number(row.payload.quantity ?? 0)}{" "}
+                  {String(row.payload.unit ?? t("adet"))} · {t("tahmini")} {" "}
+                  {formatTL(Number(row.payload.estimated_cost ?? 0))}
+                </p>
+              </div>
+              {row.payload.status === "Alındı" ? (
+                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                  {t("Stoka işlendi")}
+                </span>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="min-h-10"
+                  disabled={saveStockNeed.isPending || saveStockMovement.isPending}
+                  onClick={() => void markStockNeedPurchased(row)}
+                >
+                  <CheckCircle2 className="size-4" />
+                  {t("Alındı · stoğa ekle")}
+                </Button>
+              )}
+            </article>
+          ))
+        )}
+      </section>
+
       {items.length > 0 && (
         <div className="rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 p-4 text-white">
           <div className="text-sm opacity-80 mb-1">Toplam Kalan Borç</div>
@@ -243,7 +314,6 @@ function AlimDefteri() {
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-sm">{item.name}</div>
                   <div className="text-xs text-muted-foreground mt-0.5">{formatDate(item.date)} · {METHOD_LABELS[item.method]}</div>
-                  {item.bank && <div className="text-xs text-muted-foreground opacity-70">{item.bank}</div>}
                   <div className="mt-2.5">
                     <div className="flex justify-between text-xs text-muted-foreground mb-1">
                       <span>{item.paidInstallments}/{item.installments} ödendi</span>
@@ -288,15 +358,6 @@ function AlimDefteri() {
             {(form.method === "taksit" || form.method === "leasing") && (
               <div><Label>Taksit Sayısı</Label><Input type="number" min={1} max={120} value={form.installments ?? 1} onChange={e => setForm(f => ({ ...f, installments: Number(e.target.value) }))} /></div>
             )}
-            <div className="border-t pt-3">
-              <div className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1.5"><Landmark className="size-3.5" /> BANKA BİLGİLERİ</div>
-              <div className="space-y-2">
-                <div><Label>Banka</Label><Input placeholder="Ziraat Bankası" value={form.bank ?? ""} onChange={e => setForm(f => ({ ...f, bank: e.target.value }))} /></div>
-                <div><Label>Hesap Sahibi</Label><Input placeholder="Salih Kurban" value={form.accountHolder ?? ""} onChange={e => setForm(f => ({ ...f, accountHolder: e.target.value }))} /></div>
-                <div><Label>Hesap Adı</Label><Input placeholder="Vadesiz TL" value={form.accountName ?? ""} onChange={e => setForm(f => ({ ...f, accountName: e.target.value }))} /></div>
-                <div><Label>IBAN</Label><Input placeholder="TR00 0000 ..." value={form.iban ?? ""} onChange={e => setForm(f => ({ ...f, iban: e.target.value }))} /></div>
-              </div>
-            </div>
             <div><Label>Notlar</Label><Textarea rows={2} placeholder="Ek notlar..." value={form.notes ?? ""} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
             <Button className="w-full" onClick={save}>Kaydet</Button>
           </div>

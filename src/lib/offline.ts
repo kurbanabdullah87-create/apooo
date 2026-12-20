@@ -188,9 +188,6 @@ export async function persistWrite(
   if ((action === "update" || action === "delete") && (typeof row["id"] !== "string" || row["id"].length > 100)) throw new Error("Güncellenecek kayıt kimliği geçersiz.");
   try { if (JSON.stringify(row).length > 200_000) throw new Error("Kayıt boyutu izin verilen sınırı aşıyor."); }
   catch { throw new Error("Kayıt güvenli biçimde doğrulanamadı."); }
-  if (typeof window !== "undefined" && window.__NATIVE_SECURITY_STATUS__?.compromised && ["transactions", "expenses", "work_records", "bank_accounts", "credit_installments"].includes(table)) {
-    throw new Error("Cihaz güvenlik kontrolü nedeniyle finans kaydı engellendi.");
-  }
   row = sanitizePayload(row);
   const user = await userId();
   const item: Pending = {

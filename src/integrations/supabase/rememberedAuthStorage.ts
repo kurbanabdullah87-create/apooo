@@ -1,4 +1,4 @@
-import type { PreviewAuthStorage } from "./previewAuthStorage";
+type AuthStorage = { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<void>; removeItem(key: string): Promise<void> };
 
 const REMEMBER_KEY = "saha.auth.remember";
 
@@ -53,7 +53,7 @@ function shouldRemember() {
 }
 
 /** Keep the PKCE verifier available through the OAuth/email redirect. Persist the session only when requested. */
-export function rememberedAuthStorage(previewStorage?: PreviewAuthStorage): PreviewAuthStorage | undefined {
+export function rememberedAuthStorage(previewStorage?: AuthStorage): AuthStorage | undefined {
   if (typeof window === "undefined") return undefined;
   const persistent = previewStorage ?? localStorage;
 

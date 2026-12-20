@@ -38,7 +38,6 @@ export interface BusinessProfile {
   address?: string | number | boolean | null | undefined;
   phone?: string | number | boolean | null | undefined;
   tax?: string | number | boolean | null | undefined;
-  iban?: string | number | boolean | null | undefined;
   taxNo?: string | number | boolean | null | undefined;
   mersis?: string | number | boolean | null | undefined;
   website?: string | number | boolean | null | undefined;
@@ -231,26 +230,6 @@ export async function buildReceipt(opts: {
   doc.text(balance > 0 ? "Hesap Bakiyesi (Borç)" : "Hesap Bakiyesi (Alacak)", M + 4, y + 17.5);
   doc.text(formatTL(Math.abs(balance)), W - M - 4, y + 17.5, { align: "right" });
   y += 30;
-
-  // ── Ödeme Bilgisi ──
-  if ((prof.iban || (isDebt && balance > 0))) {
-    font(true, 7.5, GREY);
-    doc.text("ÖDEME BİLGİSİ", M, y);
-    y += 3;
-    doc.setFillColor(240, 245, 255);
-    doc.setDrawColor(180, 195, 230);
-    doc.roundedRect(M, y, W - 2 * M, 22, 2, 2, "FD");
-    if (prof.iban) {
-      font(false, 8.5);
-      doc.text(`IBAN:`, M + 4, y + 7);
-      font(true, 9);
-      doc.text(pdfText(prof.iban, 34), M + 20, y + 7);
-      font(false, 8.5);
-      doc.text(`Alıcı: ${business}`, M + 4, y + 13);
-      if (prof.website) doc.text(pdfText(`Web: ${prof.website}`, 100), M + 4, y + 18.5);
-    }
-    y += 30;
-  }
 
   // ── İmza Alanları ──
   const sigY = Math.max(y + 8, H - 55);

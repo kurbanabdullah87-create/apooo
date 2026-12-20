@@ -7,12 +7,13 @@ export function allowedOriginSet() {
 
 export function isAllowedOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  return !origin || allowedOriginSet().has(origin);
+  return Boolean(origin && allowedOriginSet().has(origin));
 }
 
-export function isBodyTooLarge(request: Request, maximumBytes = 100 * 1024) {
-  const contentLength = Number(request.headers.get("content-length"));
-  return Number.isFinite(contentLength) && contentLength > maximumBytes;
+export function isBodyTooLarge(request: Request, maximumBytes = 64 * 1024) {
+  const rawLength = request.headers.get("content-length");
+  if (!rawLength || !/^\d+$/.test(rawLength)) return true;
+  return Number(rawLength) > maximumBytes;
 }
 
 export function edgeHeaders(request: Request) {

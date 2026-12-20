@@ -7,6 +7,7 @@
     "dev": "vite dev",
     "prebuild": "node scripts/migrate-db.mjs",
     "build": "vite build",
+    "preflight": "node scripts/play-preflight.mjs",
     "build:dev": "vite build --mode development",
     "android:sync": "node scripts/android-sync-native.mjs",
     "android:open": "npx cap open android",

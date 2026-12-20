@@ -28,7 +28,6 @@ export function useMe() {
         cari_kredi_kontrolu: true,
         taksit_kart_ekleme: true, taksit_plan_ekleme: true, taksit_odeme_kaydi: true,
         panel_finans_grafik: true, isler_kar_marji: true, randevu_rota: true,
-        banka_pdf_raporu: true,
         puantaj_csv: true, hesaplayici_gecmis: true,
       };
       if (offline) return {

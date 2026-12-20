@@ -4,8 +4,8 @@ import { APP_NAME } from "@/config/app";
 
 const questions = [
   { q: `${APP_NAME} uygulaması ne işe yarar?`, a: `${APP_NAME}; iş ve müşteri kayıtlarını, cari hesapları, tahsilat ve giderleri, randevuları ve yevmiye kayıtlarını aynı uygulamada düzenlemenize yardımcı olur.` },
-  { q: "Banka hareketlerim otomatik olarak mı alınır?", a: "Banka hesabına doğrudan bağlantı kurulmaz. CSV, PDF veya desteklenen ekstre dosyasını cihazınızdan seçerek içe aktarabilirsiniz; e-posta kutuları okunmaz." },
-  { q: "Kayıtlarımı PDF olarak indirebilir miyim?", a: "Uygulamadaki mevcut rapor ve ekstre ekranlarında sunulan PDF indirme seçeneklerini kullanabilirsiniz. PDF içeriğini indirmeden önce tarih aralığını ve kayıtları kontrol edin." },
+  { q: "Kasa banka hesabıma bağlanır mı?", a: "Hayır. Kasa yalnızca uygulama içindeki tahsilat ve gider kayıtlarını cihazınızda gösterir; banka hesabı, SMS veya hesap dökümü kullanmaz." },
+  { q: "Kayıtlarımı PDF olarak indirebilir miyim?", a: "Uygulamadaki mevcut rapor ve hesap dökümü ekranlarında sunulan PDF indirme seçeneklerini kullanabilirsiniz. PDF içeriğini indirmeden önce tarih aralığını ve kayıtları kontrol edin." },
   { q: "Ekip üyeleri tüm kayıtları görebilir mi?", a: "Erişim, uygulamadaki ekip rolü ve kayıt yetkilerine bağlıdır. Finansal işlemler gibi bazı işlemler yönetici yetkisi gerektirir. Ekip eklerken yalnızca gerekli erişimi verin." },
   { q: "Hesabımı nasıl koruyabilirim?", a: `Benzersiz ve güçlü bir parola kullanın, cihazınızı kilitli tutun ve doğrulama kodlarını kimseyle paylaşmayın. ${APP_NAME} sizden banka parolası, kart PIN’i veya tek kullanımlık banka kodu istemez.` },
 ];
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/sss")({
   head: () => ({
     meta: [
       { title: `Sık Sorulan Sorular — ${APP_NAME}` },
-      { name: "description", content: `${APP_NAME} uygulamasının iş, cari hesap, finans takibi, banka hareketleri, PDF raporları ve hesap güvenliği özellikleri hakkında yanıtlar.` },
+      { name: "description", content: `${APP_NAME} uygulamasının iş, cari hesap, finans takibi, Kasa ve hesap güvenliği özellikleri hakkında yanıtlar.` },
       { name: "robots", content: "index,follow" },
       { property: "og:title", content: `Sık Sorulan Sorular — ${APP_NAME}` },
       { property: "og:description", content: `${APP_NAME} uygulamasını kullanma ve hesap güvenliği hakkında merak edilenler.` },

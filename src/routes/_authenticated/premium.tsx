@@ -17,7 +17,7 @@ const benefits = [
   "Cari hesaplarda kredi limiti, vade takibi ve bloke araçları",
   "Kredi kartı ve alışveriş taksit planları",
   "Gider bütçeleri ve kategori limitleri",
-  "Banka hareketleri için ayrıntılı PDF raporu",
+  "Uygulama kasası için ayrıntılı PDF raporu",
   "İş bağlantılı gider ve kârlılık takibi",
 ];
 const friendlyError = (error: unknown) => error instanceof DOMException && error.name === "AbortError"
@@ -97,7 +97,7 @@ function PremiumPage() {
     </section>
 
     {error && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">{error}</p>}
-    {!loading && !available && <section className="flex items-start gap-3 rounded-2xl border bg-card p-4"><CreditCard className="mt-0.5 size-5 shrink-0 text-primary"/><div><h2 className="font-semibold">Google Play ödeme ortamı bulunamadı</h2><p className="mt-1 text-sm leading-5 text-muted-foreground">Abonelik satın alma yalnızca Google Play faturalandırması etkin olan Play Store uygulama ortamında açılır. Bu web tarayıcısında ödeme formu veya IBAN ile tahsilat yapılmaz.</p></div></section>}
+    {!loading && !available && <section className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">Abonelik yalnızca Android uygulamasında yönetilir.</section>}
 
     <section aria-label="Premium abonelik planları" className="grid gap-4 md:grid-cols-2">
       {([monthly, annual] as const).map((product, index) => {
@@ -108,7 +108,7 @@ function PremiumPage() {
           <p className="text-sm font-semibold text-muted-foreground">{title}</p><p className="mt-2 text-3xl font-bold tabular-nums">{product ? prices.get(id) : loading ? "…" : "Play Store fiyatı"}<span className="ml-1 text-sm font-medium text-muted-foreground">/{index === 0 ? "ay" : "yıl"}</span></p>
           {product?.freeMonthTrial && <div className="mt-3 rounded-xl border border-emerald-500/25 bg-emerald-500/[.06] p-3 text-sm"><p className="font-semibold text-emerald-700 dark:text-emerald-300">İlk 1 ay ücretsiz</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Deneme bitince {prices.get(id)}/{"ay"} tahsil edilir. Başlangıç ve yenileme günü ödeme onayından önce Google Play tarafından gösterilir.</p></div>}
           <p className="mt-3 min-h-10 text-xs leading-5 text-muted-foreground">{product?.description || "Plan kapsamı ve yenileme koşulları Google Play satın alma ekranında gösterilir."}</p>
-          <Button type="button" className="mt-4 w-full" disabled={!available || !product || Boolean(busy)} onClick={() => void buy(id)}>{busy === id ? <LoaderCircle className="size-4 animate-spin"/> : <Sparkles className="size-4"/>}{product?.freeMonthTrial ? "Google Play ile 1 ay ücretsiz başla" : "Google Play ile devam et"}</Button>
+          {available && <Button type="button" className="mt-4 w-full" disabled={!product || Boolean(busy)} onClick={() => void buy(id)}>{busy === id ? <LoaderCircle className="size-4 animate-spin"/> : <Sparkles className="size-4"/>}{product?.freeMonthTrial ? "Google Play ile 1 ay ücretsiz başla" : "Google Play ile devam et"}</Button>}
           <p className="mt-2 text-center text-[10px] leading-4 text-muted-foreground">Ücret ve yenileme, Play Store ödeme penceresinde onaylanır.</p>
         </article>;
       })}

@@ -6,7 +6,10 @@ import { PatternGrid } from "@/components/app/PatternGrid";
 import { APP_NAME } from "@/config/app";
 import { supabase } from "@/integrations/supabase/client";
 import { clearClientStorage } from "@/lib/security/appGuard";
+import { clear as clearIdb } from "idb-keyval";
+import { clearBankKeyCache } from "@/lib/bank";
 export function DeviceLock({ user }: { user: string }) {
+  const clearSession = async () => { clearClientStorage(); clearBankKeyCache(user); await Promise.allSettled([clearIdb()]); };
   const [locked, setLocked] = useState(false);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
@@ -89,7 +92,7 @@ export function DeviceLock({ user }: { user: string }) {
         <Button type="button" variant="ghost" className="w-full text-xs" onClick={() => {
           if (!window.confirm("Uygulama kilidi ve biyometri bu cihazdan kaldırılacak; yerel oturum kapatılacak. Verilerin silinmez. Devam edilsin mi?")) return;
           try { localStorage.removeItem(`saha-lock:${user}`); localStorage.removeItem(`saha-pattern:${user}`); localStorage.removeItem(`saha-biometric:${user}`); } catch { /* sign-out still makes the server session unavailable here */ }
-          void supabase.auth.signOut({ scope: "local" }).finally(() => { clearClientStorage(); window.location.assign("/auth"); });
+          void supabase.auth.signOut({ scope: "local" }).finally(async () => { await clearSession(); window.location.assign("/auth"); });
         }}>PIN veya deseni unuttum · güvenli çıkış yap</Button>
         {bio && (
           <Button
@@ -108,7 +111,7 @@ export function DeviceLock({ user }: { user: string }) {
             Parmak izi / FaceID
           </Button>
         )}
-        <Button type="button" variant="ghost" onClick={() => void supabase.auth.signOut({ scope: "local" }).finally(clearClientStorage)}>
+        <Button type="button" variant="ghost" onClick={() => void supabase.auth.signOut({ scope: "local" }).finally(clearSession)}>
           Hesaptan çık
         </Button>
       </form>

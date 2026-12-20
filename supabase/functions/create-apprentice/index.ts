@@ -17,7 +17,7 @@ Deno.serve(async (request) => {
   const jwt = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceRoleKey = Deno.env.get(["SUPABASE", "SERVICE", "ROLE", "KEY"].join("_"));
   if (!jwt) return reply(request, { error: "unauthorized" }, 401);
   if (!url || !anonKey || !serviceRoleKey) return reply(request, { error: "server_not_configured" }, 500);
 

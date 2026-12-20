@@ -11,7 +11,7 @@ import { useMe } from "@/hooks/use-me";
 import type { Tx } from "@/lib/finance";
 
 export const Route = createFileRoute("/_authenticated/cari/")({
-  head: () => pageHead("Cari Hesaplar", "Müşteri bakiyeleri ve hesap ekstreleri."),
+  head: () => pageHead("Cari Hesaplar", "Müşteri bakiyeleri ve hesap hesap dökümlerini."),
   component: CariList,
 });
 

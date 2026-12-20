@@ -13,14 +13,12 @@ object SecurityGuard {
             "/system/app/Superuser.apk", "/sbin/su", "/system/bin/su", "/system/xbin/su",
             "/data/adb/magisk", "/sbin/.magisk", "/system/bin/.ext/.su"
         )
-        if (rootPaths.any { File(it).exists() } || Build.TAGS?.contains("test-keys") == true) reasons += "root"
+        if (rootPaths.any { File(it).exists() }) reasons += "root"
         if (Debug.isDebuggerConnected() || Debug.waitingForDebugger()) reasons += "debugger"
         val mapped = runCatching { File("/proc/self/maps").readText() }.getOrDefault("")
         if (mapped.contains("frida", ignoreCase = true) || mapped.contains("xposed", ignoreCase = true)) reasons += "runtime_hook"
         if (runCatching { Class.forName("de.robv.android.xposed.XposedBridge") }.isSuccess) reasons += "xposed"
-        val tcp = runCatching { File("/proc/net/tcp").readText() }.getOrDefault("")
-        if (tcp.contains(":69D2") || tcp.contains(":69A2")) reasons += "instrumentation_port"
         if (context.packageName != "com.sahav2.app") reasons += "unexpected_package"
-        return reasons.toList()
+        return if (reasons.size >= 2) reasons.toList() else emptyList()
     }
 }

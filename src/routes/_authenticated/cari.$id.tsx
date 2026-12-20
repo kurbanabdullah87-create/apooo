@@ -29,7 +29,7 @@ import { buildStatementText } from "@/lib/statement";
 import { openWhatsApp } from "@/lib/templates";
 import { useMe } from "@/hooks/use-me";
 export const Route = createFileRoute("/_authenticated/cari/$id")({
-  head: () => pageHead("Müşteri Ekstresi", "Müşteri hesabı, parçalı tahsilatlar ve makbuzlar."),
+  head: () => pageHead("Müşteri Hesap dökümü", "Müşteri hesabı, parçalı tahsilatlar ve makbuzlar."),
   component: CustomerDetail,
 });
 export function CustomerDetail() {
@@ -131,10 +131,10 @@ export function CustomerDetail() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `cari-ekstre-${customerFileName}.csv`;
+    link.download = `cari-hesap dökümü-${customerFileName}.csv`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast.success("Cari ekstresi indirildi.");
+    toast.success("Cari hesap dökümü indirildi.");
   }
   const vars = {
     "Müşteri Adı": c.name,
@@ -197,7 +197,7 @@ export function CustomerDetail() {
             </Button>
             <Button variant="outline" size="sm" onClick={() => openWhatsApp(c.phone!, buildStatementText({ customer: c, txs: rows, profile: settings.data?.[0]?.payload }))}>
               <MessageCircle className="customer-contact-icon" />
-              Ekstreyi WhatsApp'a gönder
+              Hesap dökümüyi WhatsApp'a gönder
             </Button>
             <Button variant="outline" size="sm" onClick={() => setMessage(true)}>
               <MessageCircle className="customer-contact-icon" />
@@ -254,8 +254,8 @@ export function CustomerDetail() {
           Makbuzu indir / paylaş
         </Button>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Hesap ekstresi</h2><Button type="button" variant="outline" size="sm" onClick={downloadStatement} disabled={!rows.length}><DownloadCloud className="size-4"/>CSV indir</Button></div>
-      <div role="group" aria-label="Ekstre hareket filtresi" className="flex gap-1 rounded-xl border bg-card p-1">{([ ["all", "Tümü"], ["debt", "Borçlar"], ["payment", "Tahsilatlar"] ] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={ledgerFilter === key} onClick={() => setLedgerFilter(key)} className={`min-h-9 flex-1 rounded-lg px-2 text-xs font-semibold transition ${ledgerFilter === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Hesap hesap dökümü</h2><Button type="button" variant="outline" size="sm" onClick={downloadStatement} disabled={!rows.length}><DownloadCloud className="size-4"/>CSV indir</Button></div>
+      <div role="group" aria-label="Hesap dökümü hareket filtresi" className="flex gap-1 rounded-xl border bg-card p-1">{([ ["all", "Tümü"], ["debt", "Borçlar"], ["payment", "Tahsilatlar"] ] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={ledgerFilter === key} onClick={() => setLedgerFilter(key)} className={`min-h-9 flex-1 rounded-lg px-2 text-xs font-semibold transition ${ledgerFilter === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
       {visibleRows.map((t, index) => (
         <div className="relative flex items-center gap-3 border-b py-3 pl-7 before:absolute before:bottom-0 before:left-2 before:top-0 before:border-l before:border-dashed before:border-muted-foreground/30" key={t.id}>
           <span aria-hidden="true" className={`absolute left-[5px] top-5 size-2 rounded-full ring-2 ring-background ${index === 0 ? "bg-primary motion-safe:animate-pulse" : "bg-muted-foreground/50"}`}/>
