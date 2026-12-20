@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { clearQueriesForIdentityChange } from "./auth-cache";
+import { clearQueriesForIdentityChange, shouldRefreshRouterAfterAuthChange } from "./auth-cache";
 
 describe("identity query cache isolation", () => {
   it("clears in-memory user data on sign-out and identity switch", () => {
@@ -21,5 +21,13 @@ describe("identity query cache isolation", () => {
     expect(clearQueriesForIdentityChange(client, "user-a", "user-a", "TOKEN_REFRESHED")).toBe(false);
     expect(client.getQueryData(["customers"])).toEqual([{ id: "private" }]);
     client.clear();
+  });
+
+  it("keeps an active auth transition from being invalidated twice", () => {
+    expect(shouldRefreshRouterAfterAuthChange("SIGNED_IN", true, "/auth")).toBe(false);
+    expect(shouldRefreshRouterAfterAuthChange("SIGNED_IN", true, "/auth/callback")).toBe(false);
+    expect(shouldRefreshRouterAfterAuthChange("SIGNED_IN", true, "/panel")).toBe(true);
+    expect(shouldRefreshRouterAfterAuthChange("SIGNED_OUT", true, "/panel")).toBe(true);
+    expect(shouldRefreshRouterAfterAuthChange("TOKEN_REFRESHED", false, "/panel")).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { PwaUpdateButton } from "@/components/app/PwaUpdateButton";
 import { supabase } from "@/integrations/supabase/client";
 import { initializeOffline } from "@/lib/pwa";
-import { clearQueriesForIdentityChange } from "@/lib/auth-cache";
+import { clearQueriesForIdentityChange, shouldRefreshRouterAfterAuthChange } from "@/lib/auth-cache";
 import { markUserActivity } from "@/lib/auth-activity";
 import { clearClientStorage } from "@/lib/security/appGuard";
 import { LanguageProvider } from "@/lib/language";
@@ -228,6 +228,7 @@ function RootComponent() {
       if (!identityChanged && event !== "SIGNED_OUT") return;
       clearQueriesForIdentityChange(queryClient, currentUserId, nextUserId, event);
       currentUserId = nextUserId;
+      if (!shouldRefreshRouterAfterAuthChange(event, identityChanged, router.state.location.pathname)) return;
       window.clearTimeout(invalidateTimer);
       invalidateTimer = window.setTimeout(() => {
         void router.invalidate();

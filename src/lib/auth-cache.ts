@@ -8,3 +8,9 @@ export function clearQueriesForIdentityChange(queryClient: QueryClient, previous
   }
   return false;
 }
+
+export function shouldRefreshRouterAfterAuthChange(event: string, identityChanged: boolean, pathname: string) {
+  if (event === "SIGNED_OUT") return true;
+  if (!identityChanged) return false;
+  return !(event === "SIGNED_IN" && pathname.startsWith("/auth"));
+}
