@@ -44,6 +44,7 @@ function readAuthTrace(): AuthTraceRow[] {
   } catch { return []; }
 }
 import { saveFile } from "@/lib/file-transfer";
+import { exportPersonalPdf } from "@/lib/personal-data-pdf";
 export const Route = createFileRoute("/_authenticated/ayarlar")({
   head: () => pageHead("Ayarlar", "Ekip, mesaj şablonları ve cihaz güvenliği."),
   component: Settings,
@@ -52,22 +53,9 @@ async function exportPersonalData(payload: Record<string, unknown>, format: "jso
   try {
     const json = JSON.stringify(payload, null, 2);
     if (json.length > 20_000_000) throw new Error("Dışa aktarma 20 MB sınırını aşıyor. Verileri bölümler halinde indirin.");
-    let blob: Blob;
-    if (format === "json") blob = new Blob([json], { type: "application/json;charset=utf-8" });
-    else {
-      const { jsPDF } = await import("jspdf");
-      const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
-      pdf.setFont("courier", "normal");
-      const lines = pdf.splitTextToSize(json, 185) as string[];
-      let y = 12;
-      for (const line of lines) {
-        if (y > 284) { pdf.addPage(); y = 12; }
-        pdf.text(line, 12, y, { maxWidth: 185 });
-        y += 4;
-      }
-      blob = pdf.output("blob");
-    }
-    await saveFile(blob, `yevmiye-verilerim-${new Date().toISOString().slice(0, 10)}.${format}`);
+    const fileName = `yevmiye-verilerim-${new Date().toISOString().slice(0, 10)}.${format}`;
+    if (format === "json") await saveFile(new Blob([json], { type: "application/json;charset=utf-8" }), fileName, true);
+    else await exportPersonalPdf(payload, fileName);
     toast.success("Veri dışa aktarma indirildi.");
   } catch (error) { toast.error(error instanceof Error ? error.message : "Veriler dışa aktarılamadı."); }
 }
