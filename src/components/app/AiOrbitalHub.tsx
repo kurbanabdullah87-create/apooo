@@ -193,7 +193,7 @@ export function AiOrbitalHub() {
           try { code = String((await context.clone().json() as { error?: string }).error ?? code); } catch { /* Keep the generic provider code. */ }
         }
         setGeminiMode(false);
-        const text = code === "daily_limit" ? "Bugünlük AI hakkın doldu; yerel mod açık." : code === "rate_limited" ? "AI isteği çok sık gönderildi; biraz sonra yeniden deneyin. Yerel mod açık." : code === "consent_required" ? "Gemini izniniz etkin değil; yerel mod açık." : "Gemini şu anda kullanılamıyor; yerel mod açık.";
+        const text = code === "ai_not_configured" ? "Yapay zekâ şu an yapılandırılmamış; yerel mod açık." : code === "daily_limit" ? "Bugünlük AI hakkın doldu; yerel mod açık." : code === "rate_limited" ? "AI isteği çok sık gönderildi; biraz sonra yeniden deneyin. Yerel mod açık." : code === "consent_required" ? "Gemini izniniz etkin değil; yerel mod açık." : "Gemini şu anda kullanılamıyor; yerel mod açık.";
         setMessages((current) => [...current, { id: Date.now(), role: "assistant", text }]);
       }).finally(() => { setPending(null); pendingMode.current = "local"; startedRequest.current = null; });
       return;

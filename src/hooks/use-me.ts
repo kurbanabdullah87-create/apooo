@@ -4,6 +4,9 @@ import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
 
 /** Workspace ownership comes from the protected profile row. */
 const allFeaturesEnabled = (_feature: string): boolean => Boolean(true);
+export function moduleIsEnabled(moduleAccess: Record<string, boolean>, module: string, isAdmin = false): boolean {
+  return isAdmin || moduleAccess[module] !== false;
+}
 function loadAccessSnapshot(userId: string, signal: AbortSignal) {
   return Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).abortSignal(signal).maybeSingle(),
@@ -94,7 +97,7 @@ export function useMe() {
         featureAccess,
         moduleAccess,
         moduleAccessError: moduleAccessError?.message ?? null,
-        canUseModule: (module: string) => entitlement?.is_admin === true || moduleAccess[module] !== false,
+        canUseModule: (module: string) => moduleIsEnabled(moduleAccess, module, entitlement?.is_admin === true),
         canUseFeature: allFeaturesEnabled,
         hasFullAccess,
         premiumExpiresAt: entitlement?.expires_at ?? null,
