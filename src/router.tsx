@@ -3,9 +3,6 @@ import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { AppLoadingState } from "@/components/app/AppLoadingState";
 
-let authSessionActive = false;
-export const setRouterAuthState = (active: boolean) => { authSessionActive = active; };
-
 const createAppRouter = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -27,13 +24,10 @@ const createAppRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    defaultViewTransition: { types: ({ fromLocation, toLocation }) => {
-      const fromAuth = fromLocation?.pathname.startsWith("/auth") ?? true;
-      const toAuth = toLocation.pathname.startsWith("/auth");
-      return authSessionActive && !fromAuth && !toAuth ? ["authenticated"] : false;
-    } },
+    defaultViewTransition: false,
     defaultPreloadStaleTime: 0,
-    defaultPendingMs: 400,
+    defaultPendingMs: 120,
+    defaultPendingMinMs: 250,
     defaultPendingComponent: AppLoadingState,
   });
 

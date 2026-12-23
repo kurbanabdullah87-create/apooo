@@ -20,7 +20,6 @@ import { clearQueriesForIdentityChange, shouldRefreshRouterAfterAuthChange } fro
 import { markUserActivity } from "@/lib/auth-activity";
 import { clearClientStorage } from "@/lib/security/appGuard";
 import { LanguageProvider } from "@/lib/language";
-import { setRouterAuthState } from "@/router";
 import { shouldReloadAfterChunkFailure } from "@/lib/chunk-recovery";
 
 function saveAuthTrace(event: string, hasUser: boolean) {
@@ -217,7 +216,6 @@ function RootComponent() {
     let currentUserId: string | null | undefined;
     let invalidateTimer = 0;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      setRouterAuthState(Boolean(session?.user));
       saveAuthTrace(event, Boolean(session?.user));
       if (event === "INITIAL_SESSION") {
         currentUserId = session?.user.id ?? null;

@@ -326,7 +326,7 @@ html, body { background-color: var(--background); overscroll-behavior-y: none; }
 
 @keyframes shimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
 @keyframes slide-up-fade { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes page-enter { from { opacity: .78; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes page-enter { from { opacity: .96; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes cash-lock-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @keyframes cash-lock-state { from { opacity: .45; transform: rotate(-12deg) scale(.88); } to { opacity: 1; transform: rotate(0) scale(1); } }
 .animate-screen { animation: page-enter 200ms ease-out both; }
@@ -874,7 +874,7 @@ html.no-animations .app-loading-stage::before, html.no-animations .app-loading-s
 body[data-route] { --page-accent: var(--primary); }
 body[data-route] main .app-page-enter {
   --module-border: color-mix(in oklch, var(--page-accent, var(--primary)) 18%, var(--border));
-  animation: none;
+  animation: page-enter 180ms ease-out both;
 }
 body[data-route] main .app-page-enter :is(h1, h2, h3) { text-wrap: pretty; }
 body[data-route] main .app-page-enter h1 { letter-spacing: -.035em; }
@@ -1121,7 +1121,6 @@ svg.lucide { stroke-width: 1.75; }
 .app-workspace [data-status-pill], .app-workspace .status-pill { display: inline-flex; align-items: center; gap: .375rem; }
 .app-workspace .chart-card-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .app-workspace .chart-card-header > button { display: inline-flex; width: 2rem; height: 2rem; flex: 0 0 2rem; align-items: center; justify-content: center; border-radius: 999px; }
-.app-workspace .scroll-edge-mask { mask-image: linear-gradient(to bottom, transparent, #000 1rem, #000 calc(100% - 1rem), transparent); }
 body, header.sticky.top-0, .app-workspace .border.bg-card, .app-workspace input, .app-workspace textarea, .app-workspace select { transition: color 280ms ease, background-color 280ms ease, border-color 280ms ease, box-shadow 180ms ease; }
 @media (prefers-reduced-motion: reduce) {
   .app-workspace [role="tablist"] > [role="tab"], .app-workspace [role="tablist"] > [role="tab"]::after,
@@ -1198,7 +1197,6 @@ html[data-motion="full"] body[data-route] main > :nth-child(6) { animation-delay
 @media (prefers-reduced-motion: reduce) { .app-empty-enter, .ai-chat-message, .ai-message-action, .ai-thinking-bars i, .today-job-alert, .goal-progress-card.is-complete::after, .customer-sort-enter, .plan-upgrade-glow::before, .voice-note-wave i, .voice-note-dot { animation: none !important; } }
 
 /* 001–050 requested motion details */
-@view-transition { navigation: auto; }
 .app-search-panel { transform-origin: center top; animation: app-search-open 160ms ease-out both; }
 @keyframes app-search-open { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
 .speed-dial-item { animation: speed-dial-open 280ms cubic-bezier(.16,1.2,.3,1) both; }
@@ -1215,20 +1213,18 @@ html[data-motion="full"] body[data-route] main > :nth-child(6) { animation-delay
 .toaster [data-sonner-toast]::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: 0 0 1rem 1rem; background: linear-gradient(90deg,var(--primary),color-mix(in oklch,var(--primary) 30%,transparent)); content: ""; transform: scaleX(0); transform-origin: left; animation: toast-progress 4s linear both; }
 @keyframes toast-enter-spring { from { opacity: 0; transform: translate3d(12px,8px,0) scale(.97); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
 @keyframes toast-progress { to { transform: scaleX(1); } }
-.app-workspace :is([class*="bg-"],[class*="text-"],[class*="border-"]) { transition: color 280ms ease, background-color 280ms ease, border-color 280ms ease, box-shadow 280ms ease; }
 .tabs-slider { position: relative; }
 .tabs-sliding-underline { position: absolute; z-index: 2; bottom: 0; left: var(--tabs-indicator-left, 0px); width: var(--tabs-indicator-width, 0px); height: 2px; border-radius: 999px; background: var(--primary); pointer-events: none; transition: left 220ms ease, width 220ms ease; }
 .app-workspace [role="tablist"] > [role="tab"]::after { display: none; }
-.scroll-edge-mask { mask-image: linear-gradient(to bottom, transparent 0, #000 1rem, #000 calc(100% - 1rem), transparent 100%); }
-.app-workspace :is([class*="overflow-auto"],[class*="overflow-y-auto"]):has(> table, > ul, > ol, > [role="grid"]) { mask-image: linear-gradient(to bottom, transparent 0, #000 1rem, #000 calc(100% - 1rem), transparent 100%); }
-@supports (animation-timeline: scroll()) {
-  .scroll-edge-mask { animation: scroll-edge-mask 1s linear both; animation-timeline: scroll(self block); }
-  .app-workspace :is([class*="overflow-auto"],[class*="overflow-y-auto"]):has(> table, > ul, > ol, > [role="grid"]) { animation: scroll-edge-mask 1s linear both; animation-timeline: scroll(self block); }
+@media (min-width: 1024px) {
+ @supports (animation-timeline: scroll()) {
+  .scroll-edge-mask { mask-image: linear-gradient(to bottom, transparent 0, #000 1rem, #000 calc(100% - 1rem), transparent 100%); animation: scroll-edge-mask 1s linear both; animation-timeline: scroll(self block); }
   @keyframes scroll-edge-mask {
     0% { mask-image: linear-gradient(to bottom,#000 0,#000 100%); }
     50% { mask-image: linear-gradient(to bottom,transparent 0,#000 1rem,#000 calc(100% - 1rem),transparent 100%); }
     100% { mask-image: linear-gradient(to bottom,transparent 0,#000 1rem,#000 100%); }
   }
+ }
 }
 .ai-prompt-chip:hover { border-color: transparent; background: linear-gradient(var(--background),var(--background)) padding-box, linear-gradient(110deg,#54d6ad,#8b9dff,#d78b98) border-box; box-shadow: 0 0 0 1px rgb(84 214 173 / .14); }
 .ai-status-dot { display: inline-block; width: 8px; height: 8px; flex: none; border-radius: 50%; background: #15803d; }
@@ -1242,7 +1238,7 @@ html[data-motion="full"] body[data-route] main > :nth-child(6) { animation-delay
 @keyframes voice-recording-ring { from { opacity: .65; transform: scale(.88); } to { opacity: 0; transform: scale(1.32); } }
 @keyframes voice-cancel-hint { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(root), .app-search-panel, .speed-dial-item, .location-pin-bounce, .location-radar,
+  .app-search-panel, .speed-dial-item, .location-pin-bounce, .location-radar,
   .toaster [data-sonner-toast], .toaster [data-sonner-toast]::after, .ai-orbit-indicator i,
   .voice-command-recording, .voice-command-recording::after, .voice-command-cancel-hint, .daily-tip-word, .swipe-row-nudge, .customer-phone-valid, .isler-card-transition, .job-status-icon, .job-complete-check path { animation: none !important; transition: none !important; }
   .checklist-label::after { transition: none !important; }

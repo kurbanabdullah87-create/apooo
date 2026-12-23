@@ -7,7 +7,6 @@ import { getRouter } from "./router";
 import "./styles.css";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { setRouterAuthState } from "./router";
 import { stopAuthBounce } from "@/lib/auth-bounce";
 
 const router = getRouter();
@@ -19,12 +18,10 @@ window.addEventListener("saha-auth-deeplink", (event) => {
         try {
           const { data, error } = await supabase.auth.getUser();
           if (error || !data.user) throw error ?? new Error("Oturum doğrulanamadı");
-          setRouterAuthState(true);
           const { error: profileError } = await supabase.from("profiles").select("id").eq("id", data.user.id).maybeSingle();
           if (profileError) throw profileError;
           await router.navigate({ to: "/panel", replace: true });
         } catch {
-          setRouterAuthState(false);
           stopAuthBounce();
           toast.error("Oturum doğrulanamadı. Yeniden giriş yapın.");
           await router.navigate({ to: "/auth", replace: true });
@@ -33,7 +30,6 @@ window.addEventListener("saha-auth-deeplink", (event) => {
       return;
     }
     if (detail.type === "oauth-error") {
-      setRouterAuthState(false);
       stopAuthBounce();
       toast.error(detail.message || "Google girişi tamamlanamadı.");
       void router.navigate({ to: "/auth", replace: true });

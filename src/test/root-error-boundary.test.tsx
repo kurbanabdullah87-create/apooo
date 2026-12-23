@@ -1,6 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-vi.mock("@/router", () => ({ setRouterAuthState: vi.fn() }));
 import { RuntimeErrorBoundary } from "@/routes/__root";
 
 function FailingChild(): never {
