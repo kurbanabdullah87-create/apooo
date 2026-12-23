@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { AppLoadingState } from "@/components/app/AppLoadingState";
+import { recordNavigationTiming } from "@/lib/navigation-timing";
 
 const createAppRouter = () => {
   const queryClient = new QueryClient({
@@ -31,6 +32,17 @@ const createAppRouter = () => {
     defaultPendingComponent: AppLoadingState,
   });
 
+  if (typeof window !== "undefined") {
+    let startedAt: number | undefined;
+    router.subscribe("onBeforeNavigate", () => {
+      startedAt = window.performance.now();
+    });
+    router.subscribe("onResolved", () => {
+      if (startedAt === undefined) return;
+      recordNavigationTiming(window.performance.now() - startedAt);
+      startedAt = undefined;
+    });
+  }
   return router;
 };
 

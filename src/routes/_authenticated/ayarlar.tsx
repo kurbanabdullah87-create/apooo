@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { IbanInput } from "@/components/app/IbanInput";
 import { Textarea } from "@/components/ui/textarea";
 import { InstallButton } from "@/components/app/InstallButton";
+import { DiagnosticReport } from "@/components/app/DiagnosticReport";
 import { useMe } from "@/hooks/use-me";
 import { APP_NAME } from "@/config/app";
 import { clearClientStorage, userCacheKey } from "@/lib/security/appGuard";
@@ -431,6 +432,7 @@ function Settings() {
         <LogOut />
         Çıkış yap
       </Button>
+      <DiagnosticReport />
     </div>
   );
 }
