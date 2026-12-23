@@ -34,6 +34,7 @@ import { photo, pdf } from "./files";
 import { journal } from "./local";
 import type { Entry } from "./archive";
 import { Reports } from "./Reports";
+import { AdvancedReports } from "./AdvancedReports";
 import { closest, measure, parseMarks } from "./points";
 import { Drawing } from "./Drawing";
 import "./studio.css";
@@ -41,6 +42,11 @@ import "./studio.css";
 import { Receive, Transfer } from "./RecordTransfer";
 import { ShareManager } from "./ShareManager";
 const other = [
+  [151, "Müşteri güven skoru", "Customer payment score"],
+  [152, "Tahsilat tahmini", "Collection estimate"],
+  [53, "Teklif kazanma oranı", "Offer conversion"],
+  [58, "Mevsimsel plan", "Seasonal planning"],
+  [59, "Malzeme fiyat geçmişi", "Material price history"],
   [6, "Müşteri portalı", "Customer portal"],
   [21, "İş yoğunluğu", "Workload"],
   [33, "Fişten gider taslağı", "Receipt to expense"],
@@ -119,7 +125,9 @@ function Workspace({ scope, id, en }: { scope: string; id: number; en: boolean }
         <h1>{title ?? (en ? "Field workshop" : "Saha atölyesi")}</h1>
       </div>
       {id === 11 && <ShareManager survey en={en} />}
-      {id === 33 ? (
+      {[151, 152, 53, 58, 59].includes(id) ? (
+        <AdvancedReports id={id} en={en} />
+      ) : id === 33 ? (
         <AssistantPhotoTools />
       ) : id === 6 ? (
         <ShareManager survey={false} en={en} />
@@ -218,7 +226,7 @@ function Editor({
   const me = useMe();
   const get = (n: number) => values[fields[n]!] ?? "";
   const out = result(tool, values),
-    unit = id === 4 ? tool.unit : (tool.unit.split("/")[en ? 1 : 0] ?? tool.unit);
+    unit = [4, 56].includes(id) ? tool.unit : (tool.unit.split("/")[en ? 1 : 0] ?? tool.unit);
   const live = rows.filter((r) => !r.is_deleted),
     list = rows.filter(
       (r) =>
@@ -501,7 +509,7 @@ function Editor({
             </Button>
           </div>
         )}
-        {[1, 7, 9, 10, 22, 23, 30, 31, 51].includes(id) && (
+        {[1, 7, 9, 10, 22, 23, 30, 31, 51, 66, 85].includes(id) && (
           <>
             <input
               key={reset}
@@ -542,7 +550,7 @@ function Editor({
             {after && <img src={after} alt={en ? "After" : "Sonra"} />}
           </label>
         )}
-        {[1, 23].includes(id) &&
+        {[1, 23, 66].includes(id) &&
           (previewInk && ink ? (
             <>
               <img alt="İmza" src={ink} />
@@ -586,6 +594,21 @@ function Editor({
               </Button>
             ))}
           </div>
+        )}
+        {id === 96 && (
+          <p>
+            {en
+              ? "Nominal projection using your assumed return. Inflation, fees and state contribution excluded."
+              : "Girdiğiniz getiri varsayımıyla nominal hesap. Enflasyon, ücret ve devlet katkısı hesaba katılmaz."}
+          </p>
+        )}
+        {id === 62 && out !== null && (
+          <output>
+            {en ? "Other partner" : "Diğer ortak"} · {number(+get(0) - +get(1) - out)} ₺
+          </output>
+        )}
+        {id === 98 && out !== null && out > 0 && (
+          <p role="status">{en ? "Stock below minimum" : "Stok asgari miktarın altında"}</p>
         )}
         {id === 5 && out !== null && +get(0) > 0 && (
           <label>

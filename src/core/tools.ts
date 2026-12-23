@@ -1,3 +1,4 @@
+import { advancedTools } from "./advanced";
 export type Values = Record<string, string>;
 export type Tool = {
   id: number;
@@ -20,6 +21,7 @@ function tool(
 }
 // A leading # denotes a quantity, % a percentage, @ a date and ? a checkbox.
 export const tools = [
+  ...advancedTools,
   tool(
     1,
     "İSG saha kontrolü",
@@ -258,6 +260,8 @@ export function result(tool: Tool, values: Values) {
     (tool.id === 41 && (!Number.isInteger(n[0]) || !n[0] || n[0] > 24))
   )
     return null;
+  if (tool.id === 61 && (!Number.isInteger(n[1]) || n[1]! < 1 || n[2]! > n[0]!)) return null;
+  if (tool.id === 94 && n[2]! > n[1]!) return null;
   const value = tool.calc?.(n) ?? 0;
   return Number.isFinite(value * 100) ? Math.round(value * 100) / 100 : null;
 }
