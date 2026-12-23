@@ -218,6 +218,12 @@ export function JobFormBody({
           )}
           <h3 className="pt-1 text-sm font-semibold">2 · İş bilgileri</h3>
           <RecordFields fields={jobFields(customers, members)} value={form} onChange={onChange} />
+          <div className="space-y-2 rounded-xl border bg-muted/20 p-2">
+            <p className="text-xs text-muted-foreground">İş tarihi kısayolları</p>
+            <DateQuickChoices onChange={(date) => onChange({ ...form, date })} />
+            <p className="text-xs text-muted-foreground">İş bedeline ekle</p>
+            <AmountQuickChoices value={Number(form.price ?? 0)} onChange={(price) => onChange({ ...form, price })} />
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2"><Label htmlFor="job-urgency">Aciliyet</Label><select id="job-urgency" className="h-11 w-full rounded-md border bg-secondary px-3 text-sm" value={String(form.urgency ?? "normal")} onChange={(event) => onChange({ ...form, urgency: event.target.value })}><option value="normal">Normal</option><option value="urgent">Acil</option><option value="critical">Çok acil</option></select></div>
             <div className="space-y-2"><Label htmlFor="job-customer-importance">Müşteri önemi</Label><select id="job-customer-importance" className="h-11 w-full rounded-md border bg-secondary px-3 text-sm" value={String(form.customer_importance ?? "normal")} onChange={(event) => onChange({ ...form, customer_importance: event.target.value })}><option value="normal">Standart</option><option value="important">Önemli</option><option value="strategic">Öncelikli müşteri</option></select></div>
@@ -235,3 +241,4 @@ export function JobFormBody({
     </>
   );
 }
+import { AmountQuickChoices, DateQuickChoices } from "@/components/app/QuickFieldChoices";

@@ -37,3 +37,7 @@ PRIMARY DIRECTIVE: Execute tasks with maximum precision and absolute minimum inp
 ## 5. SINGLE-PASS EXECUTION & ANTI-LOOP CIRCUIT BREAKER
 - **Act Immediately:** Identify the root cause and apply the optimal production fix in a single pass. Never list multiple options or ask confirmation questions unless performing irreversible destructive actions (`DROP TABLE`, `DELETE` without `WHERE`, `rm -rf`, `git push --force`).
 - **2-Strike Error Stop:** If a command, migration, or build fails twice with the same error, **STOP IMMEDIATELY**. Do not enter a trial-and-error loop burning tokens. Output the exact 1-line error message in Turkish and wait for user direction.
+
+
+## Yayın tercihi
+Kullanıcı, yetkilendirdiği değişikliklerin doğrulandıktan sonra GitHub ve Vercel üzerinden doğrudan canlıya yayımlanmasını tercih eder. Supabase değişikliklerini yalnızca özellik gerektiriyorsa uygula. Yayın sonucunu doğrula ve tamamlanmayan işleri açıkça bildir. Bu tercih geçerli güvenlik sınırlarını veya gerekli onayları geçersiz kılmaz.

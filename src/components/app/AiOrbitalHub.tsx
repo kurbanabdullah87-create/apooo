@@ -15,10 +15,20 @@ import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
 import { supabase } from "@/integrations/supabase/client";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { findSensitiveText } from "@/lib/security/sensitiveText";
+import { classifyCommand, completionReport, normalizeCommand, similarJobEstimate, type AssistantScope } from "@/lib/assistant-planning";
+import { AssistantOrbit } from "@/components/app/AssistantOrbit";
+import { AssistantAnswer, AssistantSpectrum, AssistantSteps, DraftPreview, ReadAnswer, WorkflowChecklist, useKeyboardInset } from "@/components/app/AssistantActivity";
+import { AssistantPhotoTools } from "@/components/app/AssistantPhotoTools";
+import { AssistantRoutines } from "@/components/app/AssistantRoutines";
+import { complaintFlags, costImpact, notificationTime, repairDecision, repeatedLocations, seasonalCounts, similarNames, symptomChecklist, taskLines, warrantyFields } from "@/lib/assistant-routines";
+import { cashStress, contractGaps, duplicateAmounts, historyEstimate, materialSuggestions, messageDraft, priorityJobs, searchNotes } from "@/lib/assistant-insights";
+import { availableSlot, checklistForWork, materialDeviation, quoteScenarios, summarizeNote, translatedTemplate } from "@/lib/assistant-utilities";
+import { jobWindow } from "@/lib/work";
+import "./assistant-orbit.css";
 
-type Scope = "work" | "customers" | "finance" | "debt" | "equipment" | "attendance";
+type Scope = AssistantScope;
 type HubTab = { id: Scope; label: string; icon: typeof BriefcaseBusiness; route: string; summary: string; prompts: string[] };
-type ChatMessage = { id: number; role: "user" | "assistant"; text: string; scope?: Scope; action?: { label: string; route: string; event?: string } };
+type ChatMessage = { id: number; role: "user" | "assistant"; text: string; scope?: Scope; source?: "local" | "estimate" | "cloud"; action?: { label: string; route: string; event?: string } };
 type Recognition = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((event: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start(): void; stop(): void };
 type RecognitionCtor = new () => Recognition;
 
@@ -31,18 +41,13 @@ const TABS: HubTab[] = [
   { id: "attendance", label: "Puantaj & Randevu", icon: CalendarDays, route: "/puantaj", summary: "Puantaj kayıtlarını ve yaklaşan randevuları tek noktadan inceleyin.", prompts: ["Bugünkü randevularımı göster", "Bu hafta kaç puantaj kaydı var?", "Yaklaşan randevuları özetle", "Puantaj sayfasını aç"] },
 ];
 
-const normalize = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("ı", "i");
+const normalize = normalizeCommand;
 const monthPrefix = todayISO().slice(0, 7);
 const currentTab = (scope: Scope) => TABS.find((tab) => tab.id === scope) ?? TABS[0]!;
 
 
 function classify(question: string): Scope {
-  const q = normalize(question);
-  if (/makine|ekipman|bakim/.test(q)) return "equipment";
-  if (/puantaj|randevu|takvim/.test(q)) return "attendance";
-  if (/borc|taksit|alacak|alacag|bakiye|cari|musteri|tahsilat/.test(q)) return /borc|taksit|alacak|alacag/.test(q) ? "debt" : "customers";
-  if (/gider|kasa|gelir|kar|finans|harcama|rapor/.test(q)) return "finance";
-  return "work";
+  return classifyCommand(question);
 }
 
 function replyFor(scope: Scope, question: string, data: {
@@ -51,6 +56,125 @@ function replyFor(scope: Scope, question: string, data: {
 }): ChatMessage["action"] extends never ? never : { text: string; action?: ChatMessage["action"] } {
   const q = normalize(question);
   const action = (label: string, route: string, event?: string): { action: ChatMessage["action"] } => ({ action: { label, route, ...(event ? { event } : {}) } });
+  const jobs = data.jobs.map(({ payload }) => payload);
+  if (/semptom|belirti kontrol/.test(q)) return { text: `Kontrol listesi\n${symptomChecklist(question).map((item) => `• ${item}`).join("\n")}` };
+  if (/bildirim erteleme/.test(q)) {
+    const time = notificationTime(new Date(), 22, 8, /yogun|mesgul/.test(q));
+    return { text: `22.00–08.00 sessiz saat ve yoğunlukta 30 dakika erteleme varsayımıyla önerilen zaman ${time?.toLocaleString("tr-TR") ?? "hesaplanamadı"}.` };
+  }
+  if (/mevsimsel yogunluk/.test(q)) {
+    const counts = seasonalCounts(jobs);
+    return { text: `Kayıtların aylara göre dağılımı\n${counts.map((n, i) => `${i + 1}. ay · ${n}`).join("\n")}` };
+  }
+  if (/maliyet artisi|tarife etki/.test(q)) {
+    const values = q.match(/\d+(?:[.,]\d+)?/g)?.map((n) => Number(n.replace(",", "."))) ?? [];
+    const impact = values.length >= 3 ? costImpact(values[0]!, values[1]!, values[2]!) : null;
+    return { text: impact ? `Önce ${formatTL(impact.before)}, sonra ${formatTL(impact.after)}. Fark ${formatTL(impact.difference)}.` : "Miktar, birim maliyet ve artış yüzdesini sırasıyla yazın." };
+  }
+  if (/sikayet analizi|musteri sikayet/.test(q)) {
+    const flags = complaintFlags(question);
+    return { text: flags.length ? `Metindeki olası işaretler: ${flags.join(", ")}. Bağlamı ayrıca inceleyin.` : "Belirgin şikâyet anahtar sözcüğü bulunmadı." };
+  }
+  if (/gorev ayikla|gorev listesi:/.test(q)) {
+    const tasks = taskLines(question.replace(/^.*?:/, ""));
+    return { text: tasks.length ? `Görev taslağı\n${tasks.map((t) => `• ${t.title}${t.date ? ` · ${t.date}` : ""}`).join("\n")}` : "Görevleri metin olarak yazın." };
+  }
+  if (/tekrarlayan ariza/.test(q)) {
+    const groups = repeatedLocations(jobs);
+    return { text: groups.length ? `Aynı adres ve ekipmanla eşleşen ${groups.length} kayıt grubu var. ${groups.slice(0, 5).map((group) => String(group[0]?.address ?? group[0]?.equipment_id ?? "")).join(", ")}. Kayıtların arıza olup olmadığını doğrulayın.` : "Aynı adres ve ekipmanla eşleşen tekrar bulunmadı." };
+  }
+  if (/onarim.*yenileme/.test(q)) {
+    const values = q.match(/\d+(?:[.,]\d+)?/g)?.map((n) => Number(n.replace(",", "."))) ?? [];
+    const years = values.length >= 3 ? repairDecision(values[0]!, values[1]!, values[2]!) : null;
+    return { text: years === null ? "Onarım bedeli, yenileme bedeli ve yıllık tasarrufu sırasıyla yazın." : `Yıllık tasarruf sabit kalırsa ek yenileme bedelinin basit geri dönüş süresi ${years.toFixed(1)} yıl. Diğer maliyetleri ayrıca değerlendirin.` };
+  }
+  if (/garanti.*(?:tarih|kapsam|ayikla)/.test(q)) {
+    const fields = warrantyFields(question);
+    return { text: `Tarihler: ${fields.dates.join(", ") || "Bulunamadı"}\nKapsam ifadeleri: ${fields.coverage.join(" · ") || "Bulunamadı"}` };
+  }
+  if (/mukerrer musteri|benzer musteri/.test(q)) {
+    const groups = similarNames((data.customers ?? []).map((c) => c.name));
+    return { text: groups.length ? `Yazımı eşleşen müşteri adları\n${groups.map((g) => g.join(" · ")).join("\n")}\nBirleştirmeden önce kayıtları inceleyin.` : "Aynı yazıma indirgenen müşteri adı bulunmadı." };
+  }
+  if (/haftalik brifing/.test(q)) {
+    const ranked = priorityJobs(jobs, todayISO());
+    return { text: `Haftalık operasyon özeti\nAçık iş: ${ranked.length}\nÖncelikli işler: ${ranked.slice(0, 5).map(({ row }) => String(row.title ?? "İş")).join(", ") || "Yok"}` };
+  }
+  if (/ozetle:|etiket cikar:/.test(q)) {
+    const result = summarizeNote(question.replace(/^.*?:/, ""));
+    return { text: `Özet: ${result.summary || "Metin yok"}\nEtiketler: ${result.tags.join(", ") || "Yok"}` };
+  }
+  if (/kkd|is oncesi kontrol listesi/.test(q)) return { text: `İş öncesi kontrol listesi\n${checklistForWork(question).map((item) => `• ${item}`).join("\n")}\nListeyi sahaya ve yetkili kişinin talimatlarına göre doğrulayın.` };
+  if (/ekonomik.*premium|teklif senary/.test(q)) {
+    const base = Number(q.match(/\d+(?:[.,]\d+)?/)?.[0]?.replace(",", "."));
+    const scenarios = quoteScenarios(base);
+    return { text: scenarios.length ? `Örnek teklif senaryoları\n${scenarios.map((s) => `${s.label} · ${formatTL(s.price)}`).join("\n")}\nFarklar baz fiyat üzerinden %−10 ve %+20 varsayımıyla hesaplandı.` : "Baz fiyatı yazın. Örnek: Teklif senaryosu 10000 TL." };
+  }
+  if (/bos takvim|bos saat/.test(q)) {
+    const hours = Number(q.match(/(\d+(?:[.,]\d+)?)\s*saat/)?.[1]?.replace(",", ".") ?? 1);
+    const start = new Date(); start.setHours(8, 0, 0, 0);
+    const end = new Date(); end.setHours(18, 0, 0, 0);
+    const slot = availableSlot(Math.max(Date.now(), start.getTime()), end.getTime(), hours * 3600000, jobs.flatMap((row) => { const window = jobWindow(row); return window ? [window] : []; }));
+    return { text: slot ? `Bugün için olası boşluk ${new Date(slot[0]).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}–${new Date(slot[1]).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}. Takvimde doğrulayın.` : "Bugün 08.00–18.00 arasında bu süreye uygun boşluk bulunamadı." };
+  }
+  if (/malzeme sapma/.test(q)) {
+    const nums = q.match(/\d+(?:[.,]\d+)?/g)?.map((n) => Number(n.replace(",", "."))) ?? [];
+    const deviation = nums.length >= 2 ? materialDeviation(nums[0]!, nums[1]!) : null;
+    return { text: deviation === null ? "Gerçekleşen ve beklenen miktarı sırasıyla yazın. Örnek: Malzeme sapma 12 10." : `Gerçekleşen miktarın beklenene göre sapması %${deviation.toFixed(1)}.` };
+  }
+  if (/mesaj.*(ingilizce|arapca)/.test(q)) {
+    const kind = /gecik/.test(q) ? "delay" : /hatirlat/.test(q) ? "reminder" : "approval";
+    return { text: translatedTemplate(kind, /arapca/.test(q) ? "ar" : "en") };
+  }
+  if (/mukerrer|cift islem/.test(q) && scope === "finance") {
+    const duplicates = duplicateAmounts(data.expenses ?? []);
+    return { text: duplicates.length ? `Aynı gün ve tutarda ${duplicates.length} gider grubu bulundu. ${duplicates.slice(0, 5).map((row) => `${row.date} · ${formatTL(row.amount)} · ${row.count} kayıt`).join("; ")}. Kayıtları kontrol edin.` : "Aynı gün ve tutarda yinelenen gider bulunmadı." };
+  }
+  if (/stres testi|nakit akis.*simulasyon/.test(q)) {
+    const drop = Number(q.match(/%\s*(\d+)|(?:\d+)\s*%/)?.[1] ?? q.match(/(\d+)\s*%/)?.[1] ?? 30);
+    const income = (data.transactions ?? []).filter((r) => r.kind === "payment" && r.occurred_on.startsWith(monthPrefix)).reduce((sum, r) => sum + r.amount, 0);
+    const expenses = (data.expenses ?? []).filter((r) => r.occurred_on.startsWith(monthPrefix)).reduce((sum, r) => sum + r.amount, 0);
+    const result = cashStress(income, expenses, drop);
+    return { text: `Bu ayki tahsilat %${Math.min(100, drop)} azalır ve giderler sabit kalırsa tahsilat ${formatTL(result.income)}, net fark ${formatTL(result.net)} olur. Bu bir senaryodur.` };
+  }
+  if (/is oncelik/.test(q)) {
+    const ranked = priorityJobs(jobs, todayISO()).slice(0, 5);
+    return { text: ranked.length ? `Öncelik sırası\n${ranked.map(({ row, date }, i) => `${i + 1}. ${String(row.title ?? "İş")} · ${date || "Tarih yok"}`).join("\n")}` : "Açık iş bulunamadı." };
+  }
+  if (/malzeme listesi/.test(q)) {
+    const items = materialSuggestions(question);
+    return { text: items.length ? `Önerilen malzemeler\n${items.map((item) => `• ${item}`).join("\n")}\nMiktarları ve uygunluğu sahada doğrulayın.` : "Malzeme önerisi için iş türünü yazın. Örnek: Boya işi malzeme listesi." };
+  }
+  if (/is suresi|bakim periyodu/.test(q)) {
+    const estimate = historyEstimate(jobs);
+    return { text: `Tamamlanan ${estimate.samples} iş üzerinden ortanca süre ${estimate.hours === null ? "hesaplanamadı" : `${estimate.hours} saat`}. Kayıtlar arası ortanca süre ${estimate.interval === null ? "hesaplanamadı" : `${estimate.interval} gün`}. Belirli müşteri ve iş türü için kayıtları ayrıca kontrol edin.` };
+  }
+  if (/notlarda ara/.test(q)) {
+    const found = searchNotes(question.replace(/notlarda ara/i, ""), jobs);
+    return { text: found.length ? `Eşleşen iş notları\n${found.map((row) => `• ${String(row.title ?? "İş")} · ${String(row.notes ?? "").slice(0, 160)}`).join("\n")}` : "Eşleşen iş notu bulunamadı." };
+  }
+  if (/musteri mesaj|mesaj taslagi/.test(q)) {
+    const kind = /gecik/.test(q) ? "delay" : /hatirlat/.test(q) ? "reminder" : "approval";
+    return { text: messageDraft(kind, "") };
+  }
+  if (/sozlesme.*kontrol|sozlesme.*eksik/.test(q)) {
+    const missing = contractGaps(question);
+    return { text: `Metinde aranacak başlıklar: ${missing.length ? missing.join(", ") : "Fiyat, süre ve kapsam ifadeleri bulundu"}. Tam metni ve koşulları ayrıca inceleyin.` };
+  }
+  if (/tamamlama raporu|is raporu|rapor olustur/.test(q)) {
+    const report = completionReport(question);
+    return { text: report.notes.length && !/^(tamamlama raporu|is raporu|rapor olustur)\s*$/.test(q)
+      ? `Tamamlama raporu taslağı\nYapılan işler: ${report.completed.join("; ") || "Belirtilmedi"}\nTakip: ${report.followUp.join("; ") || "Belirtilmedi"}\nNotlar: ${report.notes.join("; ")}\nTaslağı kontrol ederek ilgili iş kaydına ekleyin.`
+      : "Rapor için yapılan işi ve kalan işleri yazın. Örnek: İş raporu: Kontrol tamamlandı. Parça değişimi gerekli." };
+  }
+  if (/benzer.*(?:fiyat|teklif)|(?:fiyat|teklif).*tahmin/.test(q)) {
+    const title = q.replace(/benzer|islerden|isler|icin|fiyat|teklif|tahmin|araligi|hesapla/g, " ").trim();
+    const estimate = similarJobEstimate(title, data.jobs.map(({ payload }) => ({ status: payload.status, title: payload.title, price: payload.price })));
+    return { text: estimate ? `${estimate.count} benzer tamamlanmış işe göre fiyat aralığı ${formatTL(estimate.low)}–${formatTL(estimate.high)}. Bu geçmiş kayıtlara dayalı tahmindir.` : "Tahmin için en az üç benzer tamamlanmış ve fiyatı kayıtlı iş gerekli. İş türünü de yazarak yeniden deneyin." };
+  }
+  if (/randevu.*checklist|checklist.*malzeme/.test(q)) {
+    return { text: "İş akışı taslağı\n1. İş ve randevu bilgilerini belirleyin.\n2. Kontrol listesini hazırlayın.\n3. Malzeme listesini doğrulayın.\n4. İş formunu kontrol edip kaydedin. Henüz kayıt oluşturulmadı.", ...action("İş formunu aç", "/isler", "saha-request-job-form") };
+  }
   if (/yeni is|is kaydi olustur|is ekle/.test(q)) {
     const draft = parseVoiceJob(question, data.customers ?? []);
     const details = [draft.customer?.name ? `müşteri ${draft.customer.name}` : "müşteri seçilmedi", draft.plannedHours ? `${draft.plannedHours} saat` : "süre belirtilmedi", draft.price ? formatTL(draft.price) : "ücret belirtilmedi"].join(" · ");
@@ -88,8 +212,8 @@ function replyFor(scope: Scope, question: string, data: {
     return { text: `Bu ay ${money(incoming)} tutarında iş/cari kaydı, ${money(collected)} tahsilat ve ${money(spent)} gider var. Tahsilat eksi gider: ${money(collected - spent)}. Bu rakamlar kayıtlı hareketlerin toplamıdır.` };
   }
   if (scope === "equipment") {
-    const list = data.equipment.map((row) => ({ row, status: maintenanceStatus(row.payload) })).filter((item) => item.status.level === "warn" || item.status.level === "over");
-    return { text: `${data.equipment.length} ekipman kaydı var. ${list.length} ekipmanda bakım zamanı yaklaşmış veya geçmiş görünüyor.${list.length ? ` Kontrol edilmesi gerekenler: ${list.slice(0, 5).map((item) => String(item.row.payload.name ?? "Adsız ekipman")).join(", ")}.` : ""}` };
+    const list = data.equipment.map((row) => ({ row, status: maintenanceStatus(row.payload) })).filter((item) => item.status.level === "warn" || item.status.level === "over").sort((a, b) => b.status.ratio - a.status.ratio);
+    return { text: `${data.equipment.length} ekipman kaydı var. ${list.length} ekipmanda bakım zamanı yaklaşmış veya geçmiş görünüyor.${list.length ? ` Bakım aralığına göre öncelik: ${list.slice(0, 5).map((item) => `${String(item.row.payload.name ?? "Adsız ekipman")} (%${Math.round(item.status.ratio * 100)})`).join(", ")}.` : ""}` };
   }
   const upcoming = data.appointments.filter((row) => String(row.payload.date ?? "") >= todayISO()).sort((a, b) => String(a.payload.date).localeCompare(String(b.payload.date)));
   return { text: `Bu hafta ${data.attendance.filter((row) => String(row.payload.date ?? "").slice(0, 10) >= todayISO()).length} puantaj kaydı var. ${upcoming.length} yaklaşan randevu kaydı buldum.${upcoming.length ? ` İlk randevu: ${String(upcoming[0]!.payload.date)}${upcoming[0]!.payload.title ? ` · ${String(upcoming[0]!.payload.title)}` : ""}.` : ""}` };
@@ -112,6 +236,13 @@ function metricsFor(scope: Scope, data: {
 }
 
 export function AiOrbitalHub() {
+  const keyboardInset = useKeyboardInset();
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update); window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
   const me = useMe();
   const business = useBusinessProfile();
   const members = useMembers();
@@ -186,25 +317,27 @@ export function AiOrbitalHub() {
       startedRequest.current = pending;
       void supabase.functions.invoke("gemini-assistant", { body: { message: "Bu anonim sayısal özeti kısa ve anlaşılır biçimde açıkla.", scope, context: metricsFor(scope, data) } }).then(({ data: result, error }) => {
         if (error || typeof result?.answer !== "string") throw error ?? new Error("empty_ai_response");
-        setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: result.answer.slice(0, 5000), scope }]);
+        setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: result.answer.slice(0, 5000), scope, source: "cloud" }]);
       }).catch(async (cause: unknown) => {
         const context = cause && typeof cause === "object" && "context" in cause ? cause.context : null;
         let code = "provider_unavailable";
         if (context instanceof Response) {
+          if (context.status === 404) code = "provider_not_found";
+          if (context.status === 503) code = "provider_unavailable";
           try { code = String((await context.clone().json() as { error?: string }).error ?? code); } catch { /* Keep the generic provider code. */ }
         }
         setGeminiMode(false);
-        const text = code === "ai_not_configured" ? "Yapay zekâ şu an yapılandırılmamış; yerel mod açık." : code === "daily_limit" ? "Bugünlük AI hakkın doldu; yerel mod açık." : code === "rate_limited" ? "AI isteği çok sık gönderildi; biraz sonra yeniden deneyin. Yerel mod açık." : code === "consent_required" ? "Gemini izniniz etkin değil; yerel mod açık." : "Gemini şu anda kullanılamıyor; yerel mod açık.";
+        const text = code === "provider_not_found" ? "Gemini hizmeti bulunamadı; yerel mod açık." : code === "ai_not_configured" ? "Yapay zekâ şu an yapılandırılmamış; yerel mod açık." : code === "daily_limit" ? "Bugünlük AI hakkın doldu; yerel mod açık." : code === "rate_limited" ? "AI isteği çok sık gönderildi; biraz sonra yeniden deneyin. Yerel mod açık." : code === "consent_required" ? "Gemini izniniz etkin değil; yerel mod açık." : "Gemini şu anda kullanılamıyor; yerel mod açık.";
         setMessages((current) => [...current, { id: Date.now(), role: "assistant", text }]);
       }).finally(() => { setPending(null); pendingMode.current = "local"; startedRequest.current = null; });
       return;
     }
     const answer = replyFor(scope, pending, data);
-    setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: answer.text, ...(answer.action ? { action: answer.action } : {}) }]);
+    setMessages((current) => [...current, { id: Date.now(), role: "assistant", text: answer.text, source: /tahmin|fiyat araligi|stres testi/.test(normalize(pending)) ? "estimate" : "local", ...(answer.action ? { action: answer.action } : {}) }]);
     setPending(null);
   }, [pending, isPending, scope, jobs.data, jobs.isError, payroll.data, payroll.isError, equipment.data, equipment.isError, maintenance.data, maintenance.isError, attendance.data, attendance.isError, appointments.data, appointments.isError, customers.data, customers.isError, transactions.data, transactions.isError, expenses.data, expenses.isError]);
 
-  function sendQuestion(raw: string) {
+  function sendQuestion(raw: string, localOnly = false) {
     const question = raw.trim().slice(0, 600);
     if (!question || pending) return;
     const sensitive = findSensitiveText(question);
@@ -229,7 +362,7 @@ export function AiOrbitalHub() {
       }
       return;
     }
-    if (geminiMode) pendingMode.current = "gemini";
+    if (geminiMode && !localOnly) pendingMode.current = "gemini";
     else pendingMode.current = "local";
     setPending(question);
   }
@@ -295,10 +428,17 @@ export function AiOrbitalHub() {
       </div>
     </header>
 
+    <AssistantPhotoTools />
+    <AssistantRoutines userId={me.data?.id} online={online} run={(command) => sendQuestion(command, true)} />
     <section className="grid gap-4 lg:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.1fr)]" aria-label="Yapay zeka modülleri">
       <div className="relative overflow-hidden rounded-[1.5rem] border bg-card p-4 sm:p-6">
         <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">İnceleme alanı</p><p className="text-xs text-muted-foreground">Bir konu seçerek başlayın</p></div><span className="flex items-center gap-1.5 text-[11px] text-emerald-600"><span className={`ai-status-dot ${listening ? "is-listening" : pending ? "is-thinking" : "is-idle"}`} aria-hidden="true"/><span>{statusLabel}</span></span></div>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-2.5">{TABS.map((tab) => { const selected = tab.id === scope; return <button key={tab.id} type="button" onClick={() => { setScope(tab.id); setPending(null); }} aria-pressed={selected} className={`flex min-h-14 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${selected ? "border-primary/50 bg-primary/10 text-foreground" : "bg-background text-muted-foreground hover:border-primary/35 hover:text-foreground"}`}><span className={`grid size-8 shrink-0 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-muted"}`}><tab.icon className="size-4"/></span><span className="text-xs font-semibold leading-tight sm:text-sm">{tab.label}</span></button>; })}</div>
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1 text-xs" aria-label="Asistan bağlamı">
+          <span className="shrink-0 rounded-full border px-3 py-1">{activeTab.label}</span>
+          <span className="shrink-0 rounded-full border px-3 py-1">{online ? "Çevrimiçi" : "Çevrimdışı"}</span>
+          <span className="shrink-0 rounded-full border px-3 py-1">{scope === "work" ? jobs.data?.length ?? 0 : scope === "equipment" ? equipment.data?.length ?? 0 : scope === "attendance" ? appointments.data?.length ?? 0 : scope === "finance" ? expenses.data?.length ?? 0 : customers.data?.length ?? 0} kayıt</span>
+        </div>
+        <AssistantOrbit tabs={TABS} selected={scope} busy={Boolean(pending)} listening={listening} onSelect={(id) => { setScope(id); setPending(null); }} onCommand={sendQuestion} />
         <div className="mt-3 rounded-xl border border-dashed bg-muted/30 p-3 text-xs leading-5 text-muted-foreground"><strong className="text-foreground">{activeTab.label}.</strong> {activeTab.summary}</div>
       </div>
 
@@ -308,11 +448,14 @@ export function AiOrbitalHub() {
         <div className="flex min-h-[430px] flex-1 flex-col overflow-hidden rounded-[2rem] border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary p-2 text-primary-foreground"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Uygulama asistanı</h2><p className="text-[11px] text-muted-foreground">{geminiMode ? "Google Gemini · açık onaylı bulut sohbeti" : "Yerel analiz · hesabınızdaki kayıtlar"}</p></div></div><div className="flex items-center gap-2"><span className="flex items-center gap-1 text-[10px] text-muted-foreground"><ShieldCheck className="size-3.5 text-emerald-500"/> {geminiMode ? "Onaylı aktarım" : "Veri dışarı gönderilmez"}</span><Button type="button" size="sm" variant={geminiMode ? "default" : "outline"} className="h-8 rounded-lg text-xs" onClick={toggleGemini}><Cloud className="mr-1.5 size-3.5"/>{geminiMode ? "Gemini açık" : "Gemini modu"}</Button>{geminiConsent && <button type="button" onClick={revokeGeminiConsent} className="text-[10px] text-muted-foreground underline">Onayı kaldır</button>}</div></div>
           {consentOpen && <section className="border-b bg-primary/5 p-4" role="region" aria-labelledby="gemini-consent-title"><h3 id="gemini-consent-title" className="text-sm font-semibold">Google Gemini ile analizi aç</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Onay verirseniz yalnızca kişi adı, iletişim bilgisi veya serbest not içermeyen sayısal özet Google Gemini API’ye gönderilir. Yazdığınız soru ve sohbet geçmişi gönderilmez. Bu aktarım yanıt üretmek için Google’a yapılır; tercih istediğiniz zaman geri alınabilir. Gemini modunda ses kaydı gönderilmez. Google API koşulları geçerlidir ve kullanım maliyet doğurabilir. <Link to="/gizlilik" preload={false} className="font-medium text-primary underline">Gizlilik metni</Link></p><label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5"><input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} className="mt-1 size-4 accent-primary"/><span>Yalnızca anonim sayısal özetin Google Gemini API’ye gönderilmesini kabul ediyorum.</span></label><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" className="rounded-lg" disabled={!consentChecked || !me.data?.id} onClick={acceptGeminiConsent}>Onayla ve Gemini’yi aç</Button><Button size="sm" variant="ghost" className="rounded-lg" onClick={() => setConsentOpen(false)}>Şimdi değil</Button></div></section>}
-          <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4" aria-live="polite" aria-relevant="additions text">{messages.map((message) => <div key={message.id} className={`ai-chat-message flex ${message.role === "user" ? "is-user justify-end" : "is-assistant justify-start"}`}><div className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-muted/70"}`}><p>{message.text}</p>{message.action && <Button size="sm" variant="outline" className="ai-message-action mt-2 h-8 rounded-lg bg-background" onClick={() => goTo(message.action!.route, message.action!.event)}>{message.action.label}<ChevronRight className="ml-1 size-3.5"/></Button>}{message.role === "assistant" && <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/50 pt-1"><span className="mr-auto text-[10px] text-muted-foreground">Yapay zekâ tarafından üretildi; hatalı olabilir. Mali/hukuki tavsiye değildir.</span><Button type="button" variant="ghost" className="min-h-11 px-2 text-xs" onClick={() => { void navigator.clipboard?.writeText(message.text); }}>Kopyala</Button><Button type="button" variant="ghost" className="min-h-11 px-2 text-xs" onClick={() => { setReportingId(reportingId === message.id ? null : message.id); setReportNote(""); }}>Bildir</Button></div>}{reportingId === message.id && <form className="mt-2 grid gap-2" onSubmit={(event) => { event.preventDefault(); if (!me.data?.id) return; void supabase.from("ai_reports").insert({ user_id: me.data.id, scope: message.scope ?? scope, reason: reportReason, note: reportNote.slice(0, 300), answer_excerpt: message.text.slice(0, 500) }).then(({ error }) => { if (error) return; setReportingId(null); setReportNote(""); }); }}><select aria-label="Bildirim nedeni" className="h-10 rounded-lg border bg-background px-2 text-xs" value={reportReason} onChange={(event) => setReportReason(event.target.value)}>{["Yanlış bilgi", "Zararlı", "Uygunsuz", "Diğer"].map((reason) => <option key={reason}>{reason}</option>)}</select><Textarea maxLength={300} value={reportNote} onChange={(event) => setReportNote(event.target.value)} placeholder="İsteğe bağlı not (300 karakter)"/><Button type="submit" variant="outline" className="min-h-11">Bildirimi gönder</Button></form>}</div></div>)}{pending && <div className="ai-chat-message is-assistant flex"><div className="rounded-2xl bg-muted/70 px-4 py-3 text-xs text-muted-foreground"><span className="ai-thinking-bars" role="status" aria-label="Kayıtlar inceleniyor"><i/><i/><i/></span> Kayıtlar inceleniyor…</div></div>}
+          <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4" aria-live="polite" aria-relevant="additions text">{messages.map((message) => <div key={message.id} className={`ai-chat-message flex ${message.role === "user" ? "is-user justify-end" : "is-assistant justify-start"}`}><div className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-muted/70"}`}>{message.role === "assistant" ? <><AssistantAnswer text={message.text} />{message.text.startsWith("İş akışı taslağı") && <WorkflowChecklist />}{message.source && <span className="mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">{message.source === "estimate" ? "Tahmin" : message.source === "cloud" ? "Bulut" : "Yerel · 0 token"}</span>}</> : <p className="whitespace-pre-line">{message.text}</p>}{message.action && <Button size="sm" variant="outline" className="ai-message-action mt-2 h-8 rounded-lg bg-background" onClick={() => goTo(message.action!.route, message.action!.event)}>{message.action.label}<ChevronRight className="ml-1 size-3.5"/></Button>}{message.role === "assistant" && <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/50 pt-1"><span className="mr-auto text-[10px] text-muted-foreground">Yapay zekâ tarafından üretildi; hatalı olabilir. Mali/hukuki tavsiye değildir.</span><ReadAnswer text={message.text} /><Button type="button" variant="ghost" className="min-h-11 px-2 text-xs" onClick={() => { void navigator.clipboard?.writeText(message.text); }}>Kopyala</Button><Button type="button" variant="ghost" className="min-h-11 px-2 text-xs" onClick={() => { setReportingId(reportingId === message.id ? null : message.id); setReportNote(""); }}>Bildir</Button></div>}{reportingId === message.id && <form className="mt-2 grid gap-2" onSubmit={(event) => { event.preventDefault(); if (!me.data?.id) return; void supabase.from("ai_reports").insert({ user_id: me.data.id, scope: message.scope ?? scope, reason: reportReason, note: reportNote.slice(0, 300), answer_excerpt: message.text.slice(0, 500) }).then(({ error }) => { if (error) return; setReportingId(null); setReportNote(""); }); }}><select aria-label="Bildirim nedeni" className="h-10 rounded-lg border bg-background px-2 text-xs" value={reportReason} onChange={(event) => setReportReason(event.target.value)}>{["Yanlış bilgi", "Zararlı", "Uygunsuz", "Diğer"].map((reason) => <option key={reason}>{reason}</option>)}</select><Textarea maxLength={300} value={reportNote} onChange={(event) => setReportNote(event.target.value)} placeholder="İsteğe bağlı not (300 karakter)"/><Button type="submit" variant="outline" className="min-h-11">Bildirimi gönder</Button></form>}</div></div>)}{pending && <div className="ai-chat-message is-assistant flex"><div className="rounded-2xl bg-muted/70 px-4 py-3 text-xs text-muted-foreground"><span className="ai-thinking-bars" role="status" aria-label="Kayıtlar inceleniyor"><i/><i/><i/></span> Kayıtlar inceleniyor…</div></div>}
+            {pending && <AssistantSteps />}
+            {payrollDraft && <DraftPreview label="Yevmiye" value={`${payrollDraft.memberName} · ${formatTL(payrollDraft.amount)}`} />}
             {payrollDraft && <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3.5"><div className="flex items-start justify-between gap-2"><div><p className="flex items-center gap-2 text-sm font-semibold"><Banknote className="size-4 text-primary"/> Yevmiye taslağı</p><p className="mt-1 text-xs text-muted-foreground">{payrollDraft.memberName} · {formatTL(payrollDraft.amount)} · bugün</p></div><button type="button" aria-label="Taslağı iptal et" onClick={() => setPayrollDraft(null)} className="rounded-lg p-1 text-muted-foreground hover:bg-muted"><X className="size-4"/></button></div><label className="mt-3 block text-xs font-medium" htmlFor="ai-workplace">İşyeri / çalışma kategorisi</label><select id="ai-workplace" value={workplaceId} onChange={(event) => setWorkplaceId(event.target.value)} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm"><option value="">İşyeri seçin</option>{(workplaces.data ?? []).map((workplace) => <option key={workplace.id} value={workplace.id}>{String(workplace.payload.name ?? "İşyeri")}</option>)}</select><p className="mt-2 text-[11px] text-muted-foreground">Kayıt ancak aşağıdaki onaydan sonra bugünün tarihine eklenir.</p><Button className="mt-3 w-full rounded-xl" disabled={!workplaceId || savePayroll.isPending || workplaces.isLoading} onClick={confirmPayroll}>{savePayroll.isPending ? "Kaydediliyor…" : <><Check className="mr-2 size-4"/> Onayla ve kaydet</>}</Button></div>}
             <div ref={messageEnd}/>
           </div>
-          <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t p-3"><Input ref={composerInput} type="text" autoFocus autoComplete="off" value={draft} onChange={(event) => setDraft(event.target.value)} disabled={Boolean(pending)} placeholder="Örn. Bu ayki giderimi özetle…" aria-label="Asistana mesaj yaz" className="min-h-11 rounded-xl"/><Button type="button" variant="outline" size="icon" onClick={beginVoice} disabled={!hasSpeech || geminiMode} title={geminiMode ? "Gemini modu metinle çalışır; gizlilik onayı gerektiren mikrofon aktarımı kapalı" : hasSpeech ? (listening ? "Dinlemeyi durdur" : "Sesli sor") : "Bu cihazda sesli tanıma kullanılamıyor"} aria-label={listening ? "Dinlemeyi durdur" : "Sesli soru"} className={`size-11 shrink-0 rounded-xl ${listening ? "animate-pulse border-primary text-primary" : ""}`}>{hasSpeech ? listening ? <MicOff className="size-4"/> : <Mic className="size-4"/> : <Headphones className="size-4 opacity-50"/>}</Button><Button type="submit" size="icon" disabled={!draft.trim() || Boolean(pending)} aria-label="Mesajı gönder" className="size-11 shrink-0 rounded-xl"><Send className="size-4"/></Button></form>
+          <AssistantSpectrum active={listening} />
+          <form onSubmit={handleSubmit} style={keyboardInset > 80 ? { bottom: keyboardInset } : undefined} className={`flex items-end gap-2 border-t p-3 ${keyboardInset > 80 ? "fixed inset-x-0 z-40 bg-card shadow-lg" : ""}`}><Input ref={composerInput} type="text" autoFocus autoComplete="off" value={draft} onChange={(event) => setDraft(event.target.value)} disabled={Boolean(pending)} placeholder="Örn. Bu ayki giderimi özetle…" aria-label="Asistana mesaj yaz" className="min-h-11 rounded-xl"/><Button type="button" variant="outline" size="icon" onClick={beginVoice} disabled={!hasSpeech || geminiMode} title={geminiMode ? "Gemini modu metinle çalışır; gizlilik onayı gerektiren mikrofon aktarımı kapalı" : hasSpeech ? (listening ? "Dinlemeyi durdur" : "Sesli sor") : "Bu cihazda sesli tanıma kullanılamıyor"} aria-label={listening ? "Dinlemeyi durdur" : "Sesli soru"} className={`size-11 shrink-0 rounded-xl ${listening ? "animate-pulse border-primary text-primary" : ""}`}>{hasSpeech ? listening ? <MicOff className="size-4"/> : <Mic className="size-4"/> : <Headphones className="size-4 opacity-50"/>}</Button><Button type="submit" size="icon" disabled={!draft.trim() || Boolean(pending)} aria-label="Mesajı gönder" className="size-11 shrink-0 rounded-xl"><Send className="size-4"/></Button></form>
         </div>
       </div>
     </section>

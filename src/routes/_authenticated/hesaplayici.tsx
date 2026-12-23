@@ -59,6 +59,7 @@ function JobCalculator() {
     saveTemplate.mutate({ payload: { title, price: Number(result.net.toFixed(2)), material_cost: fieldNumber(materials), hourly_rate: fieldNumber(hourly), planned_hours: fieldNumber(hours), vat_rate: fieldNumber(vat), estimated_profit_margin: fieldNumber(margin), notes: `Tahmini ekipman maliyeti ${formatTL(result.equipmentCost)} · KDV dahil fiyat ${formatTL(result.gross)}. Hesaplayıcı tahminidir.` } });
   }
   return <div className="mx-auto max-w-4xl space-y-4 pb-8">
+    <FieldTools />
     <header className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Calculator className="size-6"/></span><div><h1 className="text-2xl font-bold">İş Maliyet Hesaplayıcısı</h1><p className="text-sm text-muted-foreground">Fiyat ve marjı işe başlamadan önce hesaplayın.</p><Disclaimer /></div></header>
     <section className="grid gap-4 rounded-2xl border bg-card p-4 sm:grid-cols-2 sm:p-5">
       <div className="space-y-2 sm:col-span-2"><Label htmlFor="calc-name">İş / şablon adı</Label><Input id="calc-name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Örn. Banyo tesisat yenileme"/></div>
@@ -78,3 +79,4 @@ function JobCalculator() {
 function MoneyField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (value: string) => void }) {
   return <div className="space-y-2"><Label htmlFor={id}>{label} · ₺</Label><Input id={id} type="number" min="0" max="1000000000" step="0.01" value={value} onChange={(e) => onChange(e.target.value)}/></div>;
 }
+import { FieldTools } from "@/components/app/FieldTools";
