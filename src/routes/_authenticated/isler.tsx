@@ -77,7 +77,7 @@ function jobStatusClass(status: unknown) {
 }
 
 function Jobs() {
-  const jobs = useRecords("job");
+  const jobs = useRecords("job", true, true);
   const templates = useRecords("job_template");
   const saveTemplate = useSaveRecord("job_template");
   const save = useSaveRecord("job");
@@ -229,7 +229,7 @@ function Jobs() {
 
   useEffect(() => {
     try {
-      if (jobs.isLoading) return;
+      if (jobs.isLoading || customers.isLoading) return;
       const url = new URL(window.location.href);
       if (url.searchParams.get("view") === "today") {
         url.searchParams.delete("view");
@@ -246,7 +246,12 @@ function Jobs() {
             const parsed = JSON.parse(draft) as Record<string, unknown>;
             edit(undefined, {
               title: String(parsed.title ?? "").slice(0, 200),
-              date: String(parsed.date ?? "").slice(0, 10),
+              date: String(parsed.date || todayISO()).slice(0, 10),
+              ...(Number(parsed.planned_hours)>0 ? {planned_hours:Number(parsed.planned_hours)}:{}),
+              ...(Number(parsed.price)>0 ? {price:Number(parsed.price)}:{}),
+              customer_id:null,
+              ...(typeof parsed.customer_id==="string" && customers.data?.some(c=>c.id===parsed.customer_id) ? {customer_id:parsed.customer_id,address:String(parsed.address??"").slice(0,500)}:{}),
+              ...(typeof parsed.payment_method==="string"?{payment_method:parsed.payment_method.slice(0,40)}:{}),
               time: String(parsed.time ?? "").slice(0, 5),
               checklist_draft: String(parsed.checklist_draft ?? "").slice(0, 2000),
               notes: String(parsed.notes ?? "").slice(0, 4000),
@@ -270,7 +275,7 @@ function Jobs() {
       }
       edit();
     } catch { /* optional cross-route quick action */ }
-  }, [jobs.isLoading, jobs.data, edit]);
+  }, [jobs.isLoading, jobs.data, customers.data, customers.isLoading, edit]);
 
   async function change(j: WorkRecord, p: Payload, nextOwnerId = j.owner_id) {
     let edits: Array<{ at: string; actor: string; fields: string[] }> = [];
@@ -301,7 +306,7 @@ function Jobs() {
   async function trashJob(job: WorkRecord) {
     const previous = { ...job.payload };
     try {
-      await change(job, { ...previous, archived: true, trashed_at: new Date().toISOString() });
+      await change(job, { ...(previous.started_at ? pausePayload(previous, "Çöp kutusu") : previous), archived: true, trashed_at: new Date().toISOString() });
       toast.success("İş çöp kutusuna taşındı.", {
         duration: 5000,
         action: { label: "Geri al", onClick: () => { void change(job, previous).catch(() => toast.error("İş geri alınamadı.")); } },
@@ -630,6 +635,11 @@ function Jobs() {
       ) : (
         rows.map((j, index) => {
           const p = j.payload;
+          if (p.trashed_at) return <article key={j.id} className="rounded-2xl border bg-card p-4">
+            <strong>{String(p.title ?? "")}</strong>
+            <p className="text-sm text-muted-foreground">Çöp kutusuna alınma · {new Date(String(p.trashed_at)).toLocaleDateString("tr-TR")}</p>
+            {me.data?.isUsta && <Button disabled={save.isPending} variant="outline" onClick={() => void change(j, {...p, archived:false, archived_at:null, trashed_at:null,started_at:null})}><ArchiveRestore/>Geri yükle</Button>}
+          </article>;
           const seconds = elapsedSeconds(p, now);
           const score = jobPriorityScore(p);
           const customer = customerById.get(String(p.customer_id ?? ""));
@@ -711,7 +721,7 @@ function Jobs() {
                       disabled={save.isPending || Boolean(p.billed) || p.status === "Tamamlandı" || p.status === "Teklif"}
                       onClick={() => {
                         if (!p.started_at && prerequisite && prerequisite.payload.status !== "Tamamlandı") { toast.error(`Önce “${String(prerequisite.payload.title)}” işini tamamlayın.`); return; }
-                        if (p.started_at) { setPauseJobId(j.id); return; }
+                        if (p.started_at) { setExpanded(j.id); setPauseJobId(j.id); return; }
                         void change(j, resumePayload(p))
                       }}
                     >
@@ -774,7 +784,6 @@ function Jobs() {
               {expanded === j.id && (
                 <div className="space-y-3 border-t pt-3">
                   <p className="text-sm break-words">{p.notes}</p>
-                  {p.trashed_at && <p className="text-xs text-muted-foreground">Cöp kutusuna alınma: {new Date(String(p.trashed_at)).toLocaleDateString("tr-TR")} · 30 günlük geri yükleme süresi</p>}
                   {p.archive_reason && <p className="rounded-lg bg-secondary p-2 text-xs">Arşiv nedeni: {String(p.archive_reason)}</p>}
                   {p.cancel_reason && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-2 text-xs">İptal nedeni: {String(p.cancel_reason)}</p>}
                   {(() => { try { const history: unknown = JSON.parse(String(p.status_history_json ?? "[]")); return Array.isArray(history) && history.length > 0 ? <section className="rounded-xl border bg-background p-3"><h3 className="mb-2 text-sm font-semibold">Durum geçmişi</h3><ol className="space-y-1 text-xs text-muted-foreground">{history.slice(-8).reverse().map((entry, index) => { const item = entry as { from?: string; to?: string; at?: string }; return <li key={`${item.at ?? "history"}-${index}`}>{item.from} → {item.to} · {item.at ? new Date(item.at).toLocaleString(getAppLocale()) : ""}</li>; })}</ol></section> : null; } catch { return null; } })()}

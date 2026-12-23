@@ -68,3 +68,24 @@ html.no-animations .assistant-orbit-core svg { animation: none; }
 @keyframes assistant-word-in { from { opacity: .2; filter: blur(3px); } to { opacity: 1; filter: blur(0); } }
 html.no-animations .assistant-answer span { animation: none; }
 @media (prefers-reduced-motion: reduce) { .assistant-answer span { animation: none; } }
+
+.assistant-orbit{--orb:var(--primary)}
+.assistant-orbit[data-scope=equipment]{--orb:#db8331}
+.assistant-orbit[data-scope=customers]{--orb:#7f65ec}
+.assistant-orbit[data-scope=finance]{--orb:#08aa89}
+.assistant-orbit[data-scope=debt]{--orb:#d66f96}
+.assistant-orbit[data-scope=attendance]{--orb:#318bd4}
+.assistant-orbit-core{color:var(--foreground);background:radial-gradient(circle at 32% 25%,color-mix(in oklch,var(--orb) 9%,var(--card)),color-mix(in oklch,var(--orb) 40%,var(--card)));box-shadow:inset 0 0 1.5rem color-mix(in srgb,var(--orb) 30%,transparent),0 0 2rem color-mix(in srgb,var(--orb) 20%,transparent)}
+.assistant-orbit-core:before,.assistant-orbit-core:after{content:"";position:absolute;inset:-8%;border-radius:50%;border:1px solid transparent;border-top-color:var(--orb);border-bottom-color:var(--orb);pointer-events:none}
+.assistant-orbit-core:after{inset:-17%;opacity:.5}
+.ai-chat-message.is-assistant>div{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 20%,transparent);background:linear-gradient(127deg,color-mix(in srgb,var(--primary) 8%,var(--card)),var(--card));overflow-wrap:anywhere}
+.ai-chat-message.is-assistant>div:before{content:"✦";color:var(--primary);float:left;margin-inline-end:.5rem}
+.ai-chat-message button{min-height:44px}
+@keyframes orbit-swirl{to{transform:rotate(1turn)}}
+@keyframes orbit-wave{from{transform:scale(.95);opacity:1}to{transform:scale(1.65);opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+html[data-motion=full][data-motion-heavy=true] .assistant-orbit-core:before{animation:orbit-swirl 6s linear infinite}
+html[data-motion=full][data-motion-heavy=true] .assistant-orbit-core:after{animation:orbit-swirl 10s linear infinite reverse}
+html[data-motion=full][data-motion-heavy=true] .assistant-orbit-core.is-busy:before{animation-duration:1s}
+html[data-motion=full][data-motion-heavy=true] .assistant-orbit-core.is-listening:after{animation:orbit-wave 1.25s ease-out infinite}
+}

@@ -1,3 +1,4 @@
+import { WidgetSetup } from "@/core/WidgetSetup";
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, useState, useMemo, useRef } from "react";
@@ -326,6 +327,11 @@ function Panel() {
 
   return (
     <div className={`dashboard-enter dashboard-studio mx-auto max-w-7xl space-y-4 pb-6 sm:space-y-6 sm:pb-8 ${focusMode ? "dashboard-focus" : ""}`}>
+      <div className="flex gap-2 flex-wrap">
+        <Link to="/atolye" search={{modul:0}} className="inline-flex min-h-11 items-center rounded-xl bg-primary text-primary-foreground px-4 font-semibold">Saha atölyesi</Link>
+        <Link to="/yapay-zeka" className="inline-flex min-h-11 items-center rounded-xl border px-4">✦ Asistan</Link>
+      </div>
+      <WidgetSetup count={data.todayJobCount} net={formatTL(periodFinance.netCashFlow)}/>
       {!focusMode && <section aria-label="Günlük özet" className="grid gap-2 rounded-2xl border bg-card p-3 sm:grid-cols-3">
         <p className={`col-span-full rounded-xl border px-3 py-2 text-sm font-semibold transition-colors duration-[280ms] motion-reduce:transition-none ${greetingHour < 12 ? "border-amber-400/25 bg-gradient-to-r from-amber-500/10 to-primary/5 text-amber-800 dark:text-amber-200" : greetingHour < 18 ? "border-sky-400/25 bg-gradient-to-r from-sky-500/10 to-primary/5 text-sky-800 dark:text-sky-200" : "border-indigo-400/25 bg-gradient-to-r from-indigo-500/10 to-primary/5 text-indigo-200"}`}>{greeting} · Günün finans ve iş özeti</p>
         <p className="col-span-full -mt-1 text-xs text-muted-foreground">{(dailyTip ?? "").split(" ").map((word, index) => <span key={`${today}-${index}`} className="daily-tip-word inline-block" style={{ animationDelay: `${index * 34}ms` }}>{word}&nbsp;</span>)}</p>

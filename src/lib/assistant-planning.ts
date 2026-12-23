@@ -23,6 +23,9 @@ function distance(a: string, b: string): number {
 
 export function classifyCommand(input: string): AssistantScope {
   const normalized = normalizeCommand(input);
+  if (/yeni is|is kaydi olustur|is ekle|randevu.*checklist|checklist.*malzeme|benzer.*(?:fiyat|teklif)|(?:fiyat|teklif).*tahmin/.test(normalized)) return "work";
+  if (/bos takvim|bos saat/.test(normalized)) return "attendance";
+  if (/ariza risk|bakim riski/.test(normalized)) return "equipment";
   if (/nakit akis|stres testi|mukerrer.*gider/.test(normalized)) return "finance";
   if (/is oncelik|is suresi|bakim periyodu|malzeme listesi|notlarda ara/.test(normalized)) return "work";
   const words = normalized.match(/[a-z]+/g) ?? [];

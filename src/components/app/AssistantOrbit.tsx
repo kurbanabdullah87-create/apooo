@@ -1,3 +1,4 @@
+import {OrbitDust} from "@/core/OrbitDust";
 import { useEffect, useRef, useState, type ComponentType, type PointerEvent } from "react";
 import { Sparkles } from "lucide-react";
 import type { AssistantScope } from "@/lib/assistant-planning";
@@ -46,10 +47,11 @@ export function AssistantOrbit({ tabs, selected, busy, listening, onSelect, onCo
     }
     setDragged(null);
   }
-  return <div className="assistant-orbit" aria-label="Asistan konu seçimi" onPointerMove={move} onPointerUp={finish}
+  return <div data-scope={selected} className="assistant-orbit" aria-label="Asistan konu seçimi" onPointerMove={move} onPointerUp={finish}
     onPointerCancel={() => { clearHold(); pointer.current = null; setDragged(null); }}
     onPointerLeave={(event) => { for (const node of event.currentTarget.querySelectorAll<HTMLElement>(".assistant-orbit-node")) node.style.removeProperty("--proximity"); }}>
-    <div className={`assistant-orbit-core ${listening ? "is-listening" : busy ? "is-busy" : ""}`}
+    <OrbitDust busy={busy} listening={listening}/>
+    <div role="status" aria-live="polite" className={`assistant-orbit-core ${listening ? "is-listening" : busy ? "is-busy" : ""}`}
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => { event.preventDefault(); if (dragged) onSelect(dragged); setDragged(null); }}>
       <Sparkles className="size-5" aria-hidden="true" />

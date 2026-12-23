@@ -4,6 +4,7 @@ export function navigateApp(path: string) {
 }
 
 export const FEATURE_NAV = [
+  { to:"/atolye", label:"Saha atölyesi", description:"Planlar, ölçüm, ekip ve belgeler", category:"Araçlar" },
   { to:"/metraj", label:"Metraj", description:"Ölçü ve malzeme hesabı", category:"Araçlar" },
   { to:"/gunluk", label:"Şantiye günlüğü", description:"Günlük iş ve ekip kayıtları", category:"İş" },
   { to:"/plan", label:"Görev panosu", description:"Haftalık görev planı", category:"İş" },

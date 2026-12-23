@@ -43,6 +43,8 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installCrashLogger()
         registerPlugin(NativeSecurityPlugin::class.java)
+        registerPlugin(FieldSummaryPlugin::class.java)
+        registerPlugin(ReceiptPrinter::class.java)
         if (!BuildConfig.DEBUG) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         super.onCreate(savedInstanceState)

@@ -18,8 +18,10 @@ import { Route as HesapSilRouteImport } from './routes/hesap-sil'
 import { Route as HesapSilmeRouteImport } from './routes/hesap-silme'
 import { Route as KullanimKosullariRouteImport } from './routes/kullanim-kosullari'
 import { Route as KullanimSartlariRouteImport } from './routes/kullanim-sartlari'
+import { Route as PaylasimRouteImport } from './routes/paylasim'
 import { Route as SssRouteImport } from './routes/sss'
 import { Route as AuthenticatedAlimRouteImport } from './routes/_authenticated/alim'
+import { Route as AuthenticatedAtolyeRouteImport } from './routes/_authenticated/atolye'
 import { Route as AuthenticatedAyarlarRouteImport } from './routes/_authenticated/ayarlar'
 import { Route as AuthenticatedBankaRouteImport } from './routes/_authenticated/banka'
 import { Route as AuthenticatedBorcRouteImport } from './routes/_authenticated/borc'
@@ -98,6 +100,11 @@ const KullanimSartlariRoute = KullanimSartlariRouteImport.update({
   path: '/kullanim-sartlari',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PaylasimRoute = PaylasimRouteImport.update({
+  id: '/paylasim',
+  path: '/paylasim',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SssRoute = SssRouteImport.update({
   id: '/sss',
   path: '/sss',
@@ -106,6 +113,11 @@ const SssRoute = SssRouteImport.update({
 const AuthenticatedAlimRoute = AuthenticatedAlimRouteImport.update({
   id: '/alim',
   path: '/alim',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAtolyeRoute = AuthenticatedAtolyeRouteImport.update({
+  id: '/atolye',
+  path: '/atolye',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAyarlarRoute = AuthenticatedAyarlarRouteImport.update({
@@ -285,8 +297,10 @@ export interface FileRoutesByFullPath {
   '/hesap-silme': typeof HesapSilmeRoute
   '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
+  '/paylasim': typeof PaylasimRoute
   '/sss': typeof SssRoute
   '/alim': typeof AuthenticatedAlimRoute
+  '/atolye': typeof AuthenticatedAtolyeRoute
   '/ayarlar': typeof AuthenticatedAyarlarRoute
   '/banka': typeof AuthenticatedBankaRoute
   '/borc': typeof AuthenticatedBorcRoute
@@ -330,8 +344,10 @@ export interface FileRoutesByTo {
   '/hesap-silme': typeof HesapSilmeRoute
   '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
+  '/paylasim': typeof PaylasimRoute
   '/sss': typeof SssRoute
   '/alim': typeof AuthenticatedAlimRoute
+  '/atolye': typeof AuthenticatedAtolyeRoute
   '/ayarlar': typeof AuthenticatedAyarlarRoute
   '/banka': typeof AuthenticatedBankaRoute
   '/borc': typeof AuthenticatedBorcRoute
@@ -377,8 +393,10 @@ export interface FileRoutesById {
   '/hesap-silme': typeof HesapSilmeRoute
   '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
+  '/paylasim': typeof PaylasimRoute
   '/sss': typeof SssRoute
   '/_authenticated/alim': typeof AuthenticatedAlimRoute
+  '/_authenticated/atolye': typeof AuthenticatedAtolyeRoute
   '/_authenticated/ayarlar': typeof AuthenticatedAyarlarRoute
   '/_authenticated/banka': typeof AuthenticatedBankaRoute
   '/_authenticated/borc': typeof AuthenticatedBorcRoute
@@ -424,8 +442,10 @@ export interface FileRouteTypes {
     | '/hesap-silme'
     | '/kullanim-kosullari'
     | '/kullanim-sartlari'
+    | '/paylasim'
     | '/sss'
     | '/alim'
+    | '/atolye'
     | '/ayarlar'
     | '/banka'
     | '/borc'
@@ -469,8 +489,10 @@ export interface FileRouteTypes {
     | '/hesap-silme'
     | '/kullanim-kosullari'
     | '/kullanim-sartlari'
+    | '/paylasim'
     | '/sss'
     | '/alim'
+    | '/atolye'
     | '/ayarlar'
     | '/banka'
     | '/borc'
@@ -515,8 +537,10 @@ export interface FileRouteTypes {
     | '/hesap-silme'
     | '/kullanim-kosullari'
     | '/kullanim-sartlari'
+    | '/paylasim'
     | '/sss'
     | '/_authenticated/alim'
+    | '/_authenticated/atolye'
     | '/_authenticated/ayarlar'
     | '/_authenticated/banka'
     | '/_authenticated/borc'
@@ -562,6 +586,7 @@ export interface RootRouteChildren {
   HesapSilmeRoute: typeof HesapSilmeRoute
   KullanimKosullariRoute: typeof KullanimKosullariRoute
   KullanimSartlariRoute: typeof KullanimSartlariRoute
+  PaylasimRoute: typeof PaylasimRoute
   SssRoute: typeof SssRoute
 }
 
@@ -630,6 +655,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KullanimSartlariRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/paylasim': {
+      id: '/paylasim'
+      path: '/paylasim'
+      fullPath: '/paylasim'
+      preLoaderRoute: typeof PaylasimRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sss': {
       id: '/sss'
       path: '/sss'
@@ -642,6 +674,13 @@ declare module '@tanstack/react-router' {
       path: '/alim'
       fullPath: '/alim'
       preLoaderRoute: typeof AuthenticatedAlimRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/atolye': {
+      id: '/_authenticated/atolye'
+      path: '/atolye'
+      fullPath: '/atolye'
+      preLoaderRoute: typeof AuthenticatedAtolyeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ayarlar': {
@@ -880,6 +919,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAlimRoute: typeof AuthenticatedAlimRoute
+  AuthenticatedAtolyeRoute: typeof AuthenticatedAtolyeRoute
   AuthenticatedAyarlarRoute: typeof AuthenticatedAyarlarRoute
   AuthenticatedBankaRoute: typeof AuthenticatedBankaRoute
   AuthenticatedBorcRoute: typeof AuthenticatedBorcRoute
@@ -915,6 +955,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAlimRoute: AuthenticatedAlimRoute,
+  AuthenticatedAtolyeRoute: AuthenticatedAtolyeRoute,
   AuthenticatedAyarlarRoute: AuthenticatedAyarlarRoute,
   AuthenticatedBankaRoute: AuthenticatedBankaRoute,
   AuthenticatedBorcRoute: AuthenticatedBorcRoute,
@@ -973,6 +1014,7 @@ const rootRouteChildren: RootRouteChildren = {
   HesapSilmeRoute: HesapSilmeRoute,
   KullanimKosullariRoute: KullanimKosullariRoute,
   KullanimSartlariRoute: KullanimSartlariRoute,
+  PaylasimRoute: PaylasimRoute,
   SssRoute: SssRoute,
 }
 export const routeTree = rootRouteImport

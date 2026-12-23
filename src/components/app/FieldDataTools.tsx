@@ -1,3 +1,6 @@
+import { Capacitor } from "@capacitor/core";
+import { summary } from "@/core/native";
+import { toast } from "sonner";
 import { useState } from "react";
 import { get, set } from "idb-keyval";
 import { Button } from "@/components/ui/button";
@@ -51,7 +54,12 @@ function CalendarExport() {
     const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = "saha-takvim.ics"; link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  return <Button variant="outline" disabled={jobs.isLoading || jobs.isError} onClick={exportCalendar}>İşleri .ics takvimine aktar</Button>;
+  return <><Button variant="outline" disabled={jobs.isLoading || jobs.isError} onClick={exportCalendar}>İşleri .ics takvimine aktar</Button>
+  {Capacitor.getPlatform()==="android"&&<details><summary>Android takvimine ekle</summary>{jobs.data?.filter(j=>j.payload.date&&!j.payload.archived).map(j=><Button key={j.id} variant="ghost" onClick={()=>{
+    const start=Date.parse(j.payload.date+"T"+(j.payload.time||"09:00"))
+    if(!Number.isFinite(start)){toast.error("İş tarihini kontrol edin");return}
+    void summary.calendar({title:String(j.payload.title),start,end:start+(Number(j.payload.planned_hours)||1)*3600000}).catch(()=>toast.error("Takvim açılamadı"))
+  }}>{j.payload.date} · {j.payload.title}</Button>)}</details>}</>;
 }
 
 function LocationPins() {

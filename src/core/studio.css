@@ -1,0 +1,135 @@
+.studio {
+  --gap: 1rem;
+  --line: color-mix(in oklch, var(--foreground) 16%, transparent);
+  display: grid;
+  gap: var(--gap);
+  margin-inline: auto;
+  max-width: 70rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.studio :is(button, input, select, summary, a) {
+  min-height: 44px;
+  cursor: pointer;
+}
+.studio summary {
+  align-content: center;
+  font-weight: 600;
+}
+.studio h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.studio h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.studio :is(label, small) {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.studio :is(input, textarea, select) {
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.625rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  width: 100%;
+  font-size: 1rem;
+}
+.studio-card {
+  background: color-mix(in oklch, var(--card) 95%, var(--primary));
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px #ffffff12;
+  border-radius: 1rem;
+  padding: var(--gap);
+  min-width: 0;
+}
+.studio-card > * + * {
+  margin-block-start: 0.75rem;
+}
+.studio nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+}
+.studio nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  text-align: start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  font-weight: 600;
+}
+.studio nav a:hover,
+.studio nav a:focus-visible {
+  border-color: var(--primary);
+}
+.studio nav svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.studio .actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.studio .actions a {
+  align-content: center;
+  text-decoration: underline;
+}
+.studio output {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+.studio .columns {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.studio .toolsTitle {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--background);
+  padding: 0.5rem 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio :is(nav a, article) {
+    animation: entry-in 0.2s ease-out both;
+  }
+  .studio :is(button, a) {
+    transition: scale 90ms;
+  }
+  .studio :is(button, a):active {
+    scale: 0.97;
+  }
+}
+@keyframes entry-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+@media print {
+  body:has(.studio-print) * {
+    visibility: hidden;
+  }
+  body:has(.studio-print) .studio-print {
+    visibility: visible;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 58mm;
+  }
+}

@@ -703,6 +703,7 @@ try {
     await applyMigration(tx, "0052_ai_reports.sql", "0052_ai_reports");
     await applyMigration(tx, "0053_force_row_level_security.sql", "0053_force_row_level_security");
     await applyMigration(tx, "0054_bank_fields_nullable.sql", "0054_bank_fields_nullable");
+    await applyMigration(tx, "0055_workshop_shares.sql", "0055_workshop_shares");
 
   });
 

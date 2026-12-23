@@ -56,7 +56,7 @@ const MOBILE_NAV_OPTIONS = [
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
 type ToolbarPosition = "top" | "bottom" | "left" | "right";
 const DEFAULT_MOBILE_NAV: MobileNavPath[] = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
-const featureIcons = { "/metraj":Calculator, "/gunluk":BookOpen, "/plan":Columns3, "/tedarikci":Truck, "/rota":Map, "/sozlesme":FileText };
+const featureIcons = { "/atolye":Wrench, "/metraj":Calculator, "/gunluk":BookOpen, "/plan":Columns3, "/tedarikci":Truck, "/rota":Map, "/sozlesme":FileText };
 const featureMenu = FEATURE_NAV.map(item => ({...item,icon:featureIcons[item.to]}));
 const StableRouteOutlet = memo(function StableRouteOutlet() { return <Outlet />; });
 function closeShellMenu(event: MouseEvent<HTMLAnchorElement>) {
