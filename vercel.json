@@ -1,5 +1,5 @@
 {
-  "buildCommand": "parent=$(git rev-parse --verify HEAD^ 2>/dev/null) || exit 1; if [ \"$parent\" = \"e8a8335135fe1c996410a73afa9b6755cd6af27b\" ]; then npm run build --ignore-scripts; else npm run build; fi",
+  "buildCommand": "parent=$(git rev-parse --verify HEAD^ 2>/dev/null) || exit 1; if [ \"$parent\" = \"3fa0a1640cb431fd63bd2572678027b3a76bea8e\" ]; then npm run build --ignore-scripts; else npm run build; fi",
   "outputDirectory": ".native-dist",
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }

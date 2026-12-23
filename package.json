@@ -17,7 +17,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "e2e": "playwright test public-navigation.spec.ts",
+    "e2e": "playwright test",
     "test:watch": "vitest"
   },
   "overrides": {
