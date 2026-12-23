@@ -6,6 +6,9 @@ import { offerConversionRate } from "@/lib/offers";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/hooks/use-me";
 import { useBusinessProfile } from "@/lib/work-profile-context";
+import { paymentInsights } from "./payment-insights";
+import { todayISO } from "@/lib/finance";
+import { toast } from "sonner";
 
 export function AdvancedReports({ id, en }: { id: number; en: boolean }) {
   const customerReport = id === 151 || id === 152;
@@ -36,20 +39,13 @@ export function AdvancedReports({ id, en }: { id: number; en: boolean }) {
   if (customerReport) {
     const data = (customers.data ?? []).map((customer) => {
       const rows = (transactions.data ?? []).filter((tx) => tx.customer_id === customer.id);
-      const debt = rows.filter((tx) => tx.kind === "debt").reduce((sum, tx) => sum + tx.amount, 0);
-      const paid = rows
-        .filter((tx) => tx.kind === "payment")
-        .reduce((sum, tx) => sum + tx.amount, 0);
-      const score = debt > 0 ? Math.max(0, Math.min(100, Math.round((100 * paid) / debt))) : null;
-      const days = rows.filter((tx) => tx.kind === "payment").map((tx) => tx.occurred_on);
-      const last = days.sort().at(-1);
-      const estimate =
-        last && customer.payment_due_days > 0
-          ? new Date(Date.parse(last + "T12:00:00Z") + customer.payment_due_days * 86400000)
-              .toISOString()
-              .slice(0, 10)
-          : null;
-      return { customer, score, balance: Math.max(0, debt - paid), estimate };
+      const insight = paymentInsights(rows, customer.payment_due_days, todayISO());
+      return {
+        customer,
+        score: insight.score,
+        balance: insight.outstanding,
+        estimate: insight.prediction,
+      };
     });
     return (
       <div className="studio-card space-y-3">
@@ -178,11 +174,24 @@ function PriceAlarm({
       setTarget("");
     }
   }, [key]);
-  const latest = points?.find(
-    (row) =>
-      String(row.payload.item ?? "").toLocaleLowerCase("tr") === item.toLocaleLowerCase("tr"),
-  );
+  const latest = [...points]
+    .filter(
+      (row) =>
+        String(row.payload.item ?? "").toLocaleLowerCase("tr") === item.toLocaleLowerCase("tr"),
+    )
+    .sort((a, b) => String(b.payload.date ?? "").localeCompare(String(a.payload.date ?? "")))[0];
   const price = Number(latest?.payload.price);
+  useEffect(() => {
+    if (!latest || !target || !Number.isFinite(price) || price > Number(target)) return;
+    const marker = `${latest.id}:${target}`;
+    try {
+      if (localStorage.getItem(key + ":seen") === marker) return;
+      localStorage.setItem(key + ":seen", marker);
+      toast.success(en ? "Material target reached" : "Malzeme hedef fiyatına ulaştı");
+    } catch {
+      /* Current view still shows the match. */
+    }
+  }, [en, key, latest, price, target]);
   return (
     <div className="space-y-2">
       <label>
@@ -199,7 +208,11 @@ function PriceAlarm({
         type="button"
         disabled={!item.trim() || !target || !Number.isFinite(Number(target))}
         onClick={() => {
-          localStorage.setItem(key, target);
+          try {
+            localStorage.setItem(key, target);
+          } catch {
+            toast.error(en ? "Could not save target" : "Hedef kaydedilemedi");
+          }
         }}
       >
         {en ? "Save target" : "Hedefi kaydet"}
