@@ -1,5 +1,12 @@
 import { getAppLocale } from "@/lib/locale";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { CustomerCardExport } from "@/components/app/CustomerCardExport";
+import { GeofenceTimer } from "@/components/app/GeofenceTimer";
+import { WeatherPlanner } from "@/components/app/WeatherPlanner";
+import { DailyClose } from "@/components/app/LocalDataStatus";
+import { RecurringJob } from "@/components/app/RecurringJob";
+import { PauseReasonPanel } from "@/components/app/PauseReasonPanel";
+import { pausePayload, pauseSummary, resumePayload } from "@/lib/pause-log";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -70,7 +77,6 @@ function jobStatusClass(status: unknown) {
 }
 
 function Jobs() {
-  const router = useRouter();
   const jobs = useRecords("job");
   const templates = useRecords("job_template");
   const saveTemplate = useSaveRecord("job_template");
@@ -104,6 +110,8 @@ function Jobs() {
   const [savedViewName, setSavedViewName] = useState("");
   const [selectedViewId, setSelectedViewId] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const [showTrash, setShowTrash] = useState(false);
+  const [pauseJobId, setPauseJobId] = useState<string | null>(null);
   const [recentJobIds, setRecentJobIds] = useState<string[]>([]);
 
   const workspaceSettings = settings.data?.find((row) => row.owner_id === me.data?.id && row.payload.key === "job-workspace-v1");
@@ -231,7 +239,20 @@ function Jobs() {
       if (url.searchParams.get("action") === "new") {
         url.searchParams.delete("action");
         window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-        edit();
+        const draft = sessionStorage.getItem("saha.workflow-draft");
+        sessionStorage.removeItem("saha.workflow-draft");
+        if (draft) {
+          try {
+            const parsed = JSON.parse(draft) as Record<string, unknown>;
+            edit(undefined, {
+              title: String(parsed.title ?? "").slice(0, 200),
+              date: String(parsed.date ?? "").slice(0, 10),
+              time: String(parsed.time ?? "").slice(0, 5),
+              checklist_draft: String(parsed.checklist_draft ?? "").slice(0, 2000),
+              notes: String(parsed.notes ?? "").slice(0, 4000),
+            });
+          } catch { edit(); }
+        } else edit();
         return;
       }
       const requested = sessionStorage.getItem("saha.openJobForm");
@@ -275,6 +296,17 @@ function Jobs() {
   async function toggleFollow(job: WorkRecord) {
     await change(job, { ...job.payload, followed: job.payload.followed !== true });
     toast.success(job.payload.followed === true ? "Takip işareti kaldırıldı." : "İş takip listesine eklendi.");
+  }
+
+  async function trashJob(job: WorkRecord) {
+    const previous = { ...job.payload };
+    try {
+      await change(job, { ...previous, archived: true, trashed_at: new Date().toISOString() });
+      toast.success("İş çöp kutusuna taşındı.", {
+        duration: 5000,
+        action: { label: "Geri al", onClick: () => { void change(job, previous).catch(() => toast.error("İş geri alınamadı.")); } },
+      });
+    } catch { toast.error("Is cop kutusuna tasinamadi."); }
   }
 
   async function archiveJob(job: WorkRecord) {
@@ -438,7 +470,7 @@ function Jobs() {
     if (dateRange) return rowDate >= dateRange[0] && rowDate <= dateRange[1];
     return !date || rowDate === date;
   }), [jobs.data, dateRange, date]);
-  const visibleDateRows = useMemo(() => dateRows.filter((job) => (job.payload.archived === true) === showArchived), [dateRows, showArchived]);
+  const visibleDateRows = useMemo(() => dateRows.filter((job) => showTrash ? Boolean(job.payload.trashed_at) : !job.payload.trashed_at && (job.payload.archived === true) === showArchived), [dateRows, showArchived, showTrash]);
   const statusCounts = useMemo(() => Object.fromEntries(["Tümü", ...STATUSES].map((status) => [
     status,
     status === "Tümü" ? visibleDateRows.length : visibleDateRows.filter((job) => String(job.payload.status ?? "Bekliyor") === status).length,
@@ -483,6 +515,27 @@ function Jobs() {
         {me.data?.isUsta && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => edit(undefined, { status: "Teklif" })}><FileText className="size-4"/>Teklif hazırla</Button><Button type="button" onClick={() => edit()}><Plus/>İş ekle</Button></div>}
       </div>
 
+      {me.data?.isUsta && <DailyClose jobs={jobs.data ?? []} />}
+      {me.data?.isUsta && <WeatherPlanner jobs={(jobs.data ?? []).filter((job) => !job.payload.billed && !job.payload.archived && !["Tamamlandı", "Teklif", "İptal"].includes(String(job.payload.status)))} reschedule={async (id, date) => {
+        const job = (jobs.data ?? []).find((row) => row.id === id);
+        if (!job) throw new Error("İş bulunamadı.");
+        await change(job, { ...job.payload, date });
+      }} />}
+      {me.data?.isUsta && <GeofenceTimer jobs={(jobs.data ?? []).filter((job) => !job.payload.billed && !job.payload.archived && !["Tamamlandı", "Teklif", "İptal"].includes(String(job.payload.status)))} transition={async (id, entering) => {
+        const job = (jobs.data ?? []).find((row) => row.id === id);
+        if (!job || job.payload.billed || ["Tamamlandı", "Teklif", "İptal"].includes(String(job.payload.status))) return false;
+        const p = job.payload;
+        if (entering) {
+          if (p.started_at) return false;
+          const prerequisite = (jobs.data ?? []).find((row) => row.id === p.depends_on_job_id);
+          if (prerequisite && prerequisite.payload.status !== "Tamamlandı") return false;
+          await change(job, resumePayload(p));
+        } else {
+          if (!p.started_at) return false;
+          await change(job, pausePayload(p, "Konum alanından çıkış"));
+        }
+        return true;
+      }} />}
       <div className="flex flex-wrap items-center gap-2">
         <input
           aria-label="İş günü"
@@ -527,7 +580,10 @@ function Jobs() {
         <Input aria-label="Filtre görünümü adı" className="h-9 w-40" maxLength={60} value={savedViewName} onChange={(event) => setSavedViewName(event.target.value)} placeholder="Görünüm adı" />
         <Button type="button" size="sm" variant="outline" onClick={saveCurrentView} disabled={saveSettings.isPending}>Görünümü kaydet</Button>
         {savedViews.length > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => { if (!selectedViewId) return void toast("Silmek için önce kayıtlı görünümü seçin."); void persistSavedViews(savedViews.filter((item) => item.id !== selectedViewId)).then(() => setSelectedViewId("")).catch(() => toast.error("Görünüm silinemedi.")); }}>Seçileni sil</Button>}
-        <Button type="button" size="sm" variant={showArchived ? "secondary" : "outline"} onClick={() => setShowArchived((value) => !value)}><Archive className="size-4"/>{showArchived ? "Arşiv" : "Aktif işler"}</Button>
+        <Button type="button" size="sm" variant={showArchived ? "secondary" : "outline"} onClick={() => { setShowTrash(false); setShowArchived((value) => !value); }}><Archive className="size-4"/>{showArchived ? "Arşiv" : "Aktif işler"}</Button>
+        <Button type="button" size="sm" variant={showTrash ? "secondary" : "outline"} onClick={() => {
+          setShowTrash((value) => !value); setShowArchived(false); setDate(""); setQuickRange(""); setFilter("Tümü");
+        }}>Cöp kutusu</Button>
         <Button type="button" size="sm" variant="outline" onClick={downloadFilteredJobsCsv} disabled={rows.length === 0}><Download className="size-4"/>CSV ({rows.length})</Button>
       </section>
       {recentJobIds.length > 0 && <section className="flex flex-wrap items-center gap-2 text-xs"><span className="text-muted-foreground">Son açılanlar:</span>{recentJobIds.map((id) => { const job = jobById.get(id); return job ? <Button key={id} type="button" variant="ghost" size="sm" className="h-7 max-w-48 truncate" onClick={() => { setShowArchived(job.payload.archived === true); setDate(""); setQuickRange(""); setFilter("Tümü"); setSearchQuery(""); setCustomerFilter(""); setMinimumAmount(""); setExpanded(id); }}>{String(job.payload.title ?? "İş")}</Button> : null; })}</section>}
@@ -596,7 +652,11 @@ function Jobs() {
           const jobProfit = netJobRevenue - totalJobCost;
           const jobMargin = netJobRevenue > 0 ? jobProfit / netJobRevenue * 100 : null;
           return (
-            <SwipeRow key={j.id} {...(me.data?.isUsta && p.status !== "Tamamlandı" ? { onComplete: () => void complete(j, seconds) } : {})}>
+            <SwipeRow key={j.id} {...(me.data?.isUsta && p.status !== "Tamamlandı" ? { onComplete: () => void complete(j, seconds) } : {})}
+              {...(me.data?.isUsta && !p.billed ? {
+                onEdit: () => edit(j),
+                onDefer: () => { void change(j, { ...p, date: dateOffset(1) }).then(() => toast.success("Yarına ertelendi.")).catch(() => toast.error("Ertelenemedi.")); },
+              } : {})}>
             <article className="isler-card-transition space-y-3 rounded-lg border bg-card p-4">
               <div className="flex justify-between gap-2">
                 <div className="min-w-0">
@@ -644,19 +704,15 @@ function Jobs() {
                   {customer?.phone && <div className="flex flex-wrap gap-2"><Button asChild variant="outline" size="sm"><a href={`tel:${customer.phone}`} aria-label={`${customer.name} müşterisini ara`}><Phone className="size-4"/>Ara</a></Button><Button variant="outline" size="sm" onClick={() => openWhatsApp(customer.phone!, `Merhaba ${customer.name}, ${String(p.title ?? "işiniz")} için iletişime geçiyorum.`)}><MessageCircle className="size-4"/>WhatsApp</Button></div>}
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" onClick={() => void toggleFollow(j)}><Star className={`size-4 ${p.followed === true ? "fill-amber-400 text-amber-500" : ""}`}/>{p.followed === true ? "Takipte" : "Takibe al"}</Button>
-                    {p.archived === true ? <Button size="sm" variant="outline" onClick={() => void change(j, { ...p, archived: false, archived_at: null })}><ArchiveRestore className="size-4"/>Arşivden çıkar</Button> : <Button size="sm" variant="outline" onClick={() => void archiveJob(j)}><Archive className="size-4"/>Arşivle</Button>}
+                    {p.archived === true ? <Button size="sm" variant="outline" onClick={() => void change(j, { ...p, archived: false, archived_at: null, trashed_at: null })}><ArchiveRestore className="size-4"/>Arşivden çıkar</Button> : <Button size="sm" variant="outline" onClick={() => void archiveJob(j)}><Archive className="size-4"/>Arşivle</Button>}
                     <Button
                       variant="secondary"
                       size="sm"
                       disabled={save.isPending || Boolean(p.billed) || p.status === "Tamamlandı" || p.status === "Teklif"}
                       onClick={() => {
                         if (!p.started_at && prerequisite && prerequisite.payload.status !== "Tamamlandı") { toast.error(`Önce “${String(prerequisite.payload.title)}” işini tamamlayın.`); return; }
-                        void change(j, {
-                          ...p,
-                          seconds,
-                          started_at: p.started_at ? null : new Date().toISOString(),
-                          status: p.started_at ? "Bekliyor" : "Devam Ediyor",
-                        })
+                        if (p.started_at) { setPauseJobId(j.id); return; }
+                        void change(j, resumePayload(p))
                       }}
                     >
                       {p.started_at ? <Pause /> : <Play />}
@@ -694,30 +750,31 @@ function Jobs() {
                       variant="ghost"
                       size="sm"
                       className="text-destructive hover:bg-destructive/10"
-                      onClick={async () => {
-                        if (confirm("Bu işi silmek istediğinize emin misiniz?")) {
-                          // Önce transactions tablosundaki olası bağlantı sütunlarını temizliyoruz
-                          await supabase.from("transactions").delete().eq("job_record_id", j.id);
-
-                          // Şimdi işi siliyoruz
-                          const { error } = await supabase.from("work_records").delete().eq("id", j.id);
-                          if (error) {
-                            alert("Silinemedi: " + error.message);
-                          } else {
-                            await Promise.all([router.invalidate(), qc.invalidateQueries()]);
-                          }
-                        }
-                      }}
+                      onClick={() => void trashJob(j)}
                     >
-                      Sil
+                      Çöp kutusuna taşı
                     </Button>
                   </div>
                 </>
               )}
               <RouteButtons p={{ ...p, address }} />
+              {expanded === j.id && <CustomerCardExport payload={p} customer={customer?.name ?? ""} />}
+              {expanded === j.id && me.data?.isUsta && !p.billed && <RecurringJob payload={p}
+                configure={async (frequency) => { await change(j, { ...p, recurring_frequency: frequency }); }}
+                next={(date, frequency) => {
+                  const checklist = checklistFor(p).map((item) => item.label).join("\n");
+                  edit(undefined, { title: p.title, customer_id: p.customer_id, address: p.address, date, time: p.time,
+                    planned_hours: p.planned_hours, price: p.price, hourly_rate: p.hourly_rate, material_cost: p.material_cost,
+                    notes: p.notes, checklist_draft: checklist, recurring_frequency: frequency, recurring_parent_id: String(p.recurring_parent_id ?? j.id) });
+                }} />}
+              {expanded === j.id && (pauseJobId === j.id || pauseSummary(p).length > 0) &&
+                <PauseReasonPanel payload={p} {...(pauseJobId === j.id ? { onPause: (reason: string) => {
+                  void change(j, pausePayload(p, reason)).then(() => setPauseJobId(null)).catch(() => toast.error("Duraklatılamadı."));
+                } } : {})} />}
               {expanded === j.id && (
                 <div className="space-y-3 border-t pt-3">
                   <p className="text-sm break-words">{p.notes}</p>
+                  {p.trashed_at && <p className="text-xs text-muted-foreground">Cöp kutusuna alınma: {new Date(String(p.trashed_at)).toLocaleDateString("tr-TR")} · 30 günlük geri yükleme süresi</p>}
                   {p.archive_reason && <p className="rounded-lg bg-secondary p-2 text-xs">Arşiv nedeni: {String(p.archive_reason)}</p>}
                   {p.cancel_reason && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-2 text-xs">İptal nedeni: {String(p.cancel_reason)}</p>}
                   {(() => { try { const history: unknown = JSON.parse(String(p.status_history_json ?? "[]")); return Array.isArray(history) && history.length > 0 ? <section className="rounded-xl border bg-background p-3"><h3 className="mb-2 text-sm font-semibold">Durum geçmişi</h3><ol className="space-y-1 text-xs text-muted-foreground">{history.slice(-8).reverse().map((entry, index) => { const item = entry as { from?: string; to?: string; at?: string }; return <li key={`${item.at ?? "history"}-${index}`}>{item.from} → {item.to} · {item.at ? new Date(item.at).toLocaleString(getAppLocale()) : ""}</li>; })}</ol></section> : null; } catch { return null; } })()}

@@ -1,3 +1,4 @@
+import { SearchHighlight } from "@/components/app/SearchHighlight";
 import { useEffect, useState } from "react";
 import { Search, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -86,10 +87,10 @@ function SearchResults({ query, recent, onRecent, onClose, onPick }: { query: st
   if (loading && !results.customers.length && !results.transactions.length && !results.expenses.length && !results.jobs.length && !results.equipment.length) return <p className="px-3 py-5 text-center text-sm text-muted-foreground">Aranıyor…</p>;
   return <div className="max-h-[min(65dvh,32rem)] overflow-y-auto p-2">
     {!results.customers.length && !results.transactions.length && !results.expenses.length && !results.jobs.length && !results.equipment.length && <div className="px-3 py-5 text-center"><p className="text-sm text-muted-foreground">{loading ? "Aranıyor…" : "Sonuç yok"}</p>{!loading && <button type="button" onClick={() => { onClose(); window.dispatchEvent(new Event("saha-open-quick-add")); }} className="mt-3 rounded-xl border border-primary/30 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5">Yeni kayıt oluştur</button>}</div>}
-    {section("Müşteriler", results.customers.map((c) => button(c.id, <>{c.name}<span className="ml-auto text-xs text-muted-foreground">{c.phone}</span></>, () => { onClose(); onPick(c.id); })))}
-    {section("İşler", results.jobs.map((r) => button(r.id, <>{String(r.payload.title ?? "İş")}</>, () => go("/isler"))))}
-    {section("Ekipman", results.equipment.map((r) => button(r.id, <>{String(r.payload.name ?? "Ekipman")}</>, () => go("/ekipman"))))}
-    {section("İşlemler", results.transactions.map((r) => button(r.id, <>{r.description || (r.kind === "debt" ? "Borç" : "Tahsilat")}<span className="num ml-auto">{formatTL(r.amount)}</span></>, () => r.customer_id ? (onClose(), onPick(r.customer_id)) : go("/borc"))))}
-    {section("Giderler", results.expenses.map((r) => button(r.id, <>{r.description || formatDate(r.occurred_on)}<span className="num ml-auto">{formatTL(r.amount)}</span></>, () => go("/giderler"))))}
+    {section("Müşteriler", results.customers.map((c) => button(c.id, <><SearchHighlight text={c.name} term={term} /><span className="ml-auto text-xs text-muted-foreground">{c.phone}</span></>, () => { onClose(); onPick(c.id); })))}
+    {section("İşler", results.jobs.map((r) => button(r.id, <SearchHighlight text={String(r.payload.title ?? "İş")} term={term} />, () => go("/isler"))))}
+    {section("Ekipman", results.equipment.map((r) => button(r.id, <SearchHighlight text={String(r.payload.name ?? "Ekipman")} term={term} />, () => go("/ekipman"))))}
+    {section("İşlemler", results.transactions.map((r) => button(r.id, <><SearchHighlight text={r.description || (r.kind === "debt" ? "Borç" : "Tahsilat")} term={term} /><span className="num ml-auto">{formatTL(r.amount)}</span></>, () => r.customer_id ? (onClose(), onPick(r.customer_id)) : go("/borc"))))}
+    {section("Giderler", results.expenses.map((r) => button(r.id, <><SearchHighlight text={r.description || formatDate(r.occurred_on)} term={term} /><span className="num ml-auto">{formatTL(r.amount)}</span></>, () => go("/giderler"))))}
   </div>;
 }

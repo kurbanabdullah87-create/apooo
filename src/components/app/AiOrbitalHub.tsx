@@ -19,6 +19,7 @@ import { classifyCommand, completionReport, normalizeCommand, similarJobEstimate
 import { AssistantOrbit } from "@/components/app/AssistantOrbit";
 import { AssistantAnswer, AssistantSpectrum, AssistantSteps, DraftPreview, ReadAnswer, WorkflowChecklist, useKeyboardInset } from "@/components/app/AssistantActivity";
 import { AssistantPhotoTools } from "@/components/app/AssistantPhotoTools";
+import { WorkflowBuilder } from "@/components/app/WorkflowBuilder";
 import { AssistantRoutines } from "@/components/app/AssistantRoutines";
 import { complaintFlags, costImpact, notificationTime, repairDecision, repeatedLocations, seasonalCounts, similarNames, symptomChecklist, taskLines, warrantyFields } from "@/lib/assistant-routines";
 import { cashStress, contractGaps, duplicateAmounts, historyEstimate, materialSuggestions, messageDraft, priorityJobs, searchNotes } from "@/lib/assistant-insights";
@@ -247,6 +248,11 @@ export function AiOrbitalHub() {
   const business = useBusinessProfile();
   const members = useMembers();
   const [scope, setScope] = useState<Scope>("work");
+  const [promptUsage, setPromptUsage] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!me.data?.id) return;
+    try { setPromptUsage(JSON.parse(localStorage.getItem("saha.prompt-usage:" + me.data.id) ?? "{}") as Record<string, number>); } catch { setPromptUsage({}); }
+  }, [me.data?.id]);
   const [geminiConsent, setGeminiConsent] = useState(false);
   const [geminiMode, setGeminiMode] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
@@ -340,6 +346,11 @@ export function AiOrbitalHub() {
   function sendQuestion(raw: string, localOnly = false) {
     const question = raw.trim().slice(0, 600);
     if (!question || pending) return;
+    if (me.data?.id && TABS.some((tab) => tab.prompts.includes(question))) {
+      const next = { ...promptUsage, [question]: (promptUsage[question] ?? 0) + 1 };
+      setPromptUsage(next);
+      try { localStorage.setItem("saha.prompt-usage:" + me.data.id, JSON.stringify(next)); } catch { /* optional local preference */ }
+    }
     const sensitive = findSensitiveText(question);
     if (geminiMode && sensitive.length && !window.confirm(`Mesajda ${sensitive.join(" ve ")} olabilir. Gemini modunda içerik harici AI sağlayıcısına gönderilir. Yine de göndermek istiyor musunuz?`)) return;
     setDraft("");
@@ -429,6 +440,7 @@ export function AiOrbitalHub() {
     </header>
 
     <AssistantPhotoTools />
+    <WorkflowBuilder />
     <AssistantRoutines userId={me.data?.id} online={online} run={(command) => sendQuestion(command, true)} />
     <section className="grid gap-4 lg:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.1fr)]" aria-label="Yapay zeka modülleri">
       <div className="relative overflow-hidden rounded-[1.5rem] border bg-card p-4 sm:p-6">
@@ -443,7 +455,7 @@ export function AiOrbitalHub() {
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
-        <div className="rounded-[2rem] border bg-card p-4 sm:p-5"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary/10 p-2 text-primary"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Bu alanda neler yapabilirsiniz?</h2><p className="text-xs text-muted-foreground">{activeTab.label} için hazır komutlar</p></div></div><div className="ai-prompt-list mt-3 flex gap-2 overflow-x-auto pb-2">{activeTab.prompts.map((prompt) => <button type="button" key={prompt} onClick={() => sendQuestion(prompt)} disabled={Boolean(pending)} className="ai-prompt-chip group flex min-h-11 min-w-[18rem] max-w-[82vw] shrink-0 items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2 text-left text-xs transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50"><span>{prompt}</span><ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"/></button>)}</div><Button className="mt-3 w-full rounded-xl" variant="outline" onClick={() => goTo(activeTab.route)}><activeTab.icon className="mr-2 size-4"/> İlgili sayfaya git</Button></div>
+        <div className="rounded-[2rem] border bg-card p-4 sm:p-5"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary/10 p-2 text-primary"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Bu alanda neler yapabilirsiniz?</h2><p className="text-xs text-muted-foreground">{activeTab.label} için hazır komutlar</p></div></div><div className="ai-prompt-list mt-3 flex gap-2 overflow-x-auto pb-2">{[...activeTab.prompts].sort((a, b) => (promptUsage[b] ?? 0) - (promptUsage[a] ?? 0)).map((prompt) => <button type="button" key={prompt} onClick={() => sendQuestion(prompt)} disabled={Boolean(pending)} className="ai-prompt-chip group flex min-h-11 min-w-[18rem] max-w-[82vw] shrink-0 items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2 text-left text-xs transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50"><span>{prompt}</span><ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"/></button>)}</div><Button className="mt-3 w-full rounded-xl" variant="outline" onClick={() => goTo(activeTab.route)}><activeTab.icon className="mr-2 size-4"/> İlgili sayfaya git</Button></div>
 
         <div className="flex min-h-[430px] flex-1 flex-col overflow-hidden rounded-[2rem] border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"><div className="flex items-center gap-2"><div className="rounded-xl bg-primary p-2 text-primary-foreground"><Sparkles className="size-4"/></div><div><h2 className="text-sm font-semibold">Uygulama asistanı</h2><p className="text-[11px] text-muted-foreground">{geminiMode ? "Google Gemini · açık onaylı bulut sohbeti" : "Yerel analiz · hesabınızdaki kayıtlar"}</p></div></div><div className="flex items-center gap-2"><span className="flex items-center gap-1 text-[10px] text-muted-foreground"><ShieldCheck className="size-3.5 text-emerald-500"/> {geminiMode ? "Onaylı aktarım" : "Veri dışarı gönderilmez"}</span><Button type="button" size="sm" variant={geminiMode ? "default" : "outline"} className="h-8 rounded-lg text-xs" onClick={toggleGemini}><Cloud className="mr-1.5 size-3.5"/>{geminiMode ? "Gemini açık" : "Gemini modu"}</Button>{geminiConsent && <button type="button" onClick={revokeGeminiConsent} className="text-[10px] text-muted-foreground underline">Onayı kaldır</button>}</div></div>

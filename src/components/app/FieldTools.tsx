@@ -6,6 +6,8 @@ import { FieldCamera } from "@/components/app/FieldCamera";
 import { FieldDataTools } from "@/components/app/FieldDataTools";
 import { FieldMeasurements } from "@/components/app/FieldMeasurements";
 import { FieldPhotoMarkup } from "@/components/app/FieldPhotoMarkup";
+import { FieldPdfPreview } from "@/components/app/FieldPdfPreview";
+import { FieldTagFinder } from "@/components/app/FieldTagFinder";
 
 function download(data: string, name: string) {
   const link = document.createElement("a"); link.href = data; link.download = name; link.click();
@@ -55,6 +57,6 @@ function DurationTool() {
 
 export function FieldTools() {
   return <section className="space-y-2 rounded-2xl border bg-card p-4" aria-label="Saha araçları">
-    <h2 className="font-semibold">Saha araçları</h2><DurationTool /><FieldMeasurements /><SignatureTool /><ComparisonTool /><FieldPhotoMarkup /><FieldCamera /><FieldDataTools />
+    <h2 className="font-semibold">Saha araçları</h2><DurationTool /><FieldMeasurements /><SignatureTool /><ComparisonTool /><FieldPhotoMarkup /><FieldPdfPreview /><FieldTagFinder /><FieldCamera /><FieldDataTools />
   </section>;
 }

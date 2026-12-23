@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 export type MotionMode = "full" | "subtle" | "off";
 export const MOTION_DURATION = { fast:120, normal:200, slow:320 } as const;
 export const MOTION_EASE = "cubic-bezier(.2,.75,.25,1)";
-export type AppearancePreferences = { aurora:boolean; powerSaving:boolean; haptic:"off"|"light"|"normal"|"strong" };
-const defaultAppearance:AppearancePreferences = {aurora:true,powerSaving:false,haptic:"normal"};
+export type AppearancePreferences = { aurora:boolean; powerSaving:boolean; oled:boolean; reduceTransparency:boolean; haptic:"off"|"light"|"normal"|"strong" };
+const defaultAppearance:AppearancePreferences = {aurora:true,powerSaving:false,oled:false,reduceTransparency:false,haptic:"normal"};
 const APPEARANCE_KEY = "saha-appearance-motion";
 let visibilityInitialized = false;
 export function getAppearance():AppearancePreferences {
   try {
     const p=JSON.parse(localStorage.getItem(APPEARANCE_KEY)??"{}") as Partial<AppearancePreferences>;
     return {aurora:typeof p.aurora==="boolean"?p.aurora:true,powerSaving:typeof p.powerSaving==="boolean"?p.powerSaving:false,
+      oled:p.oled === true,reduceTransparency:p.reduceTransparency === true,
       haptic:["off","light","normal","strong"].includes(String(p.haptic))?p.haptic!:defaultAppearance.haptic};
   } catch { return defaultAppearance; }
 }
@@ -18,6 +19,8 @@ export function setAppearance(p:AppearancePreferences) {
   if(typeof document!=="undefined") {
     document.documentElement.dataset.aurora=String(p.aurora);
     document.documentElement.dataset.powerSaving=String(p.powerSaving);
+    document.documentElement.dataset.oled=String(p.oled);
+    document.documentElement.dataset.reduceTransparency=String(p.reduceTransparency);
   }
   if(typeof window!=="undefined") window.dispatchEvent(new Event("appearance-motion-change"));
 }

@@ -1,3 +1,5 @@
+import { SettingsFinder } from "@/components/app/SettingsFinder";
+import { LocalDataStatus } from "@/components/app/LocalDataStatus";
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -142,7 +144,9 @@ function Settings() {
     .filter((t) => t.kind === "payment" && t.occurred_on.startsWith(todayISO().slice(0, 7)))
     .reduce((s, t) => s + t.amount, 0);
   return (
-    <div className="space-y-6">
+    <div id="settings-content" className="space-y-6">
+      <SettingsFinder />
+      <LocalDataStatus />
       <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-bold">{t("Ayarlar")}</h1><LanguageSelect/></div>
       <div className="border-b pb-4">
         <p className="font-semibold">

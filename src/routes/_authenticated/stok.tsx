@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatTL, todayISO } from "@/lib/finance";
 import { isCriticalStock, stockBalance } from "@/lib/stock";
+import { StockCount } from "@/components/app/StockCount";
 import { pageHead, useRecords, useSaveRecord, type WorkRecord } from "@/lib/work";
 import { useLanguage } from "@/lib/language";
 import { toast } from "sonner";
@@ -151,6 +152,7 @@ function StockPage() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 pb-24">
+      <StockCount items={items} movements={movements} save={(payload) => saveMovement.mutateAsync({ payload })} />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">

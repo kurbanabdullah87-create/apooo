@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { APP_NAME } from "@/config/app";
 import { formatTL, todayISO } from "@/lib/finance";
 import { calculateOffer, offerConversionRate, type OfferLine } from "@/lib/offers";
+import { OfferRevisions } from "@/components/app/OfferRevisions";
 import { pageHead, useRecords, useSaveRecord, type Payload, type WorkRecord } from "@/lib/work";
 import { useLanguage } from "@/lib/language";
 import { saveFile } from "@/lib/file-transfer";
@@ -458,6 +459,9 @@ function OffersPage() {
                     </Button>
                   )}
                 </div>
+                <OfferRevisions row={row} lines={readLines(row)}
+                  related={rows.filter((r) => String(r.payload.revision_root ?? r.id) === String(row.payload.revision_root ?? row.id))}
+                  save={(payload) => save.mutateAsync({ payload })} />
               </article>
             ))}
           </div>

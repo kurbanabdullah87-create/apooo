@@ -5,7 +5,7 @@ import { haptic } from "@/lib/haptic";
 
 const THRESHOLD = 96;
 
-export function SwipeRow({ children, onDelete, onComplete, className }: { children: ReactNode; onDelete?: (() => void) | undefined; onComplete?: (() => void) | undefined; className?: string | undefined }) {
+export function SwipeRow({ children, onDelete, onComplete, onEdit, onDefer, className }: { children: ReactNode; onDelete?: (() => void) | undefined; onComplete?: (() => void) | undefined; onEdit?: (() => void) | undefined; onDefer?: (() => void) | undefined; className?: string | undefined }) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const horizontal = useRef(false);
   const [dx, setDx] = useState(0);
@@ -29,6 +29,10 @@ export function SwipeRow({ children, onDelete, onComplete, className }: { childr
       <div className={`absolute inset-0 flex items-center px-5 text-white ${onComplete && onDelete ? "justify-between bg-gradient-to-r from-emerald-600 via-emerald-600 to-destructive" : onComplete ? "justify-start bg-emerald-600" : "justify-end bg-destructive"}`}>
         {onComplete ? <span className="flex items-center gap-2 text-xs font-semibold"><Check className="size-5"/>Tamamlandı</span> : <span/>}
         {onDelete && <span className="flex items-center gap-2 text-xs font-semibold">Arşivle <Trash2 className="size-5"/></span>}
+        {(onEdit || onDefer) && <div className="ml-auto flex h-full items-center gap-1">
+          {onEdit && <button type="button" tabIndex={dx < -96 ? 0 : -1} className="rounded-lg bg-black/20 px-2 py-3 text-xs" onClick={() => { setDx(0); onEdit(); }}>Düzenle</button>}
+          {onDefer && <button type="button" tabIndex={dx < -96 ? 0 : -1} className="rounded-lg bg-black/20 px-2 py-3 text-xs" onClick={() => { setDx(0); onDefer(); }}>Ertele</button>}
+        </div>}
       </div>
       <div
         className={cn("relative bg-card transition-transform duration-150", showNudge && "swipe-row-nudge", exiting && "swipe-row-exit")}
@@ -42,10 +46,11 @@ export function SwipeRow({ children, onDelete, onComplete, className }: { childr
           const mx = e.touches[0]!.clientX - start.current.x;
           const my = e.touches[0]!.clientY - start.current.y;
           if (!horizontal.current && Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) horizontal.current = true;
-          if (horizontal.current) setDx(Math.max(onDelete ? -140 : 0, Math.min(onComplete ? 140 : 0, mx)));
+          if (horizontal.current) setDx(Math.max(onEdit || onDefer ? -160 : onDelete ? -140 : 0, Math.min(onComplete ? 140 : 0, mx)));
         }}
         onTouchEnd={() => {
           start.current = null;
+          if (dx < -THRESHOLD && (onEdit || onDefer)) { setDx(-160); haptic.medium(); return; }
           if (dx < -THRESHOLD && onDelete && !exiting) {
             setExiting(true);
             haptic.medium();

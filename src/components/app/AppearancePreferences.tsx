@@ -9,6 +9,10 @@ export function AppearancePreferences() {
       <input type="checkbox" checked={value.aurora} onChange={e=>change({aurora:e.target.checked})}/></label>
     <label className="flex items-center justify-between gap-3 text-sm"><span>Pil tasarrufu</span>
       <input type="checkbox" checked={value.powerSaving} onChange={e=>change({powerSaving:e.target.checked})}/></label>
+    <label className="flex items-center justify-between gap-3 text-sm"><span>OLED koyu palet</span>
+      <input type="checkbox" checked={value.oled} onChange={e=>change({oled:e.target.checked})}/></label>
+    <label className="flex items-center justify-between gap-3 text-sm"><span>Şeffaflığı azalt</span>
+      <input type="checkbox" checked={value.reduceTransparency} onChange={e=>change({reduceTransparency:e.target.checked})}/></label>
     <label className="flex items-center justify-between gap-3 text-sm"><span>Dokunsal geri bildirim</span>
       <select className="rounded-lg border bg-background p-2" value={value.haptic} onChange={e=>change({haptic:e.target.value as Preferences["haptic"]})}>
         <option value="off">Kapalı</option><option value="light">Hafif</option><option value="normal">Normal</option><option value="strong">Güçlü</option>

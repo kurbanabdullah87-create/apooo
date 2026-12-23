@@ -1297,3 +1297,22 @@ html[data-aurora="true"][data-motion="full"][data-motion-heavy="true"][data-powe
   .swipe-action-icon, .customer-contact-icon { transition: none !important; }
   .tabs-sliding-underline { transition: none !important; }
 }
+
+
+:root[data-app-mode="dark"][data-oled="true"] {
+  --background: #090b10;
+  --card: #141923;
+  --popover: #1c2331;
+  --secondary: #1c2331;
+  --muted: #141923;
+  --sidebar: #090b10;
+  --border: #343c49;
+  --muted-foreground: #aeb8c8;
+}
+:root[data-reduce-transparency="true"] :is(.assistant-orbit-core, .assistant-orbit-node, .mobile-glass-dock, .safe-bottom) {
+  backdrop-filter: none !important;
+  background-color: var(--card) !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(.mobile-glass-dock, .safe-bottom) { backdrop-filter: none !important; background-color: var(--card) !important; }
+}
