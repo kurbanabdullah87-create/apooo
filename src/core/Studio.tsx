@@ -47,6 +47,7 @@ const other = [
   [53, "Teklif kazanma oranı", "Offer conversion"],
   [58, "Mevsimsel plan", "Seasonal planning"],
   [59, "Malzeme fiyat geçmişi", "Material price history"],
+  [60, "Malzeme fiyat alarmı", "Material price alert"],
   [6, "Müşteri portalı", "Customer portal"],
   [21, "İş yoğunluğu", "Workload"],
   [33, "Fişten gider taslağı", "Receipt to expense"],
@@ -125,7 +126,7 @@ function Workspace({ scope, id, en }: { scope: string; id: number; en: boolean }
         <h1>{title ?? (en ? "Field workshop" : "Saha atölyesi")}</h1>
       </div>
       {id === 11 && <ShareManager survey en={en} />}
-      {[151, 152, 53, 58, 59].includes(id) ? (
+      {[151, 152, 53, 58, 59, 60].includes(id) ? (
         <AdvancedReports id={id} en={en} />
       ) : id === 33 ? (
         <AssistantPhotoTools />

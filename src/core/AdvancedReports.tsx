@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCustomers, useTransactions } from "@/lib/data";
-import { useRecords } from "@/lib/work";
+import { useRecords, type WorkRecord } from "@/lib/work";
 import { formatTL } from "@/lib/finance";
 import { offerConversionRate } from "@/lib/offers";
 import { Button } from "@/components/ui/button";
+import { useMe } from "@/hooks/use-me";
+import { useBusinessProfile } from "@/lib/work-profile-context";
 
 export function AdvancedReports({ id, en }: { id: number; en: boolean }) {
   const customerReport = id === 151 || id === 152;
@@ -11,7 +13,9 @@ export function AdvancedReports({ id, en }: { id: number; en: boolean }) {
   const transactions = useTransactions(customerReport);
   const offers = useRecords("offer", id === 53);
   const jobs = useRecords("job", id === 58);
-  const prices = useRecords("supplier_price", id === 59);
+  const prices = useRecords("supplier_price", id === 59 || id === 60);
+  const me = useMe();
+  const profile = useBusinessProfile();
   const [item, setItem] = useState("");
   const active = customerReport
     ? [customers, transactions]
@@ -71,13 +75,29 @@ export function AdvancedReports({ id, en }: { id: number; en: boolean }) {
   }
   if (id === 53) {
     const rows = offers.data ?? [];
+    const decided = rows.filter((row) =>
+      ["Onaylandı", "Reddedildi"].includes(String(row.payload.status)),
+    );
+    const approved = decided.filter((row) => row.payload.status === "Onaylandı");
+    const averageDiscount = approved.length
+      ? approved.reduce((sum, row) => {
+          const subtotal = Number(row.payload.subtotal);
+          const discount = Number(row.payload.discount);
+          return sum + (subtotal > 0 ? (100 * discount) / subtotal : 0);
+        }, 0) / approved.length
+      : null;
     return (
       <div className="studio-card">
         <output>
-          {offerConversionRate(rows.map((row) => ({ status: row.payload.status ?? null })))}%
+          {offerConversionRate(decided.map((row) => ({ status: row.payload.status ?? null })))}%
         </output>
         <p>
-          {en ? "Approved / decided offers" : "Onaylanan / sonuçlanan teklifler"} · {rows.length}
+          {en ? "Approved / decided offers" : "Onaylanan / sonuçlanan teklifler"} ·{" "}
+          {approved.length} / {decided.length}
+        </p>
+        <p>
+          {en ? "Average approved discount" : "Onaylanan ortalama indirim"} ·{" "}
+          {averageDiscount === null ? "—" : averageDiscount.toFixed(1) + "%"}
         </p>
       </div>
     );
@@ -118,11 +138,77 @@ export function AdvancedReports({ id, en }: { id: number; en: boolean }) {
         onChange={(event) => setItem(event.target.value)}
       />
       {!points.length && <p>{en ? "No prices" : "Fiyat kaydı yok"}</p>}
-      {points.map((row) => (
-        <p key={row.id}>
-          {row.payload.item} · {row.payload.date} · {row.payload.price} {row.payload.currency}
+      {id === 60 && me.data?.id && (
+        <PriceAlarm
+          key={me.data.id + profile.activeProfileId}
+          scope={me.data.id + ":" + (profile.activeProfileId ?? "team")}
+          item={item}
+          points={points}
+          en={en}
+        />
+      )}
+      {points
+        .sort((a, b) => String(b.payload.date).localeCompare(String(a.payload.date)))
+        .map((row) => (
+          <p key={row.id}>
+            {row.payload.item} · {row.payload.date} · {row.payload.price} {row.payload.currency}
+          </p>
+        ))}
+    </div>
+  );
+}
+
+function PriceAlarm({
+  scope,
+  item,
+  points,
+  en,
+}: {
+  scope: string;
+  item: string;
+  points: WorkRecord[];
+  en: boolean;
+}) {
+  const key = "saha-price-alert:" + scope + ":" + item.toLocaleLowerCase("tr");
+  const [target, setTarget] = useState("");
+  useEffect(() => {
+    try {
+      setTarget(localStorage.getItem(key) ?? "");
+    } catch {
+      setTarget("");
+    }
+  }, [key]);
+  const latest = points?.find(
+    (row) =>
+      String(row.payload.item ?? "").toLocaleLowerCase("tr") === item.toLocaleLowerCase("tr"),
+  );
+  const price = Number(latest?.payload.price);
+  return (
+    <div className="space-y-2">
+      <label>
+        {en ? "Target price" : "Hedef fiyat"}
+        <input
+          type="number"
+          min="0"
+          step="any"
+          value={target}
+          onChange={(event) => setTarget(event.target.value)}
+        />
+      </label>
+      <Button
+        type="button"
+        disabled={!item.trim() || !target || !Number.isFinite(Number(target))}
+        onClick={() => {
+          localStorage.setItem(key, target);
+        }}
+      >
+        {en ? "Save target" : "Hedefi kaydet"}
+      </Button>
+      {latest && target && price <= Number(target) && (
+        <p role="status">
+          {en ? "Target reached" : "Hedef fiyata ulaştı"} · {price}
         </p>
-      ))}
+      )}
     </div>
   );
 }
