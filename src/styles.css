@@ -182,6 +182,11 @@ html, body { background-color: var(--background); overscroll-behavior-y: none; }
 :root[data-text-scale="tiny"] { font-size: 12px; }
 :root[data-text-scale="small"] { font-size: 14px; }
 :root[data-text-scale="normal"] { font-size: 16px; }
+:root[data-readable-font="true"] { --font-sans: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif; letter-spacing: .01em; }
+:root[data-density="comfortable"] .studio { --gap: 1.25rem; }
+:root[data-density="compact"] .studio { --gap: .6rem; }
+:root[data-density="compact"] .studio-card { padding: .65rem; }
+:root[data-density="compact"] .studio nav a { padding: .65rem; }
 :root[data-text-scale="large"] { font-size: 18px; }
 :root[data-text-scale="xlarge"] { font-size: 20px; }
 :root[data-text-scale="accessible"] { font-size: 22px; }

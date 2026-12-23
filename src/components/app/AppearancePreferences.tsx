@@ -5,6 +5,10 @@ import {
   type AppearancePreferences as Preferences,
 } from "@/lib/motion";
 export function AppearancePreferences() {
+  const [density, setDensity] = useState(() => localStorage.getItem("saha-density") ?? "normal");
+  const [readable, setReadable] = useState(
+    () => localStorage.getItem("saha-readable-font") === "true",
+  );
   const [reach, toggle] = useState(() => {
     try {
       return localStorage.getItem("saha-bottom-actions") === "true";
@@ -21,6 +25,34 @@ export function AppearancePreferences() {
   return (
     <section className="space-y-3 rounded-2xl border bg-card p-4">
       <h2 className="font-semibold">Görünüm & hareket</h2>
+      <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
+        Liste yoğunluğu
+        <select
+          value={density}
+          onChange={(event) => {
+            const next = event.target.value;
+            setDensity(next);
+            document.documentElement.dataset.density = next;
+            localStorage.setItem("saha-density", next);
+          }}
+        >
+          <option value="comfortable">Rahat</option>
+          <option value="normal">Normal</option>
+          <option value="compact">Sıkı</option>
+        </select>
+      </label>
+      <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
+        Okunabilir yazı
+        <input
+          type="checkbox"
+          checked={readable}
+          onChange={(event) => {
+            setReadable(event.target.checked);
+            document.documentElement.dataset.readableFont = String(event.target.checked);
+            localStorage.setItem("saha-readable-font", String(event.target.checked));
+          }}
+        />
+      </label>
       <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
         Tek el modu · işlemler altta
         <input
