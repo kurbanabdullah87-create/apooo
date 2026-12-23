@@ -79,6 +79,7 @@ function PremiumPage() {
   const annual = products.find((product) => product.itemId === "saha_pro_yillik");
 
   return <main className="mx-auto min-h-[70dvh] max-w-5xl space-y-5 pb-8">
+    <p className="text-xs text-muted-foreground">Premium uygulama özelliklerini açar. Yevmiyelerim banka, kredi veya finansal danışmanlık hizmeti sunmaz.</p>
     <div className="flex items-center gap-3"><Button asChild type="button" variant="ghost" size="icon" aria-label="Panele dön"><Link to="/panel"><ArrowLeft className="size-4"/></Link></Button><div><p className="text-xs font-semibold uppercase tracking-[.18em] text-primary">Hesap planın</p><h1 className="text-2xl font-bold sm:text-3xl">Ücretsiz ve Premium</h1></div></div>
 
     <section className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[.10] p-5 sm:p-8">

@@ -1,6 +1,11 @@
 {
   "buildCommand": "npm --ignore-scripts run build",
   "outputDirectory": ".native-dist",
+  "redirects": [
+    { "source": "/gizlilik-politikasi", "destination": "/gizlilik", "statusCode": 301 },
+    { "source": "/kullanim-kosullari", "destination": "/kullanim-sartlari", "statusCode": 301 },
+    { "source": "/hesap-silme", "destination": "/hesap-sil", "statusCode": 301 }
+  ],
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
   ],

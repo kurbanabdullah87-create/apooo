@@ -1,5 +1,21 @@
 # Google Play yayın kontrol listesi
 
+versionCode: 15
+versionName: 1.0.13
+
+## Play Console veri beyanı için inceleme tablosu
+
+| Veri türü | Toplanıyor mu | Paylaşılıyor mu | Zorunlu mu | Amaç | Şifreli aktarım | Silinebilir |
+|---|---|---|---|---|---|---|
+| E-posta / kullanıcı ID | Evet | Supabase hizmeti | Hesap için | Kimlik doğrulama | HTTPS | Hesap silme |
+| İşletme kayıtları / IBAN | Evet / isteğe bağlı IBAN | Supabase hizmeti | Özelliğe bağlı | Kayıt ve eşitleme | HTTPS | Hesap ve kayıt silme |
+| Fotoğraf / konum / ses | Kullanıcı seçerse | İlgili hizmet sağlayıcıya bağlı | Hayır | Saha kayıtları, sesli giriş | HTTPS | Kayıt veya hesap silme |
+| Satın alma belirteci | Premium için | Google Play ve sunucu | Satın almada | Abonelik doğrulama | HTTPS | Hesap silme; yasal saklama hariç |
+| Gemini mesajı ve sayısal özet | Açık onayla | Google Gemini | Hayır | Yanıt üretme | HTTPS | Sağlayıcı koşulları ayrıca kontrol edilmeli |
+| Kullanım süresi | İsteğe bağlı | Yerel ve yönetici raporu akışı kontrol edilmeli | Hayır | Bölüm istatistiği | Sunucuya aktarım varsa HTTPS | Yerel tercih ile |
+
+Hizmet sağlayıcı istisnalarını ve gerçek üretim aktarımını Play Console tanımlarına göre değerlendirin; bu tablo otomatik beyan değildir.
+
 ## Data Safety formu için doğrulanacak beyanlar
 
 - **Hesap bilgileri:** e-posta ve kullanıcı kimliği; Supabase Auth ile hesap ve senkronizasyon için işlenir.
@@ -20,7 +36,7 @@
 ## Yayın öncesi teknik kontroller
 
 - [ ] `targetSdkVersion` Play Console'un yeni sürüm için istediği güncel API seviyesini karşılıyor.
-- [ ] `versionCode` önceki Play sürümünden büyük; şu an `11` (`versionName` `1.0.10`).
+- [ ] `versionCode` önceki Play sürümünden büyük; mevcut Gradle değeri `15` (`versionName` `1.0.13`).
 - [ ] Manifest yalnızca kullanılan kamera, mikrofon, konum ve ağ izinlerini içeriyor; SMS, kişiler ve geniş depolama izinleri yok.
 - [ ] Gizlilik politikası, hesap silme URL'si, mağaza görselleri ve üçüncü taraf lisansları gerçek sürümle uyumlu.
 - [ ] Play Console Data Safety ve finansal özellik beyanları gönderimden önce doldurulup doğrulanıyor.

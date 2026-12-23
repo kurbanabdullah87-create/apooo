@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, LockKeyhole, ShieldCheck } from "lucide-react";
-import { APP_NAME } from "@/config/app";
+import { APP_NAME, SUPPORT_EMAIL } from "@/config/app";
 
 export const Route = createFileRoute("/gizlilik")({
   head: () => ({
@@ -27,7 +27,7 @@ function PrivacyPage() {
 
         <div className="mt-6 rounded-2xl border bg-card p-5 text-sm leading-6">
           <p className="font-semibold text-foreground">Veri sorumlusu ve iletişim</p>
-          <p className="mt-2 text-muted-foreground">Veri sorumlusu: <strong className="text-foreground">Abdullah Kurban</strong><br />Gizlilik ve veri başvuruları: <a className="font-medium text-primary underline underline-offset-4" href="mailto:abdullahkurban670@gmail.com">abdullahkurban670@gmail.com</a></p>
+          <p className="mt-2 text-muted-foreground">Veri sorumlusu: <strong className="text-foreground">Abdullah Kurban</strong><br />Gizlilik ve veri başvuruları: <a className="font-medium text-primary underline underline-offset-4" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
         </div>
 
         <div className="mt-6 flex gap-3 rounded-2xl border bg-card p-5 text-sm leading-6 text-muted-foreground">
@@ -36,6 +36,7 @@ function PrivacyPage() {
         </div>
 
         <div className="mt-8 space-y-8 leading-7 text-muted-foreground">
+          <section><h2 className="text-xl font-bold text-foreground">Kapsam ve veri kontrolü</h2><p className="mt-3">Yevmiyelerim yetişkinler için tasarlanmış bir iş aracıdır. İsteğe bağlı işletme IBAN bilgileri, satın alma belirteçleri, seçilen görseller ve konum kayıtları ilgili özellik sağlanırken işlenir. Kullanım ölçümleri bölüm ve süre bilgileriyle sınırlıdır. Hesabınızı <Link to="/hesap-sil" className="text-primary underline">hesap silme sayfasından</Link> silebilir veya kayıtlı e-postanızla talepte bulunabilirsiniz.</p></section>
           <section><h2 className="text-xl font-bold text-foreground">1. İşlenen bilgiler</h2><ul className="mt-3 list-disc space-y-2 pl-6"><li>Hesap ve oturum bilgileri: e-posta, ad-soyad ve oturumun güvenli yürütülmesi için gereken teknik kayıtlar.</li><li>Uygulama kayıtları: işletme profili, müşteri/cari ve iş kayıtları; kullanıcıların girdiği iletişim bilgileri ve notlar; tahsilat, gelir, gider, yevmiye ve randevu bilgileri.</li><li>Destek veya kullanıcı tarafından gönderilen mesajlardaki bilgiler.</li><li>Google veya Apple ile giriş özelliği etkinleştirilirse, ilgili sağlayıcının paylaştığı temel hesap bilgileri. Sağlayıcı parolanız {APP_NAME} uygulamasına verilmez.</li></ul><p className="mt-3"><strong className="text-foreground">Kasa:</strong> Yalnızca uygulama içi kayıtların cihazdaki kopyasını gösterir. Dış banka hesabı verisi alınmaz.</p></section>
           <section><h2 className="text-xl font-bold text-foreground">Ödeme işlemlerinde ek bilgi</h2><p className="mt-3">Google Play üzerinden başlatılan Premium aboneliği Google tarafından tahsil edilir. Uygulama kart numaranı veya ödeme yöntemini görmez; satın alım belirteci, plan erişimini doğrulamak ve aboneliği yönetmek için güvenli sunucu üzerinden işlenir.</p></section>
           <section><h2 className="text-xl font-bold text-foreground">Kamera, mikrofon ve konum izinleri</h2><ul className="mt-3 list-disc space-y-2 pl-6"><li>Kamera, yalnızca kullanıcı QR/barkod taramasını başlattığında açılır; tarama görüntüsü uygulama tarafından kaydedilmez.</li><li>Mikrofon, sesli komut veya not başlatıldığında kullanılır. Tarayıcı/cihazın konuşma tanıma sağlayıcısı sesi metne dönüştürebilir; uygulama arka planda dinleme yapmaz. Metin, kullanıcı ilgili kaydı kaydettiğinde uygulama kaydının parçası olur.</li><li>Konum, yalnızca kullanıcı konum düğmesine bastığında alınır ve seçili müşteri/iş kaydına eklenir. Arka plan konumu izlenmez.</li><li>Fiş veya iş fotoğrafı yalnızca kullanıcı dosya seçip kayıtla birlikte yüklediğinde saklanır; saklama ve silme hesabın kayıt yönetimine tabidir.</li></ul></section>

@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { useMe } from "@/hooks/use-me";
 import { clearClientStorage, userCacheKey } from "@/lib/security/appGuard";
+import { recordSectionUsage } from "@/lib/section-usage";
 import { GlobalSearch } from "./GlobalSearch";
 import { QuickAdd } from "./QuickAdd";
 import { useAppointmentReminders, useDebtReminders, usePlanReminders } from "@/lib/reminders";
@@ -372,8 +373,7 @@ export function AppShell() {
       const elapsed = Math.max(0, Math.min(4 * 60 * 60_000, Date.now() - enteredAt));
       try {
         const usage = JSON.parse(localStorage.getItem(pathKey) ?? localStorage.getItem(legacyPathKey) ?? "{}") as Record<string, number>;
-        usage[previousPath] = (Number(usage[previousPath]) || 0) + elapsed;
-        localStorage.setItem(pathKey, JSON.stringify(usage));
+        localStorage.setItem(pathKey, JSON.stringify(recordSectionUsage(usage, previousPath, elapsed)));
       } catch { /* local-only usage analytics are optional */ }
       previousPath = path; enteredAt = Date.now();
     };
@@ -381,7 +381,7 @@ export function AppShell() {
     return () => {
       try { if (localStorage.getItem("saha-usage-tracking-enabled") === "false") return; } catch { return; }
       const elapsed = Math.max(0, Math.min(4 * 60 * 60_000, Date.now() - enteredAt));
-      try { const usage = JSON.parse(localStorage.getItem(pathKey) ?? localStorage.getItem(legacyPathKey) ?? "{}") as Record<string, number>; usage[path] = (Number(usage[path]) || 0) + elapsed; localStorage.setItem(pathKey, JSON.stringify(usage)); } catch { /* optional */ }
+      try { const usage = JSON.parse(localStorage.getItem(pathKey) ?? localStorage.getItem(legacyPathKey) ?? "{}") as Record<string, number>; localStorage.setItem(pathKey, JSON.stringify(recordSectionUsage(usage, path, elapsed))); } catch { /* optional */ }
     };
   }, [path, me.data?.id, usageTrackingEnabled]);
 

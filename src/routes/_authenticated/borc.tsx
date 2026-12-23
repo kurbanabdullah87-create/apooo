@@ -191,6 +191,7 @@ function DebtPremium() {
   const titleById = new Map(rows.map((d) => [d.id, d]));
 
   return <div className="space-y-4 pb-8">
+    <p className="text-xs text-muted-foreground">Borç ve kart taksitleri yalnızca kayıt takibidir; kredi veya ödeme hizmeti ve finansal danışmanlık sunulmaz.</p>
     <div className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-bold tracking-tight">Borç & Alacak</h1><p className="mt-1 text-sm text-muted-foreground">Borçlarını, alacaklarını ve kredi kartı taksitlerini ayrı takip et.</p></div>{section === "debts" && <Button onClick={() => { setForm((f) => ({ ...f, direction })); setAddOpen(true); }}><Plus className="mr-1 size-4"/>Yeni kayıt</Button>}</div>
 
     <div className="grid grid-cols-2 rounded-xl bg-muted p-1"><button type="button" onClick={() => setSection("debts")} className={`rounded-lg px-3 py-2 text-sm font-medium ${section === "debts" ? "bg-background shadow-sm" : "text-muted-foreground"}`}>Borç & Alacak</button><button type="button" onClick={() => setSection("credit-cards")} className={`rounded-lg px-3 py-2 text-sm font-medium ${section === "credit-cards" ? "bg-background shadow-sm" : "text-muted-foreground"}`}>Kredi Kartı Taksitleri</button></div>

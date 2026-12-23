@@ -700,6 +700,7 @@ try {
     await applyMigration(tx, "0049_refresh_module_access.sql", "0049_refresh_module_access");
     await applyMigration(tx, "0050_bank_fields_nullable.sql", "0050_bank_fields_nullable");
     await applyMigration(tx, "0051_preserve_legacy_payments.sql", "0051_preserve_legacy_payments");
+    await applyMigration(tx, "supabase/migrations/20261223201208_disable_legacy_premium_transfers.sql", "20261223201208_disable_legacy_premium_transfers");
     await applyMigration(tx, "0052_ai_reports.sql", "0052_ai_reports");
     await applyMigration(tx, "0053_force_row_level_security.sql", "0053_force_row_level_security");
     await applyMigration(tx, "0054_bank_fields_nullable.sql", "0054_bank_fields_nullable");

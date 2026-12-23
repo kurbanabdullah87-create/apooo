@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { APP_NAME } from "@/config/app";
+import { APP_NAME, SUPPORT_EMAIL } from "@/config/app";
 import { supabase } from "@/integrations/supabase/client";
 import { clearClientStorage } from "@/lib/security/appGuard";
 import { useMe } from "@/hooks/use-me";
@@ -50,8 +50,13 @@ function AccountDeletionPage() {
             <Button variant="destructive" disabled={confirmation.trim().toLocaleUpperCase("tr-TR") !== "SİL" || deletion.isPending} onClick={() => deletion.mutate()}>{deletion.isPending ? "Hesap siliniyor…" : "Hesabımı kalıcı olarak sil"}</Button>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Silme isteği göndermek için önce <Link to="/auth" className="text-primary underline">hesabınıza giriş yapın</Link>.</p>
+          <p className="text-sm text-muted-foreground">Anında silmek için <Link to="/auth" className="text-primary underline">hesabınıza giriş yapın</Link>.</p>
         )}
+        <section className="space-y-2 rounded-2xl border p-4 text-sm text-muted-foreground">
+          <h2 className="font-semibold text-foreground">Giriş yapamıyor musunuz?</h2>
+          <p>Kayıtlı e-posta adresinizden silme talebi gönderin. Kimliğiniz doğrulandıktan sonra hesap ve ilişkili kayıtlar silinir; yasal zorunluluklar kapsamındaki kayıtlar gerekli süre boyunca saklanabilir. Talebinizin durumu e-posta ile bildirilir.</p>
+          <a className="inline-flex min-h-11 items-center font-medium text-primary underline" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Hesap ve veri silme talebi")}`}>Kayıtlı e-postayla silme talebi gönder</a>
+        </section>
         <nav className="flex gap-4 border-t pt-4 text-sm"><Link to="/gizlilik" className="text-primary underline">Gizlilik politikası</Link><Link to="/kullanim-sartlari" className="text-primary underline">Kullanım koşulları</Link></nav>
       </section>
     </main>
