@@ -320,7 +320,7 @@ function Panel() {
     void navigate({ to: "/isler" });
   }
   function openCustomers() {
-    window.location.assign("/cari/yeni");
+    void navigate({ to: "/cari/yeni" });
   }
 
   return (

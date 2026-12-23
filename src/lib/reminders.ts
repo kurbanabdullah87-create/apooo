@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Payload } from "@/lib/work";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { formatTL, todayISO } from "@/lib/finance";
+import { navigateApp } from "@/lib/app-navigation";
 
 const shiftDate = (day: string, amount: number) => {
   const date = new Date(`${day}T12:00:00`);
@@ -59,7 +60,7 @@ async function show(title: string, body: string, tag: string, urgent = false) {
     }
     vibrate(opts.vibrate as number[]);
     const n = new Notification(title, opts);
-    n.onclick = () => { window.focus(); location.assign("/randevu"); };
+    n.onclick = () => { window.focus(); navigateApp("/randevu"); };
   } catch { /* bildirim gösterilemedi */ }
 }
 
@@ -190,7 +191,7 @@ export function useDebtReminders(enabled: boolean, onOpen: () => void) {
               const options: NotificationOptions = { body: detail, tag: key, icon: "/icon-192.png", data: { url: "/borc" }, requireInteraction: true };
               const registration = await navigator.serviceWorker?.getRegistration();
               if (registration) await registration.showNotification(title, options);
-              else new Notification(title, options).onclick = () => { window.focus(); location.assign("/borc"); };
+              else new Notification(title, options).onclick = () => { window.focus(); navigateApp("/borc"); };
             } catch { /* bildirim izni veya platform desteği olmayabilir */ }
           }
         })();
@@ -215,7 +216,7 @@ export function useDebtReminders(enabled: boolean, onOpen: () => void) {
               const options: NotificationOptions = { body: detail, tag: key, icon: "/icon-192.png", data: { url: "/borc" }, requireInteraction: true };
               const registration = await navigator.serviceWorker?.getRegistration();
               if (registration) await registration.showNotification(title, options);
-              else new Notification(title, options).onclick = () => { window.focus(); location.assign("/borc"); };
+              else new Notification(title, options).onclick = () => { window.focus(); navigateApp("/borc"); };
             } catch { /* bildirim izni veya platform desteği olmayabilir */ }
           }
         })();
@@ -240,7 +241,7 @@ export function useDebtReminders(enabled: boolean, onOpen: () => void) {
                 const options: NotificationOptions = { body: detail, tag: key, icon: "/icon-192.png", data: { url: "/borc" }, requireInteraction: true };
                 const registration = await navigator.serviceWorker?.getRegistration();
                 if (registration) await registration.showNotification(title, options);
-                else new Notification(title, options).onclick = () => { window.focus(); location.assign("/borc"); };
+                else new Notification(title, options).onclick = () => { window.focus(); navigateApp("/borc"); };
               } catch { /* bildirim izni veya platform desteği olmayabilir */ }
             }
           })();

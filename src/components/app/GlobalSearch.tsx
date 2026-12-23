@@ -3,6 +3,7 @@ import { Search, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, formatTL } from "@/lib/finance";
 import { useBusinessProfile } from "@/lib/work-profile-context";
+import { navigateApp } from "@/lib/app-navigation";
 
 type CustomerHit = { id: string; name: string; phone: string | null };
 type FinanceHit = { id: string; description: string | null; amount: number; occurred_on: string; customer_id?: string | null; kind?: string };
@@ -47,7 +48,7 @@ function SearchResults({ query, recent, onRecent, onClose, onPick }: { query: st
       setLoading(true);
       try {
         const pattern = `%${term}%`;
-        let customerQuery = supabase.from("customers").select("id,name,phone").ilike("name", pattern).order("name").limit(20);
+        const customerQuery = supabase.from("customers").select("id,name,phone").ilike("name", pattern).order("name").limit(20);
         let txQuery = supabase.from("transactions").select("id,description,amount,occurred_on,customer_id,kind").ilike("description", pattern).order("occurred_on", { ascending: false }).limit(20);
         let expenseQuery = supabase.from("expenses").select("id,description,amount,occurred_on").ilike("description", pattern).order("occurred_on", { ascending: false }).limit(20);
         let jobQuery = supabase.from("work_records").select("id,payload").eq("kind", "job").filter("payload->>title", "ilike", pattern).order("created_at", { ascending: false }).limit(20);
@@ -78,7 +79,7 @@ function SearchResults({ query, recent, onRecent, onClose, onPick }: { query: st
     }, 220);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [term, profile.isUsta, profile.loading, profile.activeProfileId]);
-  const go = (path: string) => { onClose(); window.location.assign(path); };
+  const go = (path: string) => { onClose(); navigateApp(path); };
   const section = (title: string, items: React.ReactNode) => items ? <section className="p-2"><h3 className="px-3 py-1.5 text-xs font-semibold text-muted-foreground">{title}</h3><div className="space-y-1">{items}</div></section> : null;
   const button = (key: string, label: React.ReactNode, action: () => void) => <button type="button" key={key} onClick={action} className="app-search-result flex min-h-11 w-full items-center rounded-lg px-3 py-2 text-left text-sm hover:bg-accent">{label}</button>;
   if (term.length < 2) return <div className="space-y-3 p-4">{recent.length > 0 && <><p className="text-xs font-semibold text-muted-foreground">Son aramalar</p><div className="flex flex-wrap gap-2">{recent.map((item) => <button type="button" key={item} onClick={() => onRecent(item)} className="rounded-full border px-3 py-1.5 text-xs transition hover:-translate-y-px hover:border-primary/50 hover:bg-primary/5">{item}</button>)}</div></>}<p className="py-2 text-center text-sm text-muted-foreground">Aramak için en az 2 karakter yazın.</p></div>;

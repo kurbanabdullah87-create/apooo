@@ -1,5 +1,5 @@
 import { getAppLocale } from "@/lib/locale";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -70,6 +70,7 @@ function jobStatusClass(status: unknown) {
 }
 
 function Jobs() {
+  const router = useRouter();
   const jobs = useRecords("job");
   const templates = useRecords("job_template");
   const saveTemplate = useSaveRecord("job_template");
@@ -703,7 +704,7 @@ function Jobs() {
                           if (error) {
                             alert("Silinemedi: " + error.message);
                           } else {
-                            window.location.reload();
+                            await Promise.all([router.invalidate(), qc.invalidateQueries()]);
                           }
                         }
                       }}

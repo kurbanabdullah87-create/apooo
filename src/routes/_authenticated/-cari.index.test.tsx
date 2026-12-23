@@ -1,8 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 const { mutate, useTransactions } = vi.hoisted(() => ({ mutate: vi.fn(), useTransactions: vi.fn(() => ({ data: [] })) }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@tanstack/react-router")>(),
+  Link: ({ to, preload, ...props }: { to: string; preload?: boolean } & ComponentProps<"a">) => {
+    void preload;
+    return <a href={to} {...props} />;
+  },
+}));
 vi.mock("@/lib/data", () => ({
   useCustomers: () => ({ data: [], isLoading: false }),
   useTransactions,
