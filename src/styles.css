@@ -1316,3 +1316,17 @@ html[data-aurora="true"][data-motion="full"][data-motion-heavy="true"][data-powe
 @media (prefers-reduced-transparency: reduce) {
   :is(.mobile-glass-dock, .safe-bottom) { backdrop-filter: none !important; background-color: var(--card) !important; }
 }
+
+:root[data-high-contrast="true"][data-field-mode="sunlight"] { --foreground:#0b1015; --card-foreground:#0b1015; --muted-foreground:#253342; --ring:#004b53; --border:#536474; --input:#536474; }
+@media(max-width:640px){
+ .app-dialog-backdrop:has(.app-dialog-panel){align-items:flex-end;padding:0}
+ .app-dialog-backdrop .app-dialog-panel{border-bottom-left-radius:0;border-bottom-right-radius:0}
+ .app-dialog-panel:has([aria-expanded=true])>.shrink-0:last-child{max-height:60dvh;overflow-y:auto}
+ html[data-reach=true] .studio form>.actions:last-child{position:sticky;bottom:calc(5rem + env(safe-area-inset-bottom));background:var(--card);padding:.5rem;border-radius:.75rem;z-index:2}
+ html[data-reach=true] .app-dialog-panel>header{order:1;padding-block:.5rem}
+ html[data-reach=true] .app-dialog-panel>header button{top:auto;bottom:.5rem}
+}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=full] .receipt-scanning:after{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--primary);box-shadow:0 0 14px var(--primary);animation:receipt-read .9s ease-in-out infinite alternate}
+}
+@keyframes receipt-read{to{transform:translateY(18rem)}}

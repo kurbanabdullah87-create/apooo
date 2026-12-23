@@ -1,3 +1,6 @@
+import { scheduleBreak } from "./breaks";
+import { checklistForWork } from "@/lib/assistant-utilities";
+import { AssistantPhotoTools } from "@/components/app/AssistantPhotoTools";
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -40,6 +43,7 @@ import { ShareManager } from "./ShareManager";
 const other = [
   [6, "Müşteri portalı", "Customer portal"],
   [21, "İş yoğunluğu", "Workload"],
+  [33, "Fişten gider taslağı", "Receipt to expense"],
   [37, "Haftalık rapor", "Weekly report"],
   [42, "Müşteri konumları", "Customer locations"],
   [50, "Yıl kartı", "Year card"],
@@ -115,7 +119,9 @@ function Workspace({ scope, id, en }: { scope: string; id: number; en: boolean }
         <h1>{title ?? (en ? "Field workshop" : "Saha atölyesi")}</h1>
       </div>
       {id === 11 && <ShareManager survey en={en} />}
-      {id === 6 ? (
+      {id === 33 ? (
+        <AssistantPhotoTools />
+      ) : id === 6 ? (
         <ShareManager survey={false} en={en} />
       ) : query.isLoading ? (
         <progress />
@@ -209,6 +215,7 @@ function Editor({
   const board = useRecords("field_entry", shared),
     publish = useSaveRecord("field_entry");
   const put = (k: string, v: string) => set((old) => ({ ...old, [k]: v }));
+  const me = useMe();
   const get = (n: number) => values[fields[n]!] ?? "";
   const out = result(tool, values),
     unit = id === 4 ? tool.unit : (tool.unit.split("/")[en ? 1 : 0] ?? tool.unit);
@@ -353,6 +360,28 @@ function Editor({
           {en ? "Date" : "Tarih"}
           <input required type="date" value={day} onChange={(e) => date(e.target.value)} />
         </label>
+        {id === 1 && (
+          <div className="actions">
+            {["Çatı", "Elektrik", "Boya"].map((label, i) => (
+              <Button
+                type="button"
+                key={label}
+                variant="outline"
+                onClick={() =>
+                  put(
+                    fields[3]!,
+                    [get(3), checklistForWork(label).join(" · ")]
+                      .filter(Boolean)
+                      .join(" · ")
+                      .slice(0, 500),
+                  )
+                }
+              >
+                {en ? ["Roof", "Electrical", "Paint"][i] : label}
+              </Button>
+            ))}
+          </div>
+        )}
         {fields.map((k, i) => (
           <label key={k} className="block">
             {label(k, en)} {k.startsWith("%") ? "%" : ""}
@@ -530,6 +559,71 @@ function Editor({
           ) : (
             <Signature key={reset} en={en} change={sign} />
           ))}
+        {id === 36 && (
+          <div className="actions">
+            <p>{en ? "Shown when the app is open" : "Uygulama açıkken hatırlatılır"}</p>
+            {[true, false].map((start) => (
+              <Button
+                type="button"
+                key={String(start)}
+                variant="outline"
+                disabled={start && !(+get(2) > 0 && +get(2) <= 1440)}
+                onClick={() => {
+                  if (scheduleBreak(me.data?.id ?? "", start ? +get(2) : 0))
+                    toast.success(
+                      start
+                        ? en
+                          ? "Break scheduled"
+                          : "Mola ayarlandı"
+                        : en
+                          ? "Cancelled"
+                          : "Hatırlatma iptal edildi",
+                    );
+                  else toast.error("Mola ayarlanamadı");
+                }}
+              >
+                {start ? (en ? "Set reminder" : "Mola hatırlat") : en ? "Cancel" : "İptal"}
+              </Button>
+            ))}
+          </div>
+        )}
+        {id === 5 && out !== null && +get(0) > 0 && (
+          <label>
+            {en ? "Progress" : "İlerleme"} · %{number((out * 100) / +get(0))}
+            <progress className="w-full" value={out} max={+get(0)} />
+          </label>
+        )}
+        {id === 28 && (
+          <label>
+            {en ? "Target net pay" : "Hedef net ücret"}
+            <input
+              min="0"
+              type="number"
+              step="any"
+              value={values.target ?? ""}
+              onChange={(e) => put("target", e.target.value)}
+            />
+            {values.target &&
+              get(1) &&
+              get(2) &&
+              +get(1) < 100 &&
+              +get(1) >= 0 &&
+              Number(values.target) >= +get(2) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    put(
+                      fields[0]!,
+                      ((Number(values.target) - +get(2)) / (1 - +get(1) / 100)).toFixed(2),
+                    )
+                  }
+                >
+                  {en ? "Calculate gross pay" : "Brütü hesapla"}
+                </Button>
+              )}
+          </label>
+        )}
         {tool.calc && out !== null && (
           <output>
             {number(out)} {unit}

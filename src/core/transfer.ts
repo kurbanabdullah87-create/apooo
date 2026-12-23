@@ -13,7 +13,8 @@ export function inspectPacket(value: string): Entry {
     !spec ||
     !values ||
     Object.keys(values).some(
-      (k) => ![...spec.fields, "note", "marks", "reference", "sample", "palette"].includes(k),
+      (k) =>
+        ![...spec.fields, "note", "marks", "reference", "sample", "palette", "target"].includes(k),
     )
   )
     throw Error();

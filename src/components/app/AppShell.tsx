@@ -1,3 +1,4 @@
+import {useWorkBreak} from "@/core/breaks";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -136,6 +137,7 @@ export function AppShell() {
   const minimalShell = without("MinimalShell");
   const path = useRouterState({ select: (s) => s.location.pathname });
   const me = useMe();
+  useWorkBreak(me.data?.id);
   const appBranding = useAppBranding();
   const appLogo = appBranding.data || defaultBrandMark;
   const businessProfile = useBusinessProfile();
@@ -386,6 +388,9 @@ export function AppShell() {
   useEffect(() => {
     try {
       document.documentElement.dataset.textScale = localStorage.getItem("saha-text-scale") ?? "normal";
+      document.documentElement.dataset.highContrast = String(localStorage.getItem("saha-high-contrast")==="true");
+      document.documentElement.dataset.colorVision = localStorage.getItem("saha-color-vision") ?? (localStorage.getItem("saha-colorblind")==="true"?"deuteranopia":"standard");
+      document.documentElement.dataset.reach = String(localStorage.getItem("saha-bottom-actions")==="true");
       document.documentElement.dataset.colorblind = localStorage.getItem("saha-colorblind") === "true" ? "true" : "false";
     } catch { /* accessibility preferences can fall back to browser defaults */ }
   }, []);

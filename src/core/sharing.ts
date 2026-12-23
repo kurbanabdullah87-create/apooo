@@ -23,5 +23,10 @@ export const listSchema = z.array(
   }),
 );
 export function linkTo(token: string) {
-  return "https://sahav2full.vercel.app/paylasim#" + tokenSchema.parse(token);
+  const origin =
+    import.meta.env["VITE_PUBLIC_APP_URL"] ||
+    (window.location.hostname === "localhost"
+      ? "https://sahav2full.vercel.app"
+      : window.location.origin);
+  return new URL("/paylasim#" + tokenSchema.parse(token), origin).href;
 }
