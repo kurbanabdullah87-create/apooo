@@ -117,7 +117,18 @@ html, body { background-color: var(--background); overscroll-behavior-y: none; }
   --theme-twilight: oklch(0.72 0.15 265);
   --theme-gold: oklch(0.78 0.15 85);
   --theme-burgundy: oklch(0.74 0.16 350);
-  transition: color 400ms ease, background-color 400ms ease;
+  --surface-base: var(--background);
+  --surface-card: var(--card);
+  --surface-sheet: var(--popover);
+  --status-positive: var(--success);
+  --status-warning: var(--warning);
+  --status-negative: var(--destructive);
+  --elevation-card: 0 2px 8px -6px oklch(0 0 0 / .35);
+  --elevation-panel: 0 10px 24px -18px oklch(0 0 0 / .42);
+  --elevation-sheet: 0 20px 48px -20px oklch(0 0 0 / .55);
+  --type-title: clamp(1.4rem, 2.8vw, 2rem);
+  --type-body: .9375rem;
+  --type-label: .75rem;
 }
 
 /* Theme presets share the same surfaces and change only the accent harmony. */
@@ -344,7 +355,7 @@ html, body { background-color: var(--background); overscroll-behavior-y: none; }
 @keyframes welcome-sparkle { 0%, 100% { opacity: .35; transform: scale(.82) rotate(0deg); } 50% { opacity: 1; transform: scale(1.18) rotate(22deg); } }
 @keyframes welcome-sunrise { from { transform: translateY(16px) scale(.9); opacity: .45; } to { transform: translateY(0) scale(1); opacity: 1; } }
 .dashboard-welcome { background: radial-gradient(ellipse at 78% 14%, rgba(36,199,171,.22), transparent 32%), radial-gradient(ellipse at 10% 120%, rgba(19,103,115,.42), transparent 52%), linear-gradient(116deg, #0b1420 0%, #0b282d 55%, #0c453f 100%); }
-.dashboard-welcome::after { position: absolute; inset: 0; z-index: -1; background-image: linear-gradient(rgba(220,255,250,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(220,255,250,.025) 1px, transparent 1px); background-size: 38px 38px; mask-image: linear-gradient(90deg, transparent 12%, black 100%); content: ""; }
+.dashboard-welcome::after { position: absolute; inset: 0; z-index: -1; background-image: linear-gradient(rgba(220,255,250,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(220,255,250,.025) 1px, transparent 1px); background-size: 38px 38px; content: ""; }
 .dashboard-welcome-art { position: absolute; inset: 0 0 0 auto; z-index: 0; width: min(58%, 650px); overflow: hidden; pointer-events: none; }
 .dashboard-welcome-art::before { position: absolute; top: -46%; right: 4%; width: 72%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(104,255,220,.2), rgba(39,187,170,.07) 43%, transparent 70%); filter: blur(4px); content: ""; animation: welcome-sunrise 900ms cubic-bezier(.2,.75,.25,1) both; }
 .welcome-orbit { position: absolute; top: -66%; right: -9%; width: 108%; aspect-ratio: 1; border: 1px solid rgba(163,255,238,.16); border-radius: 50%; }
@@ -389,7 +400,6 @@ body[data-route] main {
   main { scroll-margin-top: 5rem; }
   main .rounded-2xl.border.bg-card { border-radius: 1.35rem; }
   .dashboard-welcome-art { right: -15%; width: 75%; opacity: .78; }
-  .dashboard-welcome::after { mask-image: linear-gradient(90deg, transparent, black); }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -1216,19 +1226,61 @@ html[data-motion="full"] body[data-route] main > :nth-child(6) { animation-delay
 .tabs-slider { position: relative; }
 .tabs-sliding-underline { position: absolute; z-index: 2; bottom: 0; left: var(--tabs-indicator-left, 0px); width: var(--tabs-indicator-width, 0px); height: 2px; border-radius: 999px; background: var(--primary); pointer-events: none; transition: left 220ms ease, width 220ms ease; }
 .app-workspace [role="tablist"] > [role="tab"]::after { display: none; }
-@media (min-width: 1024px) {
- @supports (animation-timeline: scroll()) {
-  .scroll-edge-mask { mask-image: linear-gradient(to bottom, transparent 0, #000 1rem, #000 calc(100% - 1rem), transparent 100%); animation: scroll-edge-mask 1s linear both; animation-timeline: scroll(self block); }
-  @keyframes scroll-edge-mask {
-    0% { mask-image: linear-gradient(to bottom,#000 0,#000 100%); }
-    50% { mask-image: linear-gradient(to bottom,transparent 0,#000 1rem,#000 calc(100% - 1rem),transparent 100%); }
-    100% { mask-image: linear-gradient(to bottom,transparent 0,#000 1rem,#000 100%); }
-  }
- }
-}
+.scroll-edge-mask { isolation: isolate; }
 .ai-prompt-chip:hover { border-color: transparent; background: linear-gradient(var(--background),var(--background)) padding-box, linear-gradient(110deg,#54d6ad,#8b9dff,#d78b98) border-box; box-shadow: 0 0 0 1px rgb(84 214 173 / .14); }
 .ai-status-dot { display: inline-block; width: 8px; height: 8px; flex: none; border-radius: 50%; background: #15803d; }
 .ai-status-dot.is-listening { background: #d97706; transform: scale(1.12); }
+
+/* Shared surfaces and accent colors */
+:root[data-theme="ocean"] { --accent-hue:175; }
+:root[data-theme="forest"] { --accent-hue:150; }
+:root[data-theme="sunset"] { --accent-hue:45; }
+:root[data-theme="lilac"] { --accent-hue:300; }
+:root[data-theme="dawn"] { --accent-hue:20; }
+:root[data-theme="twilight"] { --accent-hue:265; }
+:root[data-theme="gold"] { --accent-hue:85; }
+:root[data-theme="burgundy"] { --accent-hue:350; }
+:root[data-theme] {
+  --primary: oklch(.76 .12 var(--accent-hue,175));
+  --primary-foreground: oklch(.14 .02 var(--accent-hue,175));
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-ring: var(--primary);
+}
+:root[data-app-theme="soft-light"][data-theme] {
+  --primary: oklch(.45 .10 var(--accent-hue,175));
+  --primary-foreground: oklch(1 0 0);
+}
+body[data-route="panel"] .app-workspace :is(.border.bg-card,.dashboard-stat-card),
+body[data-route="isler"] .app-workspace .border.bg-card,
+body[data-route="cari"] .app-workspace .border.bg-card,
+body[data-route="banka"] .app-workspace .border.bg-card,
+body[data-route="giderler"] .app-workspace .border.bg-card {
+  box-shadow: var(--elevation-card);
+}
+.app-workspace :is(.num,.tabular-nums,[data-amount]) { font-variant-numeric: tabular-nums; }
+.app-workspace > .app-page-enter { animation: page-enter 180ms ease-out both; }
+.app-page-enter .animate-screen { animation: none; }
+.feature-card { box-shadow: var(--elevation-panel); }
+.feature-card h2 { font-size: var(--type-body); }
+.feature-empty-art { color: var(--muted-foreground); }
+@keyframes ambient-drift {
+  from { transform: translate3d(0,0,0) scale(1); opacity: .75; }
+  to { transform: translate3d(-5%,5%,0) scale(1.08); opacity: 1; }
+}
+@keyframes sparkline-enter {
+  from { opacity: .65; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.sparkline-enter { animation: sparkline-enter 200ms ease-out both; }
+html[data-aurora="true"][data-motion="full"][data-motion-heavy="true"][data-power-saving="false"][data-page-hidden="false"] .dashboard-welcome-art::before {
+  animation: ambient-drift 12s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-workspace > .app-page-enter, .dashboard-welcome-art::before { animation: none !important; }
+}
 .ai-status-dot.is-thinking { background: #d97706; animation: ai-status-pulse 1.2s ease-in-out infinite; }
 @keyframes ai-status-pulse { 50% { opacity: .35; transform: scale(.8); } }
 .voice-command-recording { position: relative; isolation: isolate; animation: voice-recording-pulse 1s ease-in-out infinite alternate; }

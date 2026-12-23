@@ -6,6 +6,7 @@ import type { Payload } from "@/lib/work";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { formatTL, todayISO } from "@/lib/finance";
 import { navigateApp } from "@/lib/app-navigation";
+import { useRecords } from "@/lib/work";
 
 const shiftDate = (day: string, amount: number) => {
   const date = new Date(`${day}T12:00:00`);
@@ -38,7 +39,7 @@ function vibrate(pattern: number[] = [300, 100, 300, 100, 500]) {
   } catch { /* desteklenmiyor */ }
 }
 
-async function show(title: string, body: string, tag: string, urgent = false) {
+async function show(title: string, body: string, tag: string, urgent = false, path="/randevu") {
   try { if (localStorage.getItem("saha-reminders-enabled") === "false") return; } catch { return; }
   if (!notifySupported() || Notification.permission !== "granted") return;
   const opts: NotificationOptions & { vibrate?: number[] } = {
@@ -46,7 +47,7 @@ async function show(title: string, body: string, tag: string, urgent = false) {
     tag,
     icon: "/icon-192.png",
     badge: "/icon-192.png",
-    data: { url: "/randevu" },
+    data: { url: path },
     vibrate: urgent ? [400, 100, 400, 100, 600] : [200, 100, 200],
     requireInteraction: urgent, // acil bildirimlerde ekranda kalır
     silent: false,
@@ -60,8 +61,31 @@ async function show(title: string, body: string, tag: string, urgent = false) {
     }
     vibrate(opts.vibrate as number[]);
     const n = new Notification(title, opts);
-    n.onclick = () => { window.focus(); navigateApp("/randevu"); };
+    n.onclick = () => { window.focus(); navigateApp(path); };
   } catch { /* bildirim gösterilemedi */ }
+}
+
+/** Görev hatırlatmaları uygulama açıkken kontrol edilir. */
+export function usePlanReminders(enabled:boolean) {
+  const tasks=useRecords("plan_task",enabled);
+  useEffect(()=>{
+    if(!enabled || !tasks.data || !notifySupported()) return;
+    const check=()=>{
+      if(Notification.permission!=="granted") return;
+      let count=0;
+      for(const row of tasks.data??[]) {
+        if(count>=MAX_REMINDER_NOTIFICATIONS_PER_TICK||row.payload.status==="Bitti") continue;
+        const due=String(row.payload.due??"");
+        const at=Date.parse(due+"T09:00:00"), now=Date.now();
+        const key="plan:"+row.id+":"+due;
+        if(!Number.isFinite(at)||now<at-86400000||now>at+86400000||seen(key)) continue;
+        mark(key);count++;
+        void show("Görev hatırlatması",String(row.payload.title??"Görev")+" · "+due,key,false,"/plan");
+      }
+    };
+    check();const timer=window.setInterval(check,60000);
+    return ()=>window.clearInterval(timer);
+  },[enabled,tasks.data]);
 }
 
 const seen = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };

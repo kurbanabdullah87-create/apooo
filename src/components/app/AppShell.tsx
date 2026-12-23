@@ -1,7 +1,8 @@
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Sparkles, Palette, Waves, CircleOff, Boxes, HeartPulse } from "lucide-react";
+import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Sparkles, Palette, Waves, CircleOff, Boxes, HeartPulse, BookOpen, Columns3, Truck, Map, FileText } from "lucide-react";
+import { FEATURE_NAV } from "@/lib/app-navigation";
 import { Button } from "@/components/ui/button";
 import { DeviceLock } from "./DeviceLock";
 import { useEffect } from "react";
@@ -12,7 +13,7 @@ import { useMe } from "@/hooks/use-me";
 import { clearClientStorage, userCacheKey } from "@/lib/security/appGuard";
 import { GlobalSearch } from "./GlobalSearch";
 import { QuickAdd } from "./QuickAdd";
-import { useAppointmentReminders, useDebtReminders } from "@/lib/reminders";
+import { useAppointmentReminders, useDebtReminders, usePlanReminders } from "@/lib/reminders";
 import { NotificationCenter } from "@/components/app/NotificationCenter";
 import { supabase } from "@/integrations/supabase/client";
 import { VoiceCommandButton } from "@/components/app/VoiceCommandButton";
@@ -23,7 +24,7 @@ import { useBusinessProfile } from "@/lib/work-profile-context";
 import { defaultBrandMark, useAppBranding } from "@/lib/app-branding";
 import { readUserActivity, markUserActivity } from "@/lib/auth-activity";
 import { getRememberMe } from "@/integrations/supabase/rememberedAuthStorage";
-import { getMotion, setMotion, type MotionMode } from "@/lib/motion";
+import { getMotion, setMotion, initializeMotion, type MotionMode } from "@/lib/motion";
 import { APP_NAME } from "@/config/app";
 import { useLanguage } from "@/lib/language";
 import { clear as clearIdb } from "idb-keyval";
@@ -55,6 +56,8 @@ const MOBILE_NAV_OPTIONS = [
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
 type ToolbarPosition = "top" | "bottom" | "left" | "right";
 const DEFAULT_MOBILE_NAV: MobileNavPath[] = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
+const featureIcons = { "/metraj":Calculator, "/gunluk":BookOpen, "/plan":Columns3, "/tedarikci":Truck, "/rota":Map, "/sozlesme":FileText };
+const featureMenu = FEATURE_NAV.map(item => ({...item,icon:featureIcons[item.to]}));
 const StableRouteOutlet = memo(function StableRouteOutlet() { return <Outlet />; });
 function closeShellMenu(event: MouseEvent<HTMLAnchorElement>) {
   const details = event.currentTarget.closest("details");
@@ -62,17 +65,26 @@ function closeShellMenu(event: MouseEvent<HTMLAnchorElement>) {
 }
 function ShellMenu({ label, items, children, triggerClassName = "", contentClassName = "" }: {
   label: string;
-  items: Array<{ to: string; label: string; icon: typeof MoreHorizontal; locked?: boolean }>;
+  items: Array<{ to: string; label: string; icon: typeof MoreHorizontal; locked?: boolean; category?: string; description?: string }>;
   children: ReactNode;
   triggerClassName?: string;
   contentClassName?: string;
 }) {
+  const { t } = useLanguage();
   return <details className="relative">
     <summary aria-label={label} className={cn("list-none cursor-pointer [&::-webkit-details-marker]:hidden", triggerClassName)}>{children}</summary>
     <div role="menu" className={cn("absolute right-0 top-full z-[70] mt-2 min-w-52 overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl", contentClassName)}>
-      {items.map((item) => <Link key={item.to} to={item.to} preload={false} role="menuitem" onClick={closeShellMenu} className="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
+      {items.filter(item=>!item.category).map((item) => <Link key={item.to} to={item.to} preload={false} role="menuitem" onClick={closeShellMenu} className="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
         <item.icon className="size-4"/>{item.label}{item.locked && <span className="ml-auto text-[9px] font-bold text-primary">KISITLI</span>}
       </Link>)}
+      {["Para","İş","Ekip","Araçlar"].filter(category=>items.some(item=>item.category===category)).map(category=><section key={category} className="border-t px-1 py-2">
+        <h3 className="px-2 pb-2 text-xs font-semibold text-muted-foreground">{t(category)}</h3>
+        <div className="grid grid-cols-2 gap-1">{items.filter(item=>item.category===category).map(item=><Link key={item.to} to={item.to} preload={false} role="menuitem" onClick={closeShellMenu}
+          className="flex min-h-16 flex-col items-start gap-1 rounded-lg px-2 py-2 text-xs hover:bg-accent focus:bg-accent">
+          <item.icon className="size-4 text-primary"/><span className="font-semibold">{item.label}</span>
+          {item.description&&<span className="text-[10px] text-muted-foreground">{t(item.description)}</span>}
+        </Link>)}</div>
+      </section>)}
     </div>
   </details>;
 }
@@ -89,6 +101,7 @@ const ROUTE_MODULES: Record<string, string> = {
   "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "borc",
   "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
   "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/yapay-zeka": "yapay-zeka",
+  "/metraj":"metraj", "/gunluk":"gunluk", "/plan":"plan", "/tedarikci":"tedarikci", "/rota":"rota", "/sozlesme":"sozlesme",
 };
 const moduleForPath = (path: string) => Object.entries(ROUTE_MODULES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 
@@ -257,7 +270,7 @@ export function AppShell() {
       const storedTheme = localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode");
       root.dataset.appTheme = storedTheme === "emerald" || storedTheme === "soft-light" ? storedTheme : "obsidian";
       root.dataset.appMode = root.dataset.appTheme === "soft-light" ? "light" : "dark";
-      setMotion(getMotion());
+      initializeMotion();
     } catch { document.documentElement.dataset.appMode = "dark"; }
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (themeColor) themeColor.content = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#4fd1b5";
@@ -272,6 +285,7 @@ export function AppShell() {
   const openDebts = useCallback(() => { router.history.push("/borc"); }, [router]);
   useAppointmentReminders(!minimalShell && isUsta && me.data?.canUseFeature("randevu") === true, openAppointments);
   useDebtReminders(!minimalShell && isUsta && me.data?.canUseFeature("taksitler") === true, openDebts);
+  usePlanReminders(!minimalShell && isUsta);
   useEffect(() => {
     if (minimalShell) return;
     const sync = () => void flushQueue();
@@ -493,6 +507,7 @@ export function AppShell() {
             { to: "/randevu", label: "Randevular", icon: CalendarClock },
             { to: "/hava", label: "Hava durumu", icon: Cloud },
 
+            ...featureMenu,
           ] : []),
         ].filter((item) => item.to === "/yapay-zeka" || (isUsta && canUseModule(item.to))).map((item) => ({ ...item, label: t(item.label), locked: !canUsePath(item.to) }))}><MoreHorizontal className="size-4"/></ShellMenu></div></div>
         {isUsta && businessProfile.profileError && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100" role="status"><Building2 className="size-4 shrink-0"/><span className="min-w-0 flex-1">{businessProfile.profileError}</span>{businessProfile.profiles.length === 0 && <Button asChild size="sm" variant="secondary"><Link to="/ayarlar" preload={false}>Ayarları aç</Link></Button>}<Button type="button" size="sm" variant="ghost" onClick={() => void businessProfile.refreshProfiles()}>Yenile</Button></div>}
@@ -602,7 +617,7 @@ export function AppShell() {
               </Link>;
 
           })}
-          <ShellMenu label={t("Daha fazla bölüm")} triggerClassName="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none px-2 text-[11px] font-medium text-muted-foreground" contentClassName="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 top-auto z-[70] mb-2 max-h-[min(70dvh,32rem)] w-56" items={MOBILE_NAV_OPTIONS.filter((item) => item.to === "/yapay-zeka" || (!mobileNav.includes(item.to) && (isUsta || me.isLoading) && canUseModule(item.to))).map((item) => ({ ...item, label: t(item.label), locked: !canUsePath(item.to) }))}>
+          <ShellMenu label={t("Daha fazla bölüm")} triggerClassName="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none px-2 text-[11px] font-medium text-muted-foreground" contentClassName="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 top-auto z-[70] mb-2 max-h-[min(70dvh,32rem)] w-72" items={[...MOBILE_NAV_OPTIONS.filter((item) => item.to === "/yapay-zeka" || (!mobileNav.includes(item.to) && (isUsta || me.isLoading) && canUseModule(item.to))), ...(isUsta ? featureMenu.filter(item=>canUseModule(item.to)) : [])].map((item) => ({ ...item, label: t(item.label), locked: !canUsePath(item.to) }))}>
             <Menu className="size-5"/>{t("Daha fazla")}
           </ShellMenu>
         </div>

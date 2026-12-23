@@ -72,7 +72,7 @@ function AlimDefteri() {
   const stockMovements = useRecords("stock_movement");
   const saveStockNeed = useSaveRecord("shopping");
   const saveStockMovement = useSaveRecord("stock_movement");
-  const stockNeedRows = (stockNeeds.data ?? []).filter((row) => row.payload.source === "inventory");
+  const stockNeedRows = (stockNeeds.data ?? []).filter((row) => row.payload.source === "inventory" || row.payload.source === "metraj" || row.payload.source === "supplier");
   const [items, setItems] = useState<Purchase[]>(DEMO);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Purchase | null>(null);
@@ -84,6 +84,10 @@ function AlimDefteri() {
   async function markStockNeedPurchased(row: NonNullable<typeof stockNeeds.data>[number]) {
     const itemId = String(row.payload.inventory_item_id ?? "");
     const quantity = Number(row.payload.quantity ?? 0);
+    if (!itemId && row.payload.source !== "inventory" && quantity > 0) {
+      saveStockNeed.mutate({ id: row.id, payload: { ...row.payload, status: "Alındı", completed_on: todayISO() } });
+      return;
+    }
     if (!itemId || !(quantity > 0)) {
       toast.error(t("Stok bağlantısı veya miktar geçersiz."));
       return;
@@ -273,7 +277,7 @@ function AlimDefteri() {
               </div>
               {row.payload.status === "Alındı" ? (
                 <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                  {t("Stoka işlendi")}
+                  {t(row.payload.inventory_item_id ? "Stoka işlendi" : "Alındı")}
                 </span>
               ) : (
                 <Button

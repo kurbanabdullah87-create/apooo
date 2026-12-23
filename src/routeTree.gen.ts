@@ -27,17 +27,23 @@ import { Route as AuthenticatedDovizRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedEkipmanRouteImport } from './routes/_authenticated/ekipman'
 import { Route as AuthenticatedGarantiRouteImport } from './routes/_authenticated/garanti'
 import { Route as AuthenticatedGiderlerRouteImport } from './routes/_authenticated/giderler'
+import { Route as AuthenticatedGunlukRouteImport } from './routes/_authenticated/gunluk'
 import { Route as AuthenticatedHavaRouteImport } from './routes/_authenticated/hava'
 import { Route as AuthenticatedHesaplayiciRouteImport } from './routes/_authenticated/hesaplayici'
 import { Route as AuthenticatedIslerRouteImport } from './routes/_authenticated/isler'
 import { Route as AuthenticatedKasaRouteImport } from './routes/_authenticated/kasa'
+import { Route as AuthenticatedMetrajRouteImport } from './routes/_authenticated/metraj'
 import { Route as AuthenticatedPanelRouteImport } from './routes/_authenticated/panel'
+import { Route as AuthenticatedPlanRouteImport } from './routes/_authenticated/plan'
 import { Route as AuthenticatedPremiumRouteImport } from './routes/_authenticated/premium'
 import { Route as AuthenticatedPuantajRouteImport } from './routes/_authenticated/puantaj'
 import { Route as AuthenticatedRandevuRouteImport } from './routes/_authenticated/randevu'
 import { Route as AuthenticatedRaporRouteImport } from './routes/_authenticated/rapor'
+import { Route as AuthenticatedRotaRouteImport } from './routes/_authenticated/rota'
 import { Route as AuthenticatedSaglikRouteImport } from './routes/_authenticated/saglik'
+import { Route as AuthenticatedSozlesmeRouteImport } from './routes/_authenticated/sozlesme'
 import { Route as AuthenticatedStokRouteImport } from './routes/_authenticated/stok'
+import { Route as AuthenticatedTedarikciRouteImport } from './routes/_authenticated/tedarikci'
 import { Route as AuthenticatedTeklifRouteImport } from './routes/_authenticated/teklif'
 import { Route as AuthenticatedTekrarlayanRouteImport } from './routes/_authenticated/tekrarlayan'
 import { Route as AuthenticatedYapayZekaRouteImport } from './routes/_authenticated/yapay-zeka'
@@ -137,6 +143,11 @@ const AuthenticatedGiderlerRoute = AuthenticatedGiderlerRouteImport.update({
   path: '/giderler',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedGunlukRoute = AuthenticatedGunlukRouteImport.update({
+  id: '/gunluk',
+  path: '/gunluk',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHavaRoute = AuthenticatedHavaRouteImport.update({
   id: '/hava',
   path: '/hava',
@@ -158,9 +169,19 @@ const AuthenticatedKasaRoute = AuthenticatedKasaRouteImport.update({
   path: '/kasa',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMetrajRoute = AuthenticatedMetrajRouteImport.update({
+  id: '/metraj',
+  path: '/metraj',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPanelRoute = AuthenticatedPanelRouteImport.update({
   id: '/panel',
   path: '/panel',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPlanRoute = AuthenticatedPlanRouteImport.update({
+  id: '/plan',
+  path: '/plan',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPremiumRoute = AuthenticatedPremiumRouteImport.update({
@@ -183,14 +204,29 @@ const AuthenticatedRaporRoute = AuthenticatedRaporRouteImport.update({
   path: '/rapor',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedRotaRoute = AuthenticatedRotaRouteImport.update({
+  id: '/rota',
+  path: '/rota',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSaglikRoute = AuthenticatedSaglikRouteImport.update({
   id: '/saglik',
   path: '/saglik',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSozlesmeRoute = AuthenticatedSozlesmeRouteImport.update({
+  id: '/sozlesme',
+  path: '/sozlesme',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedStokRoute = AuthenticatedStokRouteImport.update({
   id: '/stok',
   path: '/stok',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTedarikciRoute = AuthenticatedTedarikciRouteImport.update({
+  id: '/tedarikci',
+  path: '/tedarikci',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedTeklifRoute = AuthenticatedTeklifRouteImport.update({
@@ -258,17 +294,23 @@ export interface FileRoutesByFullPath {
   '/ekipman': typeof AuthenticatedEkipmanRoute
   '/garanti': typeof AuthenticatedGarantiRoute
   '/giderler': typeof AuthenticatedGiderlerRoute
+  '/gunluk': typeof AuthenticatedGunlukRoute
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/isler': typeof AuthenticatedIslerRoute
   '/kasa': typeof AuthenticatedKasaRoute
+  '/metraj': typeof AuthenticatedMetrajRoute
   '/panel': typeof AuthenticatedPanelRoute
+  '/plan': typeof AuthenticatedPlanRoute
   '/premium': typeof AuthenticatedPremiumRoute
   '/puantaj': typeof AuthenticatedPuantajRoute
   '/randevu': typeof AuthenticatedRandevuRoute
   '/rapor': typeof AuthenticatedRaporRoute
+  '/rota': typeof AuthenticatedRotaRoute
   '/saglik': typeof AuthenticatedSaglikRoute
+  '/sozlesme': typeof AuthenticatedSozlesmeRoute
   '/stok': typeof AuthenticatedStokRoute
+  '/tedarikci': typeof AuthenticatedTedarikciRoute
   '/teklif': typeof AuthenticatedTeklifRoute
   '/tekrarlayan': typeof AuthenticatedTekrarlayanRoute
   '/yapay-zeka': typeof AuthenticatedYapayZekaRoute
@@ -297,17 +339,23 @@ export interface FileRoutesByTo {
   '/ekipman': typeof AuthenticatedEkipmanRoute
   '/garanti': typeof AuthenticatedGarantiRoute
   '/giderler': typeof AuthenticatedGiderlerRoute
+  '/gunluk': typeof AuthenticatedGunlukRoute
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/isler': typeof AuthenticatedIslerRoute
   '/kasa': typeof AuthenticatedKasaRoute
+  '/metraj': typeof AuthenticatedMetrajRoute
   '/panel': typeof AuthenticatedPanelRoute
+  '/plan': typeof AuthenticatedPlanRoute
   '/premium': typeof AuthenticatedPremiumRoute
   '/puantaj': typeof AuthenticatedPuantajRoute
   '/randevu': typeof AuthenticatedRandevuRoute
   '/rapor': typeof AuthenticatedRaporRoute
+  '/rota': typeof AuthenticatedRotaRoute
   '/saglik': typeof AuthenticatedSaglikRoute
+  '/sozlesme': typeof AuthenticatedSozlesmeRoute
   '/stok': typeof AuthenticatedStokRoute
+  '/tedarikci': typeof AuthenticatedTedarikciRoute
   '/teklif': typeof AuthenticatedTeklifRoute
   '/tekrarlayan': typeof AuthenticatedTekrarlayanRoute
   '/yapay-zeka': typeof AuthenticatedYapayZekaRoute
@@ -338,17 +386,23 @@ export interface FileRoutesById {
   '/_authenticated/ekipman': typeof AuthenticatedEkipmanRoute
   '/_authenticated/garanti': typeof AuthenticatedGarantiRoute
   '/_authenticated/giderler': typeof AuthenticatedGiderlerRoute
+  '/_authenticated/gunluk': typeof AuthenticatedGunlukRoute
   '/_authenticated/hava': typeof AuthenticatedHavaRoute
   '/_authenticated/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/_authenticated/isler': typeof AuthenticatedIslerRoute
   '/_authenticated/kasa': typeof AuthenticatedKasaRoute
+  '/_authenticated/metraj': typeof AuthenticatedMetrajRoute
   '/_authenticated/panel': typeof AuthenticatedPanelRoute
+  '/_authenticated/plan': typeof AuthenticatedPlanRoute
   '/_authenticated/premium': typeof AuthenticatedPremiumRoute
   '/_authenticated/puantaj': typeof AuthenticatedPuantajRoute
   '/_authenticated/randevu': typeof AuthenticatedRandevuRoute
   '/_authenticated/rapor': typeof AuthenticatedRaporRoute
+  '/_authenticated/rota': typeof AuthenticatedRotaRoute
   '/_authenticated/saglik': typeof AuthenticatedSaglikRoute
+  '/_authenticated/sozlesme': typeof AuthenticatedSozlesmeRoute
   '/_authenticated/stok': typeof AuthenticatedStokRoute
+  '/_authenticated/tedarikci': typeof AuthenticatedTedarikciRoute
   '/_authenticated/teklif': typeof AuthenticatedTeklifRoute
   '/_authenticated/tekrarlayan': typeof AuthenticatedTekrarlayanRoute
   '/_authenticated/yapay-zeka': typeof AuthenticatedYapayZekaRoute
@@ -379,17 +433,23 @@ export interface FileRouteTypes {
     | '/ekipman'
     | '/garanti'
     | '/giderler'
+    | '/gunluk'
     | '/hava'
     | '/hesaplayici'
     | '/isler'
     | '/kasa'
+    | '/metraj'
     | '/panel'
+    | '/plan'
     | '/premium'
     | '/puantaj'
     | '/randevu'
     | '/rapor'
+    | '/rota'
     | '/saglik'
+    | '/sozlesme'
     | '/stok'
+    | '/tedarikci'
     | '/teklif'
     | '/tekrarlayan'
     | '/yapay-zeka'
@@ -418,17 +478,23 @@ export interface FileRouteTypes {
     | '/ekipman'
     | '/garanti'
     | '/giderler'
+    | '/gunluk'
     | '/hava'
     | '/hesaplayici'
     | '/isler'
     | '/kasa'
+    | '/metraj'
     | '/panel'
+    | '/plan'
     | '/premium'
     | '/puantaj'
     | '/randevu'
     | '/rapor'
+    | '/rota'
     | '/saglik'
+    | '/sozlesme'
     | '/stok'
+    | '/tedarikci'
     | '/teklif'
     | '/tekrarlayan'
     | '/yapay-zeka'
@@ -458,17 +524,23 @@ export interface FileRouteTypes {
     | '/_authenticated/ekipman'
     | '/_authenticated/garanti'
     | '/_authenticated/giderler'
+    | '/_authenticated/gunluk'
     | '/_authenticated/hava'
     | '/_authenticated/hesaplayici'
     | '/_authenticated/isler'
     | '/_authenticated/kasa'
+    | '/_authenticated/metraj'
     | '/_authenticated/panel'
+    | '/_authenticated/plan'
     | '/_authenticated/premium'
     | '/_authenticated/puantaj'
     | '/_authenticated/randevu'
     | '/_authenticated/rapor'
+    | '/_authenticated/rota'
     | '/_authenticated/saglik'
+    | '/_authenticated/sozlesme'
     | '/_authenticated/stok'
+    | '/_authenticated/tedarikci'
     | '/_authenticated/teklif'
     | '/_authenticated/tekrarlayan'
     | '/_authenticated/yapay-zeka'
@@ -621,6 +693,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGiderlerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/gunluk': {
+      id: '/_authenticated/gunluk'
+      path: '/gunluk'
+      fullPath: '/gunluk'
+      preLoaderRoute: typeof AuthenticatedGunlukRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hava': {
       id: '/_authenticated/hava'
       path: '/hava'
@@ -649,11 +728,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKasaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/metraj': {
+      id: '/_authenticated/metraj'
+      path: '/metraj'
+      fullPath: '/metraj'
+      preLoaderRoute: typeof AuthenticatedMetrajRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/panel': {
       id: '/_authenticated/panel'
       path: '/panel'
       fullPath: '/panel'
       preLoaderRoute: typeof AuthenticatedPanelRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/plan': {
+      id: '/_authenticated/plan'
+      path: '/plan'
+      fullPath: '/plan'
+      preLoaderRoute: typeof AuthenticatedPlanRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/premium': {
@@ -684,6 +777,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRaporRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/rota': {
+      id: '/_authenticated/rota'
+      path: '/rota'
+      fullPath: '/rota'
+      preLoaderRoute: typeof AuthenticatedRotaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/saglik': {
       id: '/_authenticated/saglik'
       path: '/saglik'
@@ -691,11 +791,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSaglikRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/sozlesme': {
+      id: '/_authenticated/sozlesme'
+      path: '/sozlesme'
+      fullPath: '/sozlesme'
+      preLoaderRoute: typeof AuthenticatedSozlesmeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/stok': {
       id: '/_authenticated/stok'
       path: '/stok'
       fullPath: '/stok'
       preLoaderRoute: typeof AuthenticatedStokRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tedarikci': {
+      id: '/_authenticated/tedarikci'
+      path: '/tedarikci'
+      fullPath: '/tedarikci'
+      preLoaderRoute: typeof AuthenticatedTedarikciRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/teklif': {
@@ -773,17 +887,23 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEkipmanRoute: typeof AuthenticatedEkipmanRoute
   AuthenticatedGarantiRoute: typeof AuthenticatedGarantiRoute
   AuthenticatedGiderlerRoute: typeof AuthenticatedGiderlerRoute
+  AuthenticatedGunlukRoute: typeof AuthenticatedGunlukRoute
   AuthenticatedHavaRoute: typeof AuthenticatedHavaRoute
   AuthenticatedHesaplayiciRoute: typeof AuthenticatedHesaplayiciRoute
   AuthenticatedIslerRoute: typeof AuthenticatedIslerRoute
   AuthenticatedKasaRoute: typeof AuthenticatedKasaRoute
+  AuthenticatedMetrajRoute: typeof AuthenticatedMetrajRoute
   AuthenticatedPanelRoute: typeof AuthenticatedPanelRoute
+  AuthenticatedPlanRoute: typeof AuthenticatedPlanRoute
   AuthenticatedPremiumRoute: typeof AuthenticatedPremiumRoute
   AuthenticatedPuantajRoute: typeof AuthenticatedPuantajRoute
   AuthenticatedRandevuRoute: typeof AuthenticatedRandevuRoute
   AuthenticatedRaporRoute: typeof AuthenticatedRaporRoute
+  AuthenticatedRotaRoute: typeof AuthenticatedRotaRoute
   AuthenticatedSaglikRoute: typeof AuthenticatedSaglikRoute
+  AuthenticatedSozlesmeRoute: typeof AuthenticatedSozlesmeRoute
   AuthenticatedStokRoute: typeof AuthenticatedStokRoute
+  AuthenticatedTedarikciRoute: typeof AuthenticatedTedarikciRoute
   AuthenticatedTeklifRoute: typeof AuthenticatedTeklifRoute
   AuthenticatedTekrarlayanRoute: typeof AuthenticatedTekrarlayanRoute
   AuthenticatedYapayZekaRoute: typeof AuthenticatedYapayZekaRoute
@@ -802,17 +922,23 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEkipmanRoute: AuthenticatedEkipmanRoute,
   AuthenticatedGarantiRoute: AuthenticatedGarantiRoute,
   AuthenticatedGiderlerRoute: AuthenticatedGiderlerRoute,
+  AuthenticatedGunlukRoute: AuthenticatedGunlukRoute,
   AuthenticatedHavaRoute: AuthenticatedHavaRoute,
   AuthenticatedHesaplayiciRoute: AuthenticatedHesaplayiciRoute,
   AuthenticatedIslerRoute: AuthenticatedIslerRoute,
   AuthenticatedKasaRoute: AuthenticatedKasaRoute,
+  AuthenticatedMetrajRoute: AuthenticatedMetrajRoute,
   AuthenticatedPanelRoute: AuthenticatedPanelRoute,
+  AuthenticatedPlanRoute: AuthenticatedPlanRoute,
   AuthenticatedPremiumRoute: AuthenticatedPremiumRoute,
   AuthenticatedPuantajRoute: AuthenticatedPuantajRoute,
   AuthenticatedRandevuRoute: AuthenticatedRandevuRoute,
   AuthenticatedRaporRoute: AuthenticatedRaporRoute,
+  AuthenticatedRotaRoute: AuthenticatedRotaRoute,
   AuthenticatedSaglikRoute: AuthenticatedSaglikRoute,
+  AuthenticatedSozlesmeRoute: AuthenticatedSozlesmeRoute,
   AuthenticatedStokRoute: AuthenticatedStokRoute,
+  AuthenticatedTedarikciRoute: AuthenticatedTedarikciRoute,
   AuthenticatedTeklifRoute: AuthenticatedTeklifRoute,
   AuthenticatedTekrarlayanRoute: AuthenticatedTekrarlayanRoute,
   AuthenticatedYapayZekaRoute: AuthenticatedYapayZekaRoute,

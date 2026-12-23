@@ -20,6 +20,7 @@ import { useRecords } from "@/lib/work";
 import { CodeScanner } from "@/components/app/CodeScanner";
 import { calculatePeriodFinance, periodDateBounds, type FinancePeriod } from "@/lib/finance-period";
 import { AnimatedNumber } from "@/components/app/AnimatedNumber";
+import { FinancialSparkline } from "@/components/app/FinancialSparkline";
 import { SwipeActionRow } from "@/components/app/SwipeActionRow";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
@@ -408,7 +409,8 @@ function Panel() {
 
       {!focusMode && <section className="dashboard-reveal grid gap-4 lg:grid-cols-2">
       <div className="dashboard-chart-card rounded-2xl border bg-card p-4 sm:p-5">
-        <h2 className="mb-1 text-sm font-semibold">Son 6 ay · finansal akış</h2>
+        <div className="flex items-center justify-between gap-2"><h2 className="mb-1 text-sm font-semibold">Son 6 ay · finansal akış</h2>
+          <FinancialSparkline values={data.bars.map(row=>Number(row["Net nakit"]))}/></div>
         <p className="mb-3 text-xs text-muted-foreground">Alacak, tahsilat, gider, yevmiye, avans ve net nakit (TRY)</p>
         {data.bars.every((row) => row.Alacak === 0 && row.Tahsilat === 0 && row.Gider === 0 && row.Yevmiye === 0 && row.Avans === 0 && row["Yevmiye ödemesi"] === 0) ? (
           <div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed bg-background/40 px-4 text-center">
