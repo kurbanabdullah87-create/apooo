@@ -1,6 +1,6 @@
 const BOUNCE_KEY = "saha:auth-bounce";
 const STOP_KEY = "saha:auth-bounce-stopped";
-const WINDOW_MS = 20_000;
+const WINDOW_MS = 10_000;
 const MAX_BOUNCES = 3;
 
 export function isAuthBounceStopped(): boolean {

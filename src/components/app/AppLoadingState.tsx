@@ -1,14 +1,7 @@
-import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/language";
 
 export function AppLoadingState({ variant = "dashboard" }: { variant?: "dashboard" | "list" | "form" }) {
   const { t } = useLanguage();
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(true), 150);
-    return () => window.clearTimeout(timer);
-  }, []);
-  if (!visible) return null;
   return (
     <main role="status" aria-live="polite" aria-label={t("Yükleniyor")} className="grid min-h-[55dvh] place-items-center overflow-hidden px-6 text-center">
       <div className="w-full max-w-6xl space-y-4" aria-hidden="true">

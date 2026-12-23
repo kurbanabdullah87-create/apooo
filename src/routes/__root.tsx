@@ -21,6 +21,7 @@ import { markUserActivity } from "@/lib/auth-activity";
 import { clearClientStorage } from "@/lib/security/appGuard";
 import { LanguageProvider } from "@/lib/language";
 import { setRouterAuthState } from "@/router";
+import { shouldReloadAfterChunkFailure } from "@/lib/chunk-recovery";
 
 function saveAuthTrace(event: string, hasUser: boolean) {
   try {
@@ -94,24 +95,26 @@ function ErrorComponent({ error }: ErrorComponentProps) {
           }}
           className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
         >
-          Sayfayı Sıfırla
+          Yeniden dene
         </button>
       </div>
     </div>
   );
 }
 
-class RuntimeErrorBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
+export class RuntimeErrorBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
   override state: { error: unknown } = { error: null };
 
   private handleRuntimeError = (event: ErrorEvent) => {
     recordCrash("error", event.error ?? event.message, event.error?.stack ?? "");
     if (event.error) console.error("Uygulama çalışma zamanı hatası:", event.error);
+    if (shouldReloadAfterChunkFailure(`${event.message} ${event.error?.message ?? ""}`)) window.location.reload();
   };
 
   private handleUnhandledRejection = (event: PromiseRejectionEvent) => {
     recordCrash("unhandledrejection", event.reason);
     console.error("Uygulamada tamamlanmamış işlem:", event.reason);
+    if (shouldReloadAfterChunkFailure(event.reason)) window.location.reload();
   };
 
   private performanceObserver: PerformanceObserver | undefined;
@@ -150,7 +153,7 @@ class RuntimeErrorBoundary extends Component<{ children: ReactNode }, { error: u
   override render() {
     if (this.state.error) {
       const error = this.state.error;
-      return <main className="flex min-h-dvh items-center justify-center bg-background px-4 text-foreground"><section className="w-full max-w-2xl space-y-4 rounded-2xl border bg-card p-6"><h1 className="text-xl font-semibold">Uygulama hatası</h1><pre role="alert" className="max-h-[30dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-xs">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre>{readCrashRecord() && <details><summary className="cursor-pointer text-sm font-medium">Son hata ve performans kaydı</summary><pre className="mt-2 max-h-[25dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-[10px]">{readCrashRecord()}</pre></details>}<button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground" onClick={() => window.location.reload()}>Sayfayı Sıfırla</button></section></main>;
+      return <main className="flex min-h-dvh items-center justify-center bg-background px-4 text-foreground"><section className="w-full max-w-2xl space-y-4 rounded-2xl border bg-card p-6"><h1 className="text-xl font-semibold">Uygulama hatası</h1><pre role="alert" className="max-h-[30dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-xs">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre>{readCrashRecord() && <details><summary className="cursor-pointer text-sm font-medium">Son hata ve performans kaydı</summary><pre className="mt-2 max-h-[25dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-[10px]">{readCrashRecord()}</pre></details>}<button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground" onClick={() => window.location.reload()}>Yeniden dene</button></section></main>;
     }
     return this.props.children;
   }
