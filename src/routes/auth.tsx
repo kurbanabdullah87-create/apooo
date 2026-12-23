@@ -294,6 +294,9 @@ function AuthPage() {
       <div aria-hidden="true" className="auth-orbit auth-orbit-secondary pointer-events-none absolute -bottom-72 right-[-8rem] size-[42rem] rounded-full" />
       <div className="relative mx-auto grid min-h-dvh w-full max-w-[1440px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_520px]">
         <aside className="auth-intro relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex xl:px-20 xl:py-12">
+          <svg className="auth-contours" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
+            {Array.from({ length: 12 }, (_, i) => <ellipse key={i} cx="440" cy="290" rx={85 + i * 18} ry={145 + i * 19} transform="rotate(32 440 290)" fill="none" stroke="currentColor" strokeWidth="1"/>)}
+          </svg>
           <div className="relative flex items-center gap-3">
             <AuthBrandMark />
             <div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div>

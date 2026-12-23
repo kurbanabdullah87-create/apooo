@@ -327,10 +327,30 @@ function Panel() {
 
   return (
     <div className={`dashboard-enter dashboard-studio mx-auto max-w-7xl space-y-4 pb-6 sm:space-y-6 sm:pb-8 ${focusMode ? "dashboard-focus" : ""}`}>
-      <div className="flex gap-2 flex-wrap">
-        <Link to="/atolye" search={{modul:0}} className="inline-flex min-h-11 items-center rounded-xl bg-primary text-primary-foreground px-4 font-semibold">Saha atölyesi</Link>
-        <Link to="/yapay-zeka" className="inline-flex min-h-11 items-center rounded-xl border px-4">✦ Asistan</Link>
-      </div>
+      <header className="overview-intro">
+        <div className="overview-intro-content">
+          <p className="overview-date"><CalendarDays size={15} aria-hidden="true"/> {new Date(`${today}T12:00:00`).toLocaleDateString(getAppLocale(), { weekday: "long", day: "numeric", month: "long" })}</p>
+          <h1>{greeting}, çalışma alanınız</h1>
+          <p className="overview-description">Saha işlerinizi ve finansal durumunuzu tek ekrandan takip edin.</p>
+          <nav className="overview-actions" aria-label="Hızlı erişim">
+            <Link to="/atolye" search={{modul:0}}><Wrench size={16} aria-hidden="true"/> Saha atölyesi <ArrowUpRight size={15} aria-hidden="true"/></Link>
+            <Link to="/yapay-zeka"><MessageCircle size={16} aria-hidden="true"/> Asistan</Link>
+          </nav>
+        </div>
+        <svg className="overview-art" viewBox="0 0 420 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="overview-line" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#48c7b1" stopOpacity=".12"/><stop offset="1" stopColor="#a3f4dc" stopOpacity=".9"/></linearGradient>
+            <linearGradient id="overview-fill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#53cfb3" stopOpacity=".23"/><stop offset="1" stopColor="#53cfb3" stopOpacity="0"/></linearGradient>
+          </defs>
+          <g stroke="#8fe8d1" strokeOpacity=".12" strokeWidth="1">
+            {[40, 85, 130, 175, 220].map(y => <path key={y} d={`M0 ${y}H420`}/>)}
+            {[40, 90, 140, 190, 240, 290, 340, 390].map(x => <path key={x} d={`M${x} 0V220`}/>)}
+          </g>
+          <path d="M0 177 C30 176 38 145 67 151 S105 164 133 130 S175 139 201 105 S237 119 265 79 S302 92 330 57 S373 65 420 23 V220 H0Z" fill="url(#overview-fill)"/>
+          <path className="overview-trace" d="M0 177 C30 176 38 145 67 151 S105 164 133 130 S175 139 201 105 S237 119 265 79 S302 92 330 57 S373 65 420 23" fill="none" stroke="url(#overview-line)" strokeWidth="2.5" strokeLinecap="round" pathLength="1"/>
+          <circle cx="330" cy="57" r="5" fill="#a3f4dc"/><circle cx="330" cy="57" r="10" fill="none" stroke="#a3f4dc" strokeOpacity=".35"/>
+        </svg>
+      </header>
       <WidgetSetup count={data.todayJobCount} net={formatTL(periodFinance.netCashFlow)}/>
       {!focusMode && <section aria-label="Günlük özet" className="grid gap-2 rounded-2xl border bg-card p-3 sm:grid-cols-3">
         <p className={`col-span-full rounded-xl border px-3 py-2 text-sm font-semibold transition-colors duration-[280ms] motion-reduce:transition-none ${greetingHour < 12 ? "border-amber-400/25 bg-gradient-to-r from-amber-500/10 to-primary/5 text-amber-800 dark:text-amber-200" : greetingHour < 18 ? "border-sky-400/25 bg-gradient-to-r from-sky-500/10 to-primary/5 text-sky-800 dark:text-sky-200" : "border-indigo-400/25 bg-gradient-to-r from-indigo-500/10 to-primary/5 text-indigo-200"}`}>{greeting} · Günün finans ve iş özeti</p>
