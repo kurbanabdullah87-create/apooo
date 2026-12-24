@@ -8,6 +8,7 @@ import { customerRestriction } from "@/lib/finance";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { jobFields, type Member } from "@/lib/job-fields";
+import { jobTemplates } from "@/lib/job-templates";
 import {
   findMachineConflicts,
   machineChosen,
@@ -217,6 +218,17 @@ export function JobFormBody({
             </p>
           )}
           <h3 className="pt-1 text-sm font-semibold">2 · İş bilgileri</h3>
+          {!selfId && !startingNow && <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
+            <Label htmlFor="job-template">Hazır iş şablonu</Label>
+            <select id="job-template" value="" className="h-11 w-full rounded-md border bg-background px-3 text-sm" onChange={(event) => {
+              const template = jobTemplates.find((item) => item.id === event.target.value);
+              if (template) onChange({ ...form, title: template.title, planned_hours: template.hours, checklist_draft: template.steps.join("\n"), notes: `Örnek malzemeler: ${template.materials}${form.notes ? `\n${String(form.notes)}` : ""}` });
+            }}>
+              <option value="">Şablon seçin</option>
+              {jobTemplates.map((template) => <option key={template.id} value={template.id}>{template.title} · yaklaşık {template.hours} saat</option>)}
+            </select>
+            <p className="text-xs text-muted-foreground">Başlık, tahmini süre ve kontrol listesi doldurulur; malzemeler iş notuna eklenir. Kaydetmeden önce düzenleyin.</p>
+          </div>}
           <RecordFields fields={jobFields(customers, members)} value={form} onChange={onChange} />
           <div className="space-y-2 rounded-xl border bg-muted/20 p-2">
             <p className="text-xs text-muted-foreground">İş tarihi kısayolları</p>
