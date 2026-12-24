@@ -27,7 +27,8 @@ export async function initializeOffline() {
     return;
   }
   try {
-    await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+    void registration.update().catch(() => undefined);
   } catch (error) {
     // Offline support is optional; a registration issue must never break app startup.
     console.warn("[PWA] Service worker registration failed", error);

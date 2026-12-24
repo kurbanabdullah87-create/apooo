@@ -1,11 +1,17 @@
-const CACHE_NAME = "saha-static-v13";
+const CACHE_NAME = "saha-static-v14";
 const OFFLINE_URL = "/offline.html";
 const ASSET_PATH = /^\/assets\/.*-[\w-]+\.(?:js|css|png|svg|woff2?)$/;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(Promise.all([
-    caches.open(CACHE_NAME).then((cache) => cache.add(OFFLINE_URL).catch(() => undefined)),
-  ]));
+  event.waitUntil((async () => {
+    try {
+      const response = await fetch(OFFLINE_URL, { cache: "no-store" });
+      if (response.ok && !response.redirected && response.headers.get("content-type")?.includes("text/html")) {
+        await (await caches.open(CACHE_NAME)).put(OFFLINE_URL, response);
+      }
+    } catch { /* Navigation still has a built-in offline response. */ }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("message", (event) => {
@@ -19,7 +25,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith("saha-") && key !== CACHE_NAME)
+            .filter((key) => /^saha-static-v\d+$/.test(key) && key !== CACHE_NAME)
             .map((key) => caches.delete(key)),
         ),
       )
@@ -50,21 +56,39 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(async () =>
-      (await caches.open(CACHE_NAME)).match(OFFLINE_URL) ?? Response.error(),
-    ));
+    event.respondWith((async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const response = await fetch(request);
+          if (response.status < 500 || attempt === 1 && response.ok) return response;
+        } catch { /* Retry once after a network failure. */ }
+      }
+      try {
+        const cached = await (await caches.open(CACHE_NAME)).match(OFFLINE_URL);
+        if (cached) return cached;
+      } catch { /* Storage may be unavailable in Safari. */ }
+      return new Response('<!doctype html><html lang="tr"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Çevrimdışı</title><body><h1>Bağlantı kurulamadı</h1><a href="">Tekrar dene</a></body></html>', {
+        status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    })());
     return;
   }
   if (!ASSET_PATH.test(url.pathname)) return;
 
   event.respondWith(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(request);
-      if (cached) return cached;
-
+    (async () => {
+      let cache;
+      try {
+        cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(request);
+        if (cached) return cached;
+      } catch { /* Cache is optional. */ }
       const response = await fetch(request);
-      if (response.ok) await cache.put(request, response.clone());
+      if (cache && response.ok && !response.redirected && !request.url.includes("?") &&
+          !response.headers.get("content-type")?.includes("text/html")) {
+        try { await cache.put(request, response.clone()); } catch { /* Keep the network response. */ }
+      }
       return response;
-    }),
+    })(),
   );
 });

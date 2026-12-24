@@ -15,7 +15,7 @@
         <h1>Çevrimdışı kullanım</h1>
         <p class="muted">İnternet olmadan son eşitlenen müşteri, gelir ve gider kayıtlarını görüntüleyebilirsin. Çevrimdışı eklenen kayıtlar bağlantı gelince uygulamadan eşitlenir. Gösterilen bilgiler cihazdaki son kopyadır.</p>
         <button id="open-app" class="secondary" type="button">Uygulamayı aç</button>
-        <button id="retry" type="button">Bağlantıyı yeniden dene</button>
+        <button id="retry" type="button">Tekrar dene</button>
       </section>
       <section class="card" aria-live="polite">
         <h2>Bu cihazdaki kayıtlar</h2>
@@ -29,6 +29,10 @@
     </main>
     <script>
       void (async () => {
+        document.getElementById("retry").addEventListener("click", () => {
+          if (location.pathname === "/offline.html") location.replace("/");
+          else location.reload();
+        });
         const status = document.getElementById("status");
         const metrics = document.getElementById("metrics");
         const records = document.getElementById("records");
@@ -123,7 +127,6 @@
           if (navigator.onLine) location.href = "/auth";
           else status.textContent = "Uygulama oturumunu açmak için internet bağlantısı gerekir. Bu sayfadaki kayıtlar çevrimdışı görüntülenebilir.";
         });
-        document.getElementById("retry").addEventListener("click", () => location.reload());
       })();
     </script>
   </body>
