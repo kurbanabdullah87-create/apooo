@@ -161,7 +161,7 @@ function FinancialHealthPage() {
                 <span className="text-6xl font-bold tabular-nums tracking-tight">
                   {summary.score}
                 </span>
-                <span className="pb-2 text-sm text-muted-foreground">/100</span>
+                {Boolean(transactions.data?.length || expenses.data?.length) && <span className="pb-2 text-sm text-muted-foreground">/100</span>}
               </div>
               <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted">
                 <div

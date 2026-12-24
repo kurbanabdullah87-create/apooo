@@ -80,6 +80,14 @@ export function CurrencyConverter() {
   }, []);
 
   useEffect(() => {
+    setRate(null);
+    setRateDate("");
+    setRateFetchedAt("");
+    setRateSource("");
+    setRateLive(false);
+    setRateDataType("");
+    setLatencyMs(null);
+    setPoints([]);
     const controller = new AbortController();
     let active = true;
     const load = async () => {
@@ -89,6 +97,7 @@ export function CurrencyConverter() {
       if (cachedPair) {
         setRate(cachedPair.rate);
         setRateDate(cachedPair.date);
+        setRateFetchedAt(new Date(cachedPair.savedAt).toISOString());
         setRateSource("Frankfurter");
         setRateDataType("mid-market referans");
         setRateLive(Date.now() - cachedPair.savedAt <= FRANKFURTER_CACHE_TTL);

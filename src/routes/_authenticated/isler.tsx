@@ -516,8 +516,8 @@ function Jobs() {
     for (const job of capacityRows) counts.set(job.owner_id, (counts.get(job.owner_id) ?? 0) + 1);
     return members.map((member) => ({ member, count: counts.get(member.id) ?? 0 })).filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
   }, [members, capacityRows]);
-  const runningCount = dateRows.filter((job) => Boolean(job.payload.started_at) && job.payload.status !== "Tamamlandı").length;
-  const completedCount = dateRows.filter((job) => job.payload.status === "Tamamlandı").length;
+  const runningCount = visibleDateRows.filter((job) => Boolean(job.payload.started_at) && job.payload.status !== "Tamamlandı").length;
+  const completedCount = visibleDateRows.filter((job) => job.payload.status === "Tamamlandı").length;
   const dateOffset = (days: number) => {
     const target = new Date(`${todayISO()}T12:00:00`);
     target.setDate(target.getDate() + days);
@@ -571,9 +571,9 @@ function Jobs() {
       </div>
       {weather && <p className="text-sm text-muted-foreground">{weather}</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <div className="flex items-center gap-2 rounded-xl border bg-card px-3 py-2.5"><Activity className="size-4 text-primary"/><span className="text-xs text-muted-foreground">Görünen tarihte</span><span className="ml-auto font-semibold">{dateRows.length}</span></div>
+        <div className="flex items-center gap-2 rounded-xl border bg-card px-3 py-2.5"><Activity className="size-4 text-primary"/><span className="text-xs text-muted-foreground">Görünen tarihte</span><span className="ml-auto font-semibold">{visibleDateRows.length}</span></div>
         <div className="flex items-center gap-2 rounded-xl border bg-card px-3 py-2.5"><Play className="size-4 text-emerald-500"/><span className="text-xs text-muted-foreground">Çalışıyor</span><span className="ml-auto font-semibold">{runningCount}</span></div>
-        <div className="col-span-2 flex items-center gap-2 rounded-xl border bg-card px-3 py-2.5 sm:col-span-1"><Check className="size-4 text-sky-500"/><span className="text-xs text-muted-foreground">Tamamlandı</span><span className="ml-auto font-semibold">{completedCount}{dateRows.length ? ` / ${dateRows.length}` : ""}</span></div>
+        <div className="col-span-2 flex items-center gap-2 rounded-xl border bg-card px-3 py-2.5 sm:col-span-1"><Check className="size-4 text-sky-500"/><span className="text-xs text-muted-foreground">Tamamlandı</span><span className="ml-auto font-semibold">{completedCount}{visibleDateRows.length ? ` / ${visibleDateRows.length}` : ""}</span></div>
       </div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/>

@@ -73,6 +73,16 @@ function OffersPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!title.trim() || !customer.trim()) {
+      const field = document.getElementById(!title.trim() ? "offer-title" : "offer-customer");
+      field?.focus();
+      if (field instanceof HTMLInputElement) {
+        field.setCustomValidity(!title.trim() ? t("Teklif başlığını girin.") : t("Müşteri adını girin."));
+        field.reportValidity();
+        field.setCustomValidity("");
+      }
+      return;
+    }
     if (
       !title.trim() ||
       !customer.trim() ||
@@ -261,7 +271,7 @@ function OffersPage() {
         </div>
         <div className="rounded-2xl border bg-card px-4 py-3">
           <span className="text-xs text-muted-foreground">{t("Onay dönüşümü")}</span>
-          <p className="text-xl font-bold tabular-nums">{conversion}%</p>
+          <p className="text-xl font-bold tabular-nums">{rows.some((row) => row.payload.status != null && row.payload.status !== "Taslak") ? `${conversion}%` : "N/A"}</p>
         </div>
       </header>
       <form
