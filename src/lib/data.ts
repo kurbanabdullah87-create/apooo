@@ -142,13 +142,16 @@ export function useUpsert(table: Table, options: { insertOnly?: boolean } = {}) 
       const { id, ...rest } = row;
       if ((table === "transactions" || table === "expenses") && profile.isUsta && (!profile.activeProfileId || profile.activeProfile?.is_archived)) throw new Error("Finans kaydı için etkin bir usta profili seçin.");
       const action = options.insertOnly || !id ? "insert" : "update";
-      await persistWrite(table, action, { ...rest, ...(action === "insert" && profile.isUsta && profile.activeProfileId && (table === "transactions" || table === "expenses") ? { profile_id: profile.activeProfileId } : {}), id: id ?? crypto.randomUUID() });
+      const wasOnline = navigator.onLine;
+      const { synced } = await persistWrite(table, action, { ...rest, ...(action === "insert" && profile.isUsta && profile.activeProfileId && (table === "transactions" || table === "expenses") ? { profile_id: profile.activeProfileId } : {}), id: id ?? crypto.randomUUID() });
+      return { synced, wasOnline };
     },
-    onSuccess: () => {
+    onSuccess: ({ synced, wasOnline }) => {
       haptic();
       qc.invalidateQueries({ queryKey: [KEY[table]] });
       if (table === "customers") qc.invalidateQueries({ queryKey: ["transactions"] });
-      toast.success(navigator.onLine ? "Cihaza kaydedildi; eşitleme arka planda sürüyor." : "Cihaza kaydedildi; bağlantı gelince eşitlenecek.");
+      if (synced) toast.success("Kaydedildi.");
+      else toast.info(wasOnline ? "Bağlantı sorunu; kayıt cihazda bekliyor, bağlantı gelince gönderilecek." : "Bağlantı yok; kayıt cihazda bekliyor, bağlantı gelince gönderilecek.");
     },
     onError: (e: Error) => toast.error("Kaydedilemedi: " + e.message),
   });

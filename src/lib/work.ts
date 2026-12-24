@@ -60,8 +60,12 @@ export function useSaveRecord(kind: WorkKind) {
    }
    const id=row.id??crypto.randomUUID();
    const subtype = subtypeOf(kind);
-   await persistWrite('work_records',row.id?'update':'insert',{...row,owner_id:row.owner_id??data.session.user.id,id,kind:dbKind(kind),...(kind !== 'settings' && profile.activeProfileId ? { profile_id: profile.activeProfileId } : {}),payload:subtype?{...row.payload,_t:subtype}:row.payload}); return id;
- },onSuccess:()=>{qc.invalidateQueries({queryKey:['work']});toast.success(navigator.onLine?'Cihaza kaydedildi; eşitleme arka planda sürüyor.':'Cihaza kaydedildi; bağlantı gelince eşitlenecek.');},onError:(e:Error)=>toast.error(e.message)});
+   const wasOnline = navigator.onLine;
+   const { synced } = await persistWrite('work_records',row.id?'update':'insert',{...row,owner_id:row.owner_id??data.session.user.id,id,kind:dbKind(kind),...(kind !== 'settings' && profile.activeProfileId ? { profile_id: profile.activeProfileId } : {}),payload:subtype?{...row.payload,_t:subtype}:row.payload});
+   if (synced) toast.success("Kaydedildi.");
+   else toast.info(wasOnline ? "Bağlantı sorunu; kayıt cihazda bekliyor, bağlantı gelince gönderilecek." : "Bağlantı yok; kayıt cihazda bekliyor, bağlantı gelince gönderilecek.");
+   return id;
+ },onSuccess:()=>{qc.invalidateQueries({queryKey:['work']});},onError:(e:Error)=>toast.error(e.message)});
 }
 export function elapsedSeconds(p:Payload, now=Date.now()) {
  return Math.max(0,Number(p.seconds??0)+(p.started_at?Math.max(0,(now-Date.parse(String(p.started_at)))/1000):0));

@@ -228,15 +228,36 @@ export async function persistWrite(
     row: { ...row, id: row["id"] ?? crypto.randomUUID() },
   };
   const result = queueChain.then(async () => {
-    const all = await readQueueFor(user);
-    await saveQueueFor(user, [...all, item]);
-    await updateCachedRows(user, item);
+    let synced = false;
+    if (navigator.onLine) {
+      try {
+        await execute(item);
+        synced = true;
+      } catch (error) {
+        if (isPermanentQueueError(error)) throw error;
+      }
+    }
+    if (!synced) {
+      const all = await readQueueFor(user);
+      await saveQueueFor(user, [...all, item]);
+    }
+    try {
+      await updateCachedRows(user, item);
+    } catch (error) {
+      console.error("Yerel kayıt önbelleği güncellenemedi", error);
+    }
     if (document.documentElement.dataset.nativeShell === "true") void import("@/lib/native/androidBridge").then(({ triggerHaptic }) => triggerHaptic("success"));
-    window.dispatchEvent(new Event("saha-queue"));
+    return { synced };
   });
   queueChain = result.catch(() => {});
-  await result;
-  if (navigator.onLine) void flushQueue();
+  const outcome = await result;
+  if (outcome.synced) {
+    window.dispatchEvent(new CustomEvent("saha-synced", { detail: [table] }));
+  } else {
+    window.dispatchEvent(new Event("saha-queue"));
+    if (navigator.onLine) void flushQueue();
+  }
+  return outcome;
 }
 async function readFailedQueueFor(user: string) {
   const saved = await get<unknown>(`failed-queue:${user}`);
