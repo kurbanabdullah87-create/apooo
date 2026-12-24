@@ -88,7 +88,16 @@ function AuthCallback() {
     await navigate({ to: "/panel", replace: true });
   }
 
-  if (checking) return <main className="grid min-h-dvh place-items-center p-6"><div className="flex items-center gap-3 text-muted-foreground"><Loader2 className="size-5 animate-spin"/>Giriş güvenli şekilde doğrulanıyor…</div></main>;
+  if (checking) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-background p-6 text-foreground">
+        <div role="status" className="flex items-center gap-3 text-muted-foreground">
+          <Loader2 aria-hidden="true" className="size-5 shrink-0 motion-safe:animate-spin" />
+          Giriş güvenli şekilde doğrulanıyor…
+        </div>
+      </main>
+    );
+  }
 
   return <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8"><section className="w-full max-w-md rounded-3xl border bg-card p-6 shadow-xl sm:p-8">
     <div className="mb-7 flex items-center gap-3"><img src={appLogo} alt={`${APP_NAME} logosu`} className="size-12 rounded-2xl object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/><div><h1 className="text-xl font-bold">{APP_NAME} hesabını tamamla</h1><p className="text-sm text-muted-foreground">Bir kez adını ve soyadını ekle.</p></div></div>

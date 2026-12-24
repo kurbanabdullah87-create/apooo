@@ -10,7 +10,17 @@ import { clear as clearIdb } from "idb-keyval";
 import { clearBankKeyCache } from "@/lib/bank";
 export function DeviceLock({ user }: { user: string }) {
   const clearSession = async () => { clearClientStorage(); clearBankKeyCache(user); await Promise.allSettled([clearIdb()]); };
-  const [locked, setLocked] = useState(false);
+  const [locked, setLocked] = useState(() => {
+    try {
+      return Boolean(
+        localStorage.getItem("saha-lock:" + user) ||
+        localStorage.getItem("saha-pattern:" + user) ||
+        localStorage.getItem("saha-biometric:" + user),
+      );
+    } catch {
+      return false;
+    }
+  });
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [bio, setBio] = useState(false);

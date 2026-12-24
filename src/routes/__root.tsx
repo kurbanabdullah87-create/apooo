@@ -229,7 +229,10 @@ function RootComponent() {
       if (!identityChanged && event !== "SIGNED_OUT") return;
       clearQueriesForIdentityChange(queryClient, currentUserId, nextUserId, event);
       currentUserId = nextUserId;
-      if (!shouldRefreshRouterAfterAuthChange(event, identityChanged, router.state.location.pathname)) return;
+      const pathname = router.state.location.pathname;
+      if (event === "SIGNED_IN" && pathname === "/auth/callback") return;
+      if (event === "SIGNED_IN" && nextUserId && !pathname.startsWith("/auth")) return;
+      if (!shouldRefreshRouterAfterAuthChange(event, identityChanged, pathname)) return;
       window.clearTimeout(invalidateTimer);
       invalidateTimer = window.setTimeout(() => {
         void router.invalidate();

@@ -1,4 +1,4 @@
-import { del, get, set } from "idb-keyval";
+import { del, get, set, setMany } from "idb-keyval";
 import type { ZodType } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -140,6 +140,36 @@ export async function cachedRead<T>(
     return [] as unknown as T;
   }
 }
+class QueueRequestError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+  }
+}
+
+function isPermanentQueueError(error: unknown) {
+  if (!navigator.onLine || !(error instanceof QueueRequestError)) return false;
+  const { status, code, message } = error;
+  if (
+    status === 0 || status === 408 || status === 429 || status >= 500 ||
+    /^(?:PGRST30[1-3]|bad_jwt|session_(?:not_found|expired)|refresh_token_.+)$/.test(code ?? "") ||
+    /abort|time.?out|timed out|failed to fetch|network error|\bjwt\b|(?:refresh|access)[_ -]token|session.*(?:expired|missing)|oturum.*yenile/i.test(message)
+  ) return false;
+  return (status >= 400 && status < 500) || /^23[A-Z0-9]{3}$/.test(code ?? "") || code === "42501";
+}
+
+const queueErrorToasts = new Map<string, number>();
+function reportQueueError(error: unknown) {
+  console.error("Bekleyen kayıt gönderilemedi", error);
+  const message = error instanceof Error ? error.message : String(error);
+  const now = Date.now();
+  for (const [reason, shownAt] of queueErrorToasts) {
+    if (now - shownAt >= 30_000) queueErrorToasts.delete(reason);
+  }
+  if (queueErrorToasts.has(message)) return;
+  queueErrorToasts.set(message, now);
+  toast.error(`Bekleyen kayıtlar gönderilemedi: ${Array.from(message).slice(0, 80).join("")}`);
+}
+
 async function execute(p: Pending) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 12_000);
@@ -155,9 +185,9 @@ async function execute(p: Pending) {
               .select("id")
               .abortSignal(controller.signal)
           : await db.upsert(p.row as never, { onConflict: "id" }).select("id").abortSignal(controller.signal);
-    if (r.error) throw new Error(r.error.message);
+    if (r.error) throw new QueueRequestError(r.error.message, r.status, r.error.code);
     if (p.action !== "delete" && !r.data?.length)
-      throw new Error("Kayıt güncellenemedi; erişiminizi kontrol edin.");
+      throw new QueueRequestError("Kayıt güncellenemedi; erişiminizi kontrol edin.", 403, "42501");
   } finally {
     window.clearTimeout(timeout);
   }
@@ -208,29 +238,58 @@ export async function persistWrite(
   await result;
   if (navigator.onLine) void flushQueue();
 }
+async function readFailedQueueFor(user: string) {
+  const saved = await get<unknown>(`failed-queue:${user}`);
+  if (saved === undefined) return [];
+  const items = await decryptUserCache<Pending[]>(user, saved);
+  if (!Array.isArray(items)) throw new Error("Karantinadaki kayıtlar okunamadı.");
+  return items;
+}
+
 export async function flushQueue() {
   if (!navigator.onLine) return;
   if (flushing) { flushRequested = true; return; }
   flushing = true;
+  const syncedTables = new Set<string>();
+  let quarantined = false;
   try {
     const user = await userId();
     await queueChain;
     const pending = await readQueueFor(user);
     for (const item of pending) {
-      await execute(item);
+      let permanentFailure = false;
+      try {
+        await execute(item);
+      } catch (error) {
+        reportQueueError(error);
+        if (!isPermanentQueueError(error)) break;
+        permanentFailure = true;
+      }
       const change = queueChain.then(async () => {
         const current = await readQueueFor(user);
-        await saveQueueFor(user, current.filter((p) => p.id !== item.id));
+        const remaining = current.filter((p) => p.id !== item.id);
+        if (!permanentFailure) {
+          await saveQueueFor(user, remaining);
+          return;
+        }
+        const failed = await readFailedQueueFor(user);
+        await setMany([
+          [`failed-queue:${user}`, await encryptUserCache(user, [...failed, item])],
+          [`saha-queue:${user}`, await encryptUserCache(user, remaining)],
+        ]);
       });
       queueChain = change.catch(() => {});
       await change;
-    }
-    if (pending.length > 0) {
-      window.dispatchEvent(new CustomEvent("saha-synced", { detail: [...new Set(pending.map((item) => item.table))] }));
+      if (permanentFailure) quarantined = true;
+      else syncedTables.add(item.table);
     }
   } catch (e) {
-    toast.error("Bekleyen kayıtlar gönderilemedi; kayıtlar cihazda korunuyor.");
+    reportQueueError(e);
   } finally {
+    if (quarantined) window.dispatchEvent(new Event("saha-queue"));
+    if (syncedTables.size > 0) {
+      window.dispatchEvent(new CustomEvent("saha-synced", { detail: [...syncedTables] }));
+    }
     flushing = false;
     if (flushRequested && navigator.onLine) {
       flushRequested = false;
@@ -241,4 +300,8 @@ export async function flushQueue() {
 export async function pendingCount() {
   const user = await userId();
   return (await readQueueFor(user)).length;
+}
+
+export async function failedCount() {
+  return (await readFailedQueueFor(await userId())).length;
 }
