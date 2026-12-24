@@ -372,13 +372,37 @@ function Panel() {
 
   return (
     <div className={`dashboard-enter dashboard-studio mx-auto max-w-7xl space-y-4 pb-6 sm:space-y-6 sm:pb-8 ${focusMode ? "dashboard-focus" : ""}`}>
-      <header className="rounded-2xl border bg-card p-4 sm:p-6" aria-label="Bugün">
-        <p className="workshop-label text-muted-foreground">Bugün · {new Date(today + "T12:00:00").toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" })}</p>
-        <h1 className="panel-daily-net mt-2 text-[44px] font-bold leading-none tabular-nums" aria-label="Bugünkü net tutar">
+      <header className="overview-intro">
+        <div className="overview-intro-content">
+          <p className="overview-date"><CalendarDays size={15} aria-hidden="true"/> {new Date(`${today}T12:00:00`).toLocaleDateString(getAppLocale(), { weekday: "long", day: "numeric", month: "long" })}</p>
+          <h1>{greeting}, çalışma alanınız</h1>
+          <p className="overview-description">Saha işlerinizi ve finansal durumunuzu tek ekrandan takip edin.</p>
+          <nav className="overview-actions" aria-label="Hızlı erişim">
+            <Link to="/atolye" search={{modul:0}}><Wrench size={16} aria-hidden="true"/> Saha atölyesi <ArrowUpRight size={15} aria-hidden="true"/></Link>
+            <Link to="/yapay-zeka"><MessageCircle size={16} aria-hidden="true"/> Asistan</Link>
+          </nav>
+        </div>
+        <svg className="overview-art" viewBox="0 0 420 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="overview-line" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#48c7b1" stopOpacity=".12"/><stop offset="1" stopColor="#a3f4dc" stopOpacity=".9"/></linearGradient>
+            <linearGradient id="overview-fill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#53cfb3" stopOpacity=".23"/><stop offset="1" stopColor="#53cfb3" stopOpacity="0"/></linearGradient>
+          </defs>
+          <g stroke="#8fe8d1" strokeOpacity=".12" strokeWidth="1">
+            {[40, 85, 130, 175, 220].map(y => <path key={y} d={`M0 ${y}H420`}/>)}
+            {[40, 90, 140, 190, 240, 290, 340, 390].map(x => <path key={x} d={`M${x} 0V220`}/>)}
+          </g>
+          <path d="M0 177 C30 176 38 145 67 151 S105 164 133 130 S175 139 201 105 S237 119 265 79 S302 92 330 57 S373 65 420 23 V220 H0Z" fill="url(#overview-fill)"/>
+          <path className="overview-trace" d="M0 177 C30 176 38 145 67 151 S105 164 133 130 S175 139 201 105 S237 119 265 79 S302 92 330 57 S373 65 420 23" fill="none" stroke="url(#overview-line)" strokeWidth="2.5" strokeLinecap="round" pathLength="1"/>
+          <circle cx="330" cy="57" r="5" fill="#a3f4dc"/><circle cx="330" cy="57" r="10" fill="none" stroke="#a3f4dc" strokeOpacity=".35"/>
+        </svg>
+      </header>
+      <section className="rounded-2xl border bg-card p-4 sm:p-6" aria-label="Bugün">
+        <p className="text-xs font-medium text-muted-foreground">Bugün · {new Date(today + "T12:00:00").toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" })}</p>
+        <h2 className="panel-daily-net mt-2 text-3xl font-bold leading-none tabular-nums" aria-label="Bugünkü net tutar">
           {dailyLoading ? <span className="shimmer-skeleton inline-block h-10 w-32 rounded" aria-label="Yükleniyor"/>
             : dailyProgress === null ? formatTL(todayFinance.netCashFlow)
             : <span aria-hidden="true"><AnimatedNumber value={formatTL(todayFinance.netCashFlow * dailyProgress)}/></span>}
-        </h1>
+        </h2>
         <div className="mt-4 grid grid-cols-2 gap-3 border-t pt-3 text-sm">
           <p className="text-muted-foreground">Gelir <strong className="ml-1 font-bold tabular-nums text-success">{formatTL(todayFinance.collected)}</strong></p>
           <p className="text-muted-foreground">Gider <strong className="ml-1 font-bold tabular-nums text-destructive">{formatTL(todayFinance.expenses + todayFinance.payrollPaid + todayFinance.advancesPaid)}</strong></p>
@@ -387,7 +411,7 @@ function Panel() {
           <Button asChild variant="outline" size="sm"><Link to="/atolye" search={{modul:0}}><Wrench aria-hidden="true"/>Saha atölyesi</Link></Button>
           <Button asChild variant="outline" size="sm"><Link to="/yapay-zeka"><MessageCircle aria-hidden="true"/>Asistan</Link></Button>
         </nav>
-      </header>
+      </section>
       {!focusMode && ![txs, exps, customers, jobs].some((query) => query.isLoading || query.isError) && (
         <section className="rounded-2xl border bg-card p-4" aria-label="Bugünün özeti">
           <h2 className="font-semibold">Bugünün özeti</h2>
@@ -406,7 +430,8 @@ function Panel() {
         <Link to="/borc" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Yaklaşan / geciken taksit</p><p className="num mt-1 text-lg font-semibold">{installments.isLoading ? "—" : briefing.dueInstallments}</p><p className="mt-0.5 text-xs text-muted-foreground">Önümüzdeki 3 gün ve vadesi geçmiş · taksitlere git</p></Link>
         <Link to="/isler" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Bekleyen işler</p><p className="num mt-1 text-lg font-semibold">{jobs.isLoading ? "—" : briefing.openJobs}</p><p className="mt-0.5 text-xs text-muted-foreground">Tamamlanmamış saha kaydı · işlere git</p></Link>
       </section>}
-      <section aria-labelledby="panel-finance-summary" className="dashboard-finance-hero relative overflow-hidden rounded-2xl border border-primary/20 bg-card p-3.5 sm:p-6">
+      <section aria-labelledby="panel-finance-summary" className="dashboard-finance-hero relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.08] p-3.5 sm:p-6">
+        <span aria-hidden="true" className="dashboard-ambient-glow pointer-events-none absolute -right-12 -top-16 -z-0 size-64 rounded-full" />
 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Finans özeti {kpiLive && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 tracking-normal text-emerald-700 dark:text-emerald-300"><span className="size-1.5 rounded-full bg-emerald-500"/>Canlı</span>}{syncingNow ? <Cloud aria-label="Kayıtlar eşitleniyor" className="size-3.5 animate-bounce text-primary"/> : syncedNow && <Check aria-label="Kayıtlar eşitlendi" className="size-3.5 text-emerald-500"/>}</p><h1 id="panel-finance-summary" className="mt-1 text-xl font-bold sm:text-2xl">Döneminin finans görünümü</h1><p className="mt-1 text-xs text-muted-foreground">{financeBounds.from === financeBounds.to ? financeBounds.from : `${financeBounds.from} – ${financeBounds.to}`} · kayıtlı operasyon verileri</p></div>

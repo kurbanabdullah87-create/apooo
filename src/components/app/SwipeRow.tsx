@@ -59,6 +59,7 @@ export function SwipeRow({ children, onDelete, onComplete, onEdit, onDefer, clas
           else if (dx > THRESHOLD && onComplete) onComplete();
           if (!exiting) setDx(0);
         }}
+        onTouchCancel={() => { start.current = null; horizontal.current = false; setDx(0); }}
       >
         {children}
       </div>

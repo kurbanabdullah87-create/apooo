@@ -78,9 +78,27 @@ export function MediaTools({
     setBusy(true);
     try {
       const path = `${me.data.profile.team_id}/${record.id}/${key}-${crypto.randomUUID()}`;
+      let prepared = blob;
+      if (blob.type === "image/jpeg" && typeof createImageBitmap === "function") {
+        try {
+          const image = await createImageBitmap(blob);
+          try {
+            const scale = Math.min(1, 2400 / Math.max(image.width, image.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(image.width * scale));
+            canvas.height = Math.max(1, Math.round(image.height * scale));
+            const context = canvas.getContext("2d");
+            if (context) {
+              context.drawImage(image, 0, 0, canvas.width, canvas.height);
+              const smaller = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+              if (smaller && smaller.size < blob.size) prepared = smaller;
+            }
+          } finally { image.close(); }
+        } catch { /* Keep the original when decoding fails. */ }
+      }
       const { error } = await supabase.storage
         .from("saha-media")
-        .upload(path, blob, { contentType: blob.type });
+        .upload(path, prepared, { contentType: prepared.type });
       if (error) throw error;
       await onSave({ ...record.payload, [key]: path });
       setSign(false);

@@ -9,8 +9,8 @@ import { navigateApp } from "@/lib/app-navigation";
 type CustomerHit = { id: string; name: string; phone: string | null };
 type FinanceHit = { id: string; description: string | null; amount: number; occurred_on: string; customer_id?: string | null; kind?: string };
 type RecordHit = { id: string; payload: Record<string, unknown> };
-type Results = { customers: CustomerHit[]; transactions: FinanceHit[]; expenses: FinanceHit[]; jobs: RecordHit[]; equipment: RecordHit[] };
-const EMPTY: Results = { customers: [], transactions: [], expenses: [], jobs: [], equipment: [] };
+type Results = { customers: CustomerHit[]; transactions: FinanceHit[]; expenses: FinanceHit[]; jobs: RecordHit[]; equipment: RecordHit[]; offers: RecordHit[] };
+const EMPTY: Results = { customers: [], transactions: [], expenses: [], jobs: [], equipment: [], offers: [] };
 const safeTerm = (value: string) => value.replace(/[%,_().*\\"',]/g, " ").replace(/\s+/g, " ").trim().slice(0, 64);
 
 export function GlobalSearch({ open, initialQuery = "", onOpenChange, onPick }: { open: boolean; initialQuery?: string; onOpenChange: (open: boolean) => void; onPick: (customerId: string) => void }) {
@@ -39,8 +39,8 @@ function SearchResults({ query, recent, onRecent, onClose, onPick }: { query: st
   const profile = useBusinessProfile();
   const [results, setResults] = useState<Results>(EMPTY);
   const [loading, setLoading] = useState(false);
-  const match = /^(müşteri|musteri|iş|is|ekipman|işlem|gider):\s*/i.exec(query.trim());
-  const category = match?.[1]?.toLocaleLowerCase("tr-TR") ?? "müşteri";
+  const match = /^(müşteri|musteri|iş|is|teklif|ekipman|işlem|gider):\s*/i.exec(query.trim());
+  const category = match?.[1]?.toLocaleLowerCase("tr-TR") ?? "genel";
   const term = safeTerm(match ? query.trim().slice(match[0].length) : query);
   useEffect(() => {
     if (term.length < 2 || (profile.isUsta && (!profile.activeProfileId || profile.loading))) { setResults(EMPTY); setLoading(false); return; }
@@ -54,11 +54,27 @@ function SearchResults({ query, recent, onRecent, onClose, onPick }: { query: st
         let expenseQuery = supabase.from("expenses").select("id,description,amount,occurred_on").ilike("description", pattern).order("occurred_on", { ascending: false }).limit(20);
         let jobQuery = supabase.from("work_records").select("id,payload").eq("kind", "job").filter("payload->>title", "ilike", pattern).order("created_at", { ascending: false }).limit(20);
         let equipmentQuery = supabase.from("work_records").select("id,payload").eq("kind", "equipment").filter("payload->>name", "ilike", pattern).order("created_at", { ascending: false }).limit(20);
+        let offerQuery = supabase.from("work_records").select("id,payload").eq("kind", "offer").filter("payload->>title", "ilike", pattern).order("created_at", { ascending: false }).limit(20);
         if (profile.isUsta && profile.activeProfileId) {
           txQuery = txQuery.eq("profile_id", profile.activeProfileId);
           expenseQuery = expenseQuery.eq("profile_id", profile.activeProfileId);
           jobQuery = jobQuery.eq("profile_id", profile.activeProfileId);
           equipmentQuery = equipmentQuery.eq("profile_id", profile.activeProfileId);
+          offerQuery = offerQuery.eq("profile_id", profile.activeProfileId);
+        }
+        if (category === "genel") {
+          const [customers, jobs, offers] = await Promise.all([customerQuery.abortSignal(controller.signal), jobQuery.abortSignal(controller.signal), offerQuery.abortSignal(controller.signal)]);
+          if (controller.signal.aborted) return;
+          if (customers.error || jobs.error || offers.error) throw customers.error || jobs.error || offers.error;
+          setResults({ ...EMPTY, customers: customers.data ?? [], jobs: (jobs.data as unknown as RecordHit[]) ?? [], offers: (offers.data as unknown as RecordHit[]) ?? [] });
+          return;
+        }
+        if (category === "teklif") {
+          const offers = await offerQuery.abortSignal(controller.signal);
+          if (controller.signal.aborted) return;
+          if (offers.error) throw offers.error;
+          setResults({ ...EMPTY, offers: (offers.data as unknown as RecordHit[]) ?? [] });
+          return;
         }
         const response = category === "müşteri" || category === "musteri" ? await customerQuery.abortSignal(controller.signal)
           : category === "iş" || category === "is" ? await jobQuery.abortSignal(controller.signal)
@@ -68,6 +84,7 @@ function SearchResults({ query, recent, onRecent, onClose, onPick }: { query: st
         if (controller.signal.aborted) return;
         if (response.error) throw response.error;
         setResults({
+          ...EMPTY,
           customers: category === "müşteri" || category === "musteri" ? (response.data as CustomerHit[] | null) ?? [] : [],
           transactions: category === "işlem" ? ((response.data as Array<Omit<FinanceHit, "amount"> & { amount: number | string }> | null) ?? []).map((r) => ({ ...r, amount: Number(r.amount) })) : [],
           expenses: category === "gider" ? ((response.data as Array<Omit<FinanceHit, "amount"> & { amount: number | string }> | null) ?? []).map((r) => ({ ...r, amount: Number(r.amount) })) : [],
@@ -84,10 +101,11 @@ function SearchResults({ query, recent, onRecent, onClose, onPick }: { query: st
   const section = (title: string, items: React.ReactNode) => items ? <section className="p-2"><h3 className="px-3 py-1.5 text-xs font-semibold text-muted-foreground">{title}</h3><div className="space-y-1">{items}</div></section> : null;
   const button = (key: string, label: React.ReactNode, action: () => void) => <button type="button" key={key} onClick={action} className="app-search-result flex min-h-11 w-full items-center rounded-lg px-3 py-2 text-left text-sm hover:bg-accent">{label}</button>;
   if (term.length < 2) return <div className="space-y-3 p-4">{recent.length > 0 && <><p className="text-xs font-semibold text-muted-foreground">Son aramalar</p><div className="flex flex-wrap gap-2">{recent.map((item) => <button type="button" key={item} onClick={() => onRecent(item)} className="rounded-full border px-3 py-1.5 text-xs transition hover:-translate-y-px hover:border-primary/50 hover:bg-primary/5">{item}</button>)}</div></>}<p className="py-2 text-center text-sm text-muted-foreground">Aramak için en az 2 karakter yazın.</p></div>;
-  if (loading && !results.customers.length && !results.transactions.length && !results.expenses.length && !results.jobs.length && !results.equipment.length) return <p className="px-3 py-5 text-center text-sm text-muted-foreground">Aranıyor…</p>;
+  if (loading && !results.customers.length && !results.transactions.length && !results.expenses.length && !results.jobs.length && !results.equipment.length && !results.offers.length) return <p className="px-3 py-5 text-center text-sm text-muted-foreground">Aranıyor…</p>;
   return <div className="max-h-[min(65dvh,32rem)] overflow-y-auto p-2">
-    {!results.customers.length && !results.transactions.length && !results.expenses.length && !results.jobs.length && !results.equipment.length && <div className="px-3 py-5 text-center"><p className="text-sm text-muted-foreground">{loading ? "Aranıyor…" : "Sonuç yok"}</p>{!loading && <button type="button" onClick={() => { onClose(); window.dispatchEvent(new Event("saha-open-quick-add")); }} className="mt-3 rounded-xl border border-primary/30 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5">Yeni kayıt oluştur</button>}</div>}
+    {!results.customers.length && !results.transactions.length && !results.expenses.length && !results.jobs.length && !results.equipment.length && !results.offers.length && <div className="px-3 py-5 text-center"><p className="text-sm text-muted-foreground">{loading ? "Aranıyor…" : "Sonuç yok"}</p>{!loading && <button type="button" onClick={() => { onClose(); window.dispatchEvent(new Event("saha-open-quick-add")); }} className="mt-3 rounded-xl border border-primary/30 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5">Yeni kayıt oluştur</button>}</div>}
     {section("Müşteriler", results.customers.map((c) => button(c.id, <><SearchHighlight text={c.name} term={term} /><span className="ml-auto text-xs text-muted-foreground">{c.phone}</span></>, () => { onClose(); onPick(c.id); })))}
+    {section("Teklifler", results.offers.map((r) => button(r.id, <SearchHighlight text={String(r.payload.title ?? "Teklif")} term={term} />, () => go("/teklif"))))}
     {section("İşler", results.jobs.map((r) => button(r.id, <SearchHighlight text={String(r.payload.title ?? "İş")} term={term} />, () => go("/isler"))))}
     {section("Ekipman", results.equipment.map((r) => button(r.id, <SearchHighlight text={String(r.payload.name ?? "Ekipman")} term={term} />, () => go("/ekipman"))))}
     {section("İşlemler", results.transactions.map((r) => button(r.id, <><SearchHighlight text={r.description || (r.kind === "debt" ? "Borç" : "Tahsilat")} term={term} /><span className="num ml-auto">{formatTL(r.amount)}</span></>, () => r.customer_id ? (onClose(), onPick(r.customer_id)) : go("/borc"))))}

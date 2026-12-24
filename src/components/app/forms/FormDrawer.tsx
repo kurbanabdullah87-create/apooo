@@ -1,8 +1,10 @@
 import { FieldShortcuts } from "@/core/FieldShortcuts";
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/language";
+import { useFormDraft } from "@/lib/form-draft";
 
 export function FormDrawer({
   open,
@@ -31,13 +33,52 @@ export function FormDrawer({
 }) {
   const { t } = useLanguage();
   const formRef = useRef<HTMLFormElement>(null);
+  const draft = useFormDraft(open, title, formRef);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const dirty = useRef(false);
+  const closeRef = useRef<() => void>(() => {});
+  closeRef.current = () => {
+    if (!busy && (!dirty.current || window.confirm("Kaydedilmemiş değişiklikler var. Pencereyi kapatmak istiyor musunuz?"))) {
+      draft.keepDraft();
+      dirty.current = false;
+      onOpenChange(false);
+    }
+  };
+  useEffect(() => { if (!open) dirty.current = false; }, [open]);
+  useEffect(() => {
+    if (!open || presentation !== "modal") return;
+    const viewport = window.visualViewport;
+    const resize = () => {
+      const node = backdropRef.current;
+      if (!node || !viewport) return;
+      node.style.setProperty("--form-viewport-height", viewport.height + "px");
+      node.style.setProperty("--form-viewport-top", viewport.offsetTop + "px");
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && formRef.current?.contains(active)) active.scrollIntoView?.({ block: "nearest" });
+    };
+    resize();
+    viewport?.addEventListener("resize", resize);
+    viewport?.addEventListener("scroll", resize);
+    let disposed = false;
+    let removeBack: (() => void) | undefined;
+    if (Capacitor.isNativePlatform()) {
+      void import("@capacitor/app").then(({ App }) => App.addListener("backButton", () => closeRef.current()))
+        .then((handle) => { if (disposed) void handle.remove(); else removeBack = () => void handle.remove(); });
+    }
+    return () => {
+      disposed = true;
+      removeBack?.();
+      viewport?.removeEventListener("resize", resize);
+      viewport?.removeEventListener("scroll", resize);
+    };
+  }, [open, presentation]);
   const titleId = useId();
   const [field, setField] = useState<HTMLInputElement | null>(null);
   const drag = useRef<{ start: number; pointer: number } | null>(null);
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && !busy) {
       event.preventDefault();
-      onOpenChange(false);
+      closeRef.current();
     }
   };
 
@@ -50,6 +91,8 @@ export function FormDrawer({
       )}
       {open && (
         <div
+          ref={backdropRef}
+          style={presentation === "modal" ? { top: "var(--form-viewport-top, 0px)", bottom: "auto", height: "var(--form-viewport-height, 100dvh)" } : undefined}
           className={
             presentation === "page"
               ? "mx-auto w-full max-w-3xl"
@@ -57,7 +100,7 @@ export function FormDrawer({
           }
           onClick={(event) => {
             if (presentation === "modal" && event.target === event.currentTarget && !busy)
-              onOpenChange(false);
+              closeRef.current();
           }}
           onKeyDown={handleKeyDown}
         >
@@ -90,7 +133,7 @@ export function FormDrawer({
                     e.clientY - drag.current.start > 100 &&
                     !busy
                   )
-                    onOpenChange(false);
+                    closeRef.current();
                   drag.current = null;
                 }}
               >
@@ -101,11 +144,12 @@ export function FormDrawer({
               <h2 id={titleId} className="text-lg font-semibold leading-none tracking-tight">
                 {title}
               </h2>
+              {draft.available && <Button type="button" variant="outline" size="sm" onClick={draft.restore}>Taslağı aç</Button>}
               <button
                 type="button"
                 aria-label={t("Kapat")}
                 disabled={busy}
-                onClick={() => onOpenChange(false)}
+                onClick={() => closeRef.current()}
                 className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 <span aria-hidden="true">×</span>
@@ -114,12 +158,15 @@ export function FormDrawer({
             <form
               ref={formRef}
               className="modal-scroll-area min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4 pt-2"
+              onChangeCapture={() => { dirty.current = true; draft.record(); }}
               onSubmit={(e) => {
                 e.preventDefault();
+                draft.markSubmitted();
                 onSubmit();
               }}
               onFocusCapture={(event) => {
                 const target = event.target;
+                if (target instanceof HTMLElement) requestAnimationFrame(() => target.scrollIntoView?.({ block: "nearest" }));
                 setField(
                   target instanceof HTMLInputElement &&
                     ["number", "date"].includes(target.type) &&

@@ -15,6 +15,7 @@ import { saveFile } from "@/lib/file-transfer";
 import { preparePdfText } from "@/lib/pdf-font";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { toast } from "sonner";
+import { useStructuredDraft } from "@/lib/form-draft";
 
 export const Route = createFileRoute("/_authenticated/teklif")({
   head: () => pageHead("Teklif ve Proforma", "Teklif oluşturun, paylaşın ve işe dönüştürün."),
@@ -63,6 +64,10 @@ function OffersPage() {
   const [lines, setLines] = useState<(OfferLine & { kind: "service" | "material" })[]>([
     emptyLine(),
   ]);
+  const draftValue = useMemo(() => ({ title, customer, validUntil, vatRate, discount, lines }), [title, customer, validUntil, vatRate, discount, lines]);
+  const draft = useStructuredDraft(true, "Teklif", draftValue, (value) => {
+    setTitle(value.title); setCustomer(value.customer); setValidUntil(value.validUntil); setVatRate(value.vatRate); setDiscount(value.discount); setLines(value.lines);
+  });
   const totals = useMemo(
     () => calculateOffer(lines, Number(vatRate) || 0, Number(discount) || 0),
     [lines, vatRate, discount],
@@ -106,6 +111,7 @@ function OffersPage() {
         created_on: todayISO(),
       },
     });
+    draft.clear();
     setTitle("");
     setCustomer("");
     setLines([emptyLine()]);
@@ -276,8 +282,11 @@ function OffersPage() {
       </header>
       <form
         onSubmit={(event) => void submit(event)}
+        onChangeCapture={draft.touch}
+        onClickCapture={(event) => { if ((event.target as HTMLElement).closest('button[type="button"]')) draft.touch(); }}
         className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6"
       >
+        {draft.available && <Button type="button" variant="outline" onClick={draft.restore}>Taslağı aç</Button>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="offer-title">{t("Teklif başlığı")}</Label>

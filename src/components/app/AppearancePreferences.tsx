@@ -55,7 +55,7 @@ export function AppearancePreferences({ theme, onThemeChange }: {
         </select>
       </label>
       <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
-        Okunabilir yazı
+        Büyük ve okunabilir yazı
         <input
           type="checkbox"
           checked={readable}

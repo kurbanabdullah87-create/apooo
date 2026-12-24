@@ -4,7 +4,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTemplates } from "@/lib/data";
-import { fillTemplate, openWhatsApp, smsLink } from "@/lib/templates";
+import { fillTemplate, openWhatsApp, smsLink, smsMetrics, smsAscii } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
 export function MessageSheet({
@@ -22,12 +22,18 @@ export function MessageSheet({
   const [selected, setSelected] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
+  const [ascii, setAscii] = useState(false);
+  const outgoing = ascii ? smsAscii(text) : text;
+  const metrics = smsMetrics(outgoing);
+  const unresolved = /\[[^\]]+\]/.test(outgoing);
+  const confirmFields = () => !unresolved || window.confirm("Doldurulmamış alanlar var. Yine de göndermek istiyor musunuz?");
 
   useEffect(() => {
     if (!open) {
       setSelected(null);
       setText("");
       setCopied(false);
+      setAscii(false);
     }
   }, [open]);
 
@@ -53,15 +59,16 @@ export function MessageSheet({
             ))}
           </div>
           <Textarea rows={6} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Bir şablon seçin veya yazın" aria-describedby="message-length" />
-          <p id="message-length" className="-mt-3 text-right text-[10px] text-muted-foreground">{text.length}/4000</p>
-          {text && <div className="message-preview rounded-2xl border bg-secondary/45 p-3"><p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Mesaj önizlemesi</p><p className="whitespace-pre-wrap text-sm leading-6">{text}</p><Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => void navigator.clipboard.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }).catch(() => setCopied(false))}>{copied ? <Check className="copy-morph"/> : <Copy/>}{copied ? "Kopyalandı" : "Mesajı kopyala"}</Button></div>}
+          <p id="message-length" className="-mt-3 text-right text-[10px] text-muted-foreground">{metrics.characters} karakter · {metrics.segments} SMS · {metrics.encoding}</p>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ascii} onChange={(event) => setAscii(event.target.checked)} /> Türkçe karaktersiz gönder</label>
+          {text && <div className="message-preview rounded-2xl border bg-secondary/45 p-3"><p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Mesaj önizlemesi</p><p className="whitespace-pre-wrap text-sm leading-6">{outgoing}</p><Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => void navigator.clipboard.writeText(outgoing).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }).catch(() => setCopied(false))}>{copied ? <Check className="copy-morph"/> : <Copy/>}{copied ? "Kopyalandı" : "Mesajı kopyala"}</Button></div>}
           <p className="text-xs text-muted-foreground">Köşeli parantezde kalan alanları göndermeden önce düzenleyin.</p>
           <div className="grid grid-cols-2 gap-3">
-            <Button className="h-12" disabled={!text} onClick={() => openWhatsApp(phone, text)}>
+            <Button className="h-12" disabled={!text} onClick={() => { if (confirmFields()) openWhatsApp(phone, outgoing); }}>
               <MessageCircle /> WhatsApp
             </Button>
             <Button asChild variant="secondary" className="h-12" disabled={!text}>
-              <a href={smsLink(phone, text)}>
+              <a href={smsLink(phone, outgoing)} onClick={(event) => { if (!outgoing || !confirmFields()) event.preventDefault(); }}>
                 <MessageSquare /> SMS
               </a>
             </Button>

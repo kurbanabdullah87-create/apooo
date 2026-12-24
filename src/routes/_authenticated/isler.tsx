@@ -9,9 +9,8 @@ import { DailyClose } from "@/components/app/LocalDataStatus";
 import { RecurringJob } from "@/components/app/RecurringJob";
 import { PauseReasonPanel } from "@/components/app/PauseReasonPanel";
 import { pausePayload, pauseSummary, resumePayload } from "@/lib/pause-log";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Plus, Play, Pause, Check, Copy, ChevronDown, Clock, Download, Search, X, CalendarCheck, Activity, Phone, MessageCircle, Share2, FileText, ClipboardCheck, LayoutGrid, LayoutList, MapPin, Star, Archive, ArchiveRestore, Bookmark, Tags } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -51,6 +50,8 @@ import { SwipeRow } from "@/components/app/SwipeRow";
 import { confirmPermissionPrimer } from "@/components/app/PermissionPrimer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { buildSafeCsv } from "@/lib/csv";
+
+const JobProfitChart = lazy(() => import("@/components/app/JobProfitChart").then((m) => ({ default: m.JobProfitChart })));
 
 export const Route = createFileRoute("/_authenticated/isler")({
   validateSearch: (search: Record<string, unknown>): { job?: string } =>
@@ -94,6 +95,7 @@ function Jobs() {
   const me = useMe();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(40);
   const [editing, setEditing] = useState<WorkRecord>();
   const [form, setForm] = useState<Payload>({});
   const [filter, setFilter] = useState("Tümü");
@@ -218,6 +220,14 @@ function Jobs() {
     setEditing(j);
     let lastCustomer = "";
     try { lastCustomer = localStorage.getItem(`saha-last-customer:${me.data?.id ?? ""}`) ?? ""; } catch { /* optional convenience preference */ }
+    let draft: Payload | undefined;
+    if (!j && !p && me.data?.id) {
+      try {
+        const raw = sessionStorage.getItem("saha.job-draft:" + me.data.id);
+        const saved: unknown = raw ? JSON.parse(raw) : null;
+        if (saved && typeof saved === "object" && !Array.isArray(saved) && window.confirm("Yarım kalan iş taslağını açmak ister misiniz?")) draft = saved as Payload;
+      } catch { /* Session storage is optional. */ }
+    }
     setForm(
       j
         ? { ...j.payload, checklist_draft: checklistFor(j.payload).map((item) => item.label).join("\n"), owner_id: j.owner_id }
@@ -233,10 +243,16 @@ function Jobs() {
             owner_id: me.data?.id,
             customer_id: lastCustomer || undefined,
             ...p,
+            ...draft,
           },
     );
     setOpen(true);
   }, [date, me.data?.id]);
+
+  useEffect(() => {
+    if (!open || editing || !me.data?.id) return;
+    try { sessionStorage.setItem("saha.job-draft:" + me.data.id, JSON.stringify(form)); } catch { /* Session storage is optional. */ }
+  }, [form, open, editing, me.data?.id]);
 
   useEffect(() => {
     const openJobForm = () => edit();
@@ -528,7 +544,12 @@ function Jobs() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">İşler</h1>
-        {me.data?.isUsta && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => edit(undefined, { status: "Teklif" })}><FileText className="size-4"/>Teklif hazırla</Button><Button type="button" onClick={() => edit()}><Plus/>İş ekle</Button></div>}
+        {me.data?.isUsta && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => edit(undefined, { status: "Teklif" })}><FileText className="size-4"/>Teklif hazırla</Button><Button type="button" variant="outline" disabled={!jobs.data?.some((j) => !j.payload.archived && !j.payload.trashed_at)} onClick={() => {
+          const last = jobs.data?.find((j) => !j.payload.archived && !j.payload.trashed_at);
+          if (!last) return;
+          const p = last.payload;
+          edit(undefined, { title: p.title, customer_id: p.customer_id, address: p.address, planned_hours: p.planned_hours, price: p.price, hourly_rate: p.hourly_rate, material_cost: p.material_cost, vat_rate: p.vat_rate, notes: p.notes, checklist_draft: checklistFor(p).map((item) => item.label).join("\n") });
+        }}><Copy className="size-4"/>Son işi kopyala</Button><Button type="button" onClick={() => edit()}><Plus/>İş ekle</Button></div>}
       </div>
 
       {me.data?.isUsta && <DailyClose jobs={jobs.data ?? []} />}
@@ -644,7 +665,7 @@ function Jobs() {
           <p className="text-center text-[11px] text-muted-foreground">Kartı başka kolona sürükleyin; klavye ve mobil kullanımında kart içindeki durum menüsünü kullanın.</p>
         </div>
       ) : (
-        rows.map((j, index) => {
+        <>{rows.slice(0, visibleLimit).map((j, index) => {
           const p = j.payload;
           if (p.trashed_at) return <article key={j.id} className="rounded-2xl border bg-card p-4">
             <strong>{String(p.title ?? "")}</strong>
@@ -799,7 +820,7 @@ function Jobs() {
                   {p.cancel_reason && <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-2 text-xs">İptal nedeni: {String(p.cancel_reason)}</p>}
                   {(() => { try { const history: unknown = JSON.parse(String(p.status_history_json ?? "[]")); return Array.isArray(history) && history.length > 0 ? <section className="rounded-xl border bg-background p-3"><h3 className="mb-2 text-sm font-semibold">Durum geçmişi</h3><ol className="space-y-1 text-xs text-muted-foreground">{history.slice(-8).reverse().map((entry, index) => { const item = entry as { from?: string; to?: string; at?: string }; return <li key={`${item.at ?? "history"}-${index}`}>{item.from} → {item.to} · {item.at ? new Date(item.at).toLocaleString(getAppLocale()) : ""}</li>; })}</ol></section> : null; } catch { return null; } })()}
                   {(() => { try { const history: unknown = JSON.parse(String(p.edit_history_json ?? "[]")); return Array.isArray(history) && history.length > 0 ? <details className="rounded-xl border bg-background p-3"><summary className="cursor-pointer text-sm font-semibold">Düzenleme geçmişi ({history.length})</summary><ol className="mt-2 space-y-2 text-xs text-muted-foreground">{history.slice(-8).reverse().map((entry, index) => { const item = entry as { at?: string; actor?: string; fields?: string[] }; return <li key={`${item.at ?? "edit"}-${index}`}>{item.at ? new Date(item.at).toLocaleString(getAppLocale()) : "Tarih yok"} · {item.fields?.join(", ")}{item.actor ? ` · kullanıcı ${item.actor.slice(0, 8)}` : ""}</li>; })}</ol></details> : null; } catch { return null; } })()}
-                  <section className="space-y-3 rounded-xl border bg-background p-3"><div><h3 className="text-sm font-semibold">İş kârlılık analizi</h3><p className="text-[11px] text-muted-foreground">KDV hariç gelir − kayıtlı malzeme − bu işe bağlı gider − atanmış çalışanın ortalama kayıtlı saat maliyeti − ortalama gider payı.</p></div><div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">{[["Gelir",netJobRevenue], ["Malzeme",materialCost], ["İşe bağlı gider",directExpense], ["İşçilik",laborCost], ["Gider payı",overheadShare], ["Net katkı",jobProfit]].map(([label,value])=><div key={String(label)} className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">{label}</p><p className={`num mt-1 font-semibold ${String(label)==="Net katkı" ? Number(value)<0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-300" : ""}`}>{formatTL(Number(value))}</p></div>)}</div><div className="flex items-center justify-between gap-2">{jobMargin == null ? <p className="text-xs text-muted-foreground">Kârlılık için iş fiyatı girilmelidir.</p> : <p className={`text-sm font-bold ${jobMargin<20?"text-destructive":"text-emerald-700 dark:text-emerald-300"}`}>Kâr marjı %{jobMargin.toFixed(1)}{jobMargin<20?" · Bu iş zarar riski taşıyor":""}</p>}</div><div className="h-40"><ResponsiveContainer width="100%" height="100%"><BarChart data={[{name:"Tutar", Gelir:netJobRevenue, Maliyet:totalJobCost, Net:Math.max(0,jobProfit)}]}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="name"/><YAxis width={45} tickFormatter={(value:number)=>value>=1000?`${Math.round(value/1000)}b`:String(value)}/><Tooltip formatter={(value:number)=>formatTL(value)}/><Bar dataKey="Gelir" fill="#10b981" radius={[5,5,0,0]}/><Bar dataKey="Maliyet" fill="#f43f5e" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div>{!hourlyLaborCost && !Number(p.estimated_labor_cost ?? 0) && <p className="text-[10px] text-amber-700 dark:text-amber-300">Bu çalışan için yevmiye maliyeti kaydı bulunamadı; işçilik maliyeti sıfır tahmin edildi. Eksik veride kâr olduğundan yüksek görünebilir.</p>}</section>
+                  <section className="space-y-3 rounded-xl border bg-background p-3"><div><h3 className="text-sm font-semibold">İş kârlılık analizi</h3><p className="text-[11px] text-muted-foreground">KDV hariç gelir − kayıtlı malzeme − bu işe bağlı gider − atanmış çalışanın ortalama kayıtlı saat maliyeti − ortalama gider payı.</p></div><div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">{[["Gelir",netJobRevenue], ["Malzeme",materialCost], ["İşe bağlı gider",directExpense], ["İşçilik",laborCost], ["Gider payı",overheadShare], ["Net katkı",jobProfit]].map(([label,value])=><div key={String(label)} className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">{label}</p><p className={`num mt-1 font-semibold ${String(label)==="Net katkı" ? Number(value)<0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-300" : ""}`}>{formatTL(Number(value))}</p></div>)}</div><div className="flex items-center justify-between gap-2">{jobMargin == null ? <p className="text-xs text-muted-foreground">Kârlılık için iş fiyatı girilmelidir.</p> : <p className={`text-sm font-bold ${jobMargin<20?"text-destructive":"text-emerald-700 dark:text-emerald-300"}`}>Kâr marjı %{jobMargin.toFixed(1)}{jobMargin<20?" · Bu iş zarar riski taşıyor":""}</p>}</div><div className="h-40"><Suspense fallback={<div className="h-full rounded bg-muted" aria-label="Grafik yükleniyor"/>}><JobProfitChart revenue={netJobRevenue} cost={totalJobCost} profit={jobProfit}/></Suspense></div>{!hourlyLaborCost && !Number(p.estimated_labor_cost ?? 0) && <p className="text-[10px] text-amber-700 dark:text-amber-300">Bu çalışan için yevmiye maliyeti kaydı bulunamadı; işçilik maliyeti sıfır tahmin edildi. Eksik veride kâr olduğundan yüksek görünebilir.</p>}</section>
                   {checklistFor(p).length > 0 && <section className="space-y-2 rounded-xl border bg-background p-3"><h3 className="flex items-center gap-2 text-sm font-semibold"><ClipboardCheck className="size-4 text-primary"/>İş kontrol listesi</h3>{checklistFor(p).map((item, itemIndex) => <label key={`${j.id}-${itemIndex}`} className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={item.done} disabled={!me.data?.isUsta || Boolean(p.billed)} onChange={(event) => { const updated = checklistFor(p).map((task, index) => index === itemIndex ? { ...task, done: event.target.checked } : task); void change(j, { ...p, checklist_json: JSON.stringify(updated) }); }}/><span className={`checklist-label ${item.done ? "is-checked text-muted-foreground" : ""}`}>{item.label}</span></label>)}{p.checklist_required === true && checklistFor(p).some((item) => !item.done) && <p className="text-xs text-amber-700 dark:text-amber-300">Bütün adımlar işaretlenmeden iş kapatılamaz.</p>}</section>}
                   {me.data?.isUsta && (
                     <>
@@ -863,7 +884,7 @@ function Jobs() {
             </article>
             </SwipeRow>
           );
-        })
+        })}{rows.length > visibleLimit && <Button type="button" variant="outline" className="w-full" onClick={() => setVisibleLimit((limit) => limit + 40)}>Daha fazla göster</Button>}</>
       )}
       <FormDrawer
         open={open}
@@ -892,7 +913,10 @@ function Jobs() {
           if (editing) {
             void change(editing, finalPayload, String(owner_id ?? editing.owner_id)).then(() => setOpen(false)).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "İş kaydedilemedi."));
           } else {
-            save.mutate({ owner_id: String(owner_id ?? me.data?.id), payload: finalPayload }, { onSuccess: () => setOpen(false) });
+            save.mutate({ owner_id: String(owner_id ?? me.data?.id), payload: finalPayload }, { onSuccess: () => {
+              try { if (me.data?.id) sessionStorage.removeItem("saha.job-draft:" + me.data.id); } catch { /* Session storage is optional. */ }
+              setOpen(false);
+            } });
           }
         }}
       >

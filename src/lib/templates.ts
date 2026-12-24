@@ -77,3 +77,17 @@ export function openWhatsApp(phone: string, text: string) {
 export function smsLink(phone: string, text: string) {
   return `sms:+${normalizePhone(phone).slice(0, 15)}?body=${encodeURIComponent(text.slice(0, MAX_MESSAGE_LENGTH))}`;
 }
+
+export function smsMetrics(text: string) {
+  const basic = new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));
+  const extended = new Set(Array.from("^{}\\[~]|€\u0060"));
+  const chars = Array.from(text);
+  const gsm = chars.every((char) => basic.has(char) || extended.has(char));
+  const units = gsm ? chars.reduce((sum, char) => sum + (extended.has(char) ? 2 : 1), 0) : text.length;
+  const single = gsm ? 160 : 70;
+  return { characters: chars.length, segments: units === 0 ? 0 : units <= single ? 1 : Math.ceil(units / (gsm ? 153 : 67)), encoding: gsm ? "GSM-7" : "Unicode" };
+}
+
+export function smsAscii(text: string) {
+  return text.replace(/ı/g, "i").replace(/İ/g, "I").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}

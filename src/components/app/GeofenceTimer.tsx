@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { coordsOf, distanceMeters, getPosition, type Coords } from "@/lib/geo";
 import type { WorkRecord } from "@/lib/work";
+import { PermissionDisclosure } from "./PermissionDisclosure";
 
 export function GeofenceTimer({ jobs, transition }: {
   jobs: WorkRecord[]; transition: (id: string, entering: boolean) => Promise<boolean>;
@@ -10,6 +11,7 @@ export function GeofenceTimer({ jobs, transition }: {
   const [id, setId] = useState(""); const [radius, setRadius] = useState(150);
   const [pin, setPin] = useState<Coords | null>(null); const [watching, setWatching] = useState(false);
   const [message, setMessage] = useState("");
+  const [locationAction, setLocationAction] = useState<"pin" | "watch" | null>(null);
   const inside = useRef<boolean | null>(null), autoStarted = useRef(false), busy = useRef(false);
   const callback = useRef(transition); callback.current = transition;
   const selected = jobs.find((job) => job.id === id);
@@ -55,9 +57,14 @@ export function GeofenceTimer({ jobs, transition }: {
       </select>
       <label className="text-xs">Yarıçap (metre)<Input type="number" min="50" max="5000" value={radius} disabled={watching} onChange={(e) => setRadius(Math.max(50, Math.min(5000, Number(e.target.value) || 50)))} /></label>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={!id || watching} onClick={() => void getPosition().then(setPin).catch(() => setMessage("Konum alınamadı."))}>Merkezi burada belirle</Button>
-        <Button disabled={!id || lat === undefined || lng === undefined} onClick={() => watching ? stop() : setWatching(true)}>{watching ? "Takibi durdur" : "Takibi başlat"}</Button>
+        <Button variant="outline" disabled={!id || watching} onClick={() => setLocationAction("pin")}>Merkezi burada belirle</Button>
+        <Button disabled={!id || lat === undefined || lng === undefined} onClick={() => watching ? stop() : setLocationAction("watch")}>{watching ? "Takibi durdur" : "Takibi başlat"}</Button>
       </div>
+      {locationAction && <PermissionDisclosure title="Konumla iş sayacı" description={locationAction === "watch" ? "Konum, bu ekran açıkken iş alanına giriş ve çıkışı algılayıp sayacı yönetmek için izlenir. Takibi istediğiniz zaman durdurabilirsiniz." : "Mevcut konumunuz seçilen iş alanının merkezini belirlemek için bir kez okunur."} onCancel={() => setLocationAction(null)} onAllow={() => {
+        const action = locationAction; setLocationAction(null);
+        if (action === "watch") setWatching(true);
+        else void getPosition().then(setPin).catch(() => setMessage("Konum alınamadı."));
+      }}/>}
       {message && <p role="status" className="text-xs">{message}</p>}
     </div>
   </details>;

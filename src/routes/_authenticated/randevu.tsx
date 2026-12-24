@@ -19,6 +19,7 @@ import { customerBalance, formatDate, todayISO, type Tx } from "@/lib/finance";
 import { useMembers } from "@/lib/job-fields";
 import { persistWrite } from "@/lib/offline";
 import { REMIND_OPTIONS, apptStart, askNotifyPermission, notifySupported } from "@/lib/reminders";
+import { findAppointmentConflict } from "@/lib/appointment-conflicts";
 import { openWhatsApp } from "@/lib/templates";
 import { appointmentReminderText } from "@/lib/statement";
 import { useTransactions } from "@/lib/data";
@@ -226,6 +227,10 @@ function Appointments() {
     const p = edit.payload;
     if (String(p.title ?? "").length > 500 || String(p.notes ?? "").length > 500) return void toast.error("Konu ve not en fazla 500 karakter olabilir");
     if (!norm(p.name)) return void toast.error("İsim gerekli");
+    const start = apptStart(p);
+    if (!Number.isFinite(start)) return void toast.error("Geçerli bir randevu tarihi ve saati seçin.");
+    const clash = findAppointmentConflict(recs.data ?? [], p, edit.id);
+    if (clash) return void toast.error(`Bu saat aralığında ${String(clash.payload.name)} ile randevu var.`);
     const hoursJson = String(profile?.working_hours_json ?? "");
     if (hoursJson) {
       try {
@@ -264,10 +269,6 @@ function Appointments() {
     const customerTxs = (transactions.data ?? []).filter((tx) => tx.customer_id === customer.id);
     const credit = true ? customerRestriction(customer, customerTxs) : null;
     if (credit?.blocked && !String(p.override_reason ?? "").trim()) return void toast.error("Cari kilitli. Tahsilat alın veya yönetici istisna gerekçesini yazın.");
-    const clash = (recs.data ?? []).find(
-      (r) => r.id !== edit.id && !r.payload.archived && r.payload.status === "Bekliyor" && r.payload.date === p.date && r.payload.time === p.time,
-    );
-    if (clash) toast.warning(`Aynı saatte ${String(clash.payload.name)} ile randevu var.`);
     save.mutate(appointment, { onSuccess: () => setEdit(null) });
   }
 

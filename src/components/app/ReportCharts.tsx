@@ -1,0 +1,11 @@
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatTL } from "@/lib/finance";
+export function ReportTrendChart({ rows }: { rows: unknown[] }) {
+  return <ResponsiveContainer width="100%" height="100%"><ComposedChart data={rows}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="name" tick={{fontSize:10}}/><YAxis yAxisId="money" tickFormatter={(value:number)=>value>=1000?`${Math.round(value/1000)}b`:String(value)} width={40}/><YAxis yAxisId="jobs" orientation="right" allowDecimals={false} width={28}/><Tooltip formatter={(value:number,name:string)=>name==="İş"?`${value} iş`:formatTL(value)}/><Area yAxisId="money" type="monotone" dataKey="income" name="Tahsilat" stroke="#10b981" fill="#10b981" fillOpacity={0.12}/><Area yAxisId="money" type="monotone" dataKey="expense" name="Gider" stroke="#f43f5e" fill="#f43f5e" fillOpacity={0.08}/><Line yAxisId="jobs" type="monotone" dataKey="jobs" name="İş" stroke="#38bdf8" strokeWidth={2}/></ComposedChart></ResponsiveContainer>;
+}
+export function ReportSeasonChart({ rows }: { rows: unknown[] }) {
+  return <ResponsiveContainer width="100%" height="100%"><BarChart data={rows}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="name" tick={{fontSize:10}}/><YAxis tickFormatter={(value:number)=>value>=1000?`${Math.round(value/1000)}b`:String(value)} width={40}/><Tooltip formatter={(value:number,name:string)=>name.includes("tahsilat")?formatTL(value):`${value} iş`}/><Bar dataKey="currentRevenue" name={`${new Date().getFullYear()} tahsilat`} fill="#10b981" radius={[5,5,0,0]}/><Bar dataKey="previousRevenue" name={`${new Date().getFullYear()-1} tahsilat`} fill="#38bdf8" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer>;
+}
+export function ReportCustomerChart({ rows }: { rows: unknown[] }) {
+  return <ResponsiveContainer width="100%" height="100%"><BarChart data={rows} layout="vertical" margin={{left:0,right:12}}><CartesianGrid strokeDasharray="3 3" horizontal={false}/><XAxis type="number" hide/><YAxis type="category" dataKey="customer.name" width={100} tick={{fontSize:11}}/><Tooltip formatter={(value:number)=>formatTL(value)}/><Bar dataKey="income" fill="var(--chart-1)" radius={[0,6,6,0]}/></BarChart></ResponsiveContainer>;
+}

@@ -1,13 +1,16 @@
 import {useWorkBreak} from "@/core/breaks";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { lazy, Suspense, memo, useCallback, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, WalletCards, Eye, EyeOff, LockKeyhole, MessageCircle, Palette, Waves, CircleOff, Boxes, HeartPulse, BookOpen, Columns3, Truck, Map, FileText } from "lucide-react";
 import { FEATURE_NAV } from "@/lib/app-navigation";
 import { Button } from "@/components/ui/button";
 import { DeviceLock } from "./DeviceLock";
+import { WelcomeGuide } from "./WelcomeGuide";
+import { ScreenHint } from "./ScreenHint";
+import { FavoriteTabs } from "./FavoriteTabs";
 import { useEffect } from "react";
-import { flushQueue, pendingCount } from "@/lib/offline";
+import { flushQueue, pendingCount, getCacheRefreshCount, subscribeCacheRefresh } from "@/lib/offline";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { useMe } from "@/hooks/use-me";
@@ -125,6 +128,7 @@ function ActiveJobClock({ startedAt }: { startedAt: string }) {
 }
 
 export function AppShell() {
+  const cacheRefreshes = useSyncExternalStore(subscribeCacheRefresh, getCacheRefreshCount, () => 0);
   const router = useRouter();
   const { t } = useLanguage();
   const withoutComponents = typeof window === "undefined" ? [] : (new URLSearchParams(window.location.search).get("without") ?? "").split(",");
@@ -269,7 +273,14 @@ export function AppShell() {
     try { document.documentElement.dataset.theme = localStorage.getItem("saha-theme") ?? "ocean"; } catch { /* use default theme */ }
     try {
       const root = document.documentElement;
-      const storedTheme = localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode");
+      let storedTheme = localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode");
+      if (!localStorage.getItem("saha-pre-workshop-theme-migrated")) {
+        if (storedTheme === "atolye" || storedTheme === "atolye-acik") {
+          storedTheme = storedTheme === "atolye-acik" ? "soft-light" : "obsidian";
+          localStorage.setItem("app_theme", storedTheme);
+        }
+        localStorage.setItem("saha-pre-workshop-theme-migrated", "1");
+      }
       root.dataset.appTheme = storedTheme && ["atolye", "atolye-acik", "obsidian", "emerald", "soft-light"].includes(storedTheme) ? storedTheme : "obsidian";
       root.dataset.appMode = root.dataset.appTheme === "soft-light" || root.dataset.appTheme === "atolye-acik" ? "light" : "dark";
       root.classList.toggle("dark", root.dataset.appMode === "dark");
@@ -436,7 +447,7 @@ export function AppShell() {
     <div data-saha-shell data-embedded-app={embeddedApp ? "true" : undefined} className={cn("relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col overflow-x-clip", embeddedApp && "max-w-none")}>
       <aside className="hidden" aria-label="Ana gezinme">
         <Link to="/panel" className="flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-white/[0.06]">
-          <img src={appLogo} alt="" className="size-10 rounded-2xl object-cover " onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
+          <img src={appLogo} alt="" className="size-10 rounded-2xl object-cover shadow-lg shadow-primary/20" onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
           <span className="min-w-0"><span className="block text-sm font-bold leading-tight tracking-tight">Yevmiye &amp; Finans</span><span className="block text-[11px] text-muted-foreground">İş ve finans yönetimi</span></span>
         </Link>
         <div className="mx-3 my-3 h-px bg-white/10" />
@@ -482,7 +493,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      <header className={cn("relative sticky top-0 z-[60] pointer-events-auto border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] transition-[border-color,box-shadow] duration-[180ms]", isScrolled ? "border-border/85 shadow-md" : "border-border/30 shadow-none")}>
+      <header className={cn("relative sticky top-0 z-40 pointer-events-auto border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] transition-[border-color,box-shadow] duration-[180ms]", isScrolled ? "border-border/85 shadow-md" : "border-border/30 shadow-none")}>
         <div className="mb-2 flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const themes = ["atolye", "atolye-acik", "obsidian", "emerald", "soft-light"]; const next = themes[(themes.indexOf(root.dataset.appTheme ?? "") + 1) % themes.length] ?? "atolye"; root.dataset.appTheme = next; root.dataset.appMode = next === "soft-light" || next === "atolye-acik" ? "light" : "dark"; root.classList.toggle("dark", root.dataset.appMode === "dark"); localStorage.setItem("app_theme", next); }}><Palette className="size-3.5"/>Tema</Button>
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" aria-label={`Hareket modu: ${motionMode === "full" ? "Tam" : motionMode === "subtle" ? "Sade" : "Kapalı"}`} aria-pressed={motionMode !== "off"} onClick={() => { const next: Record<MotionMode, MotionMode> = { full: "subtle", subtle: "off", off: "full" }; const mode = next[motionMode]; setMotion(mode); haptic.light(); toast.success(`Hareket: ${mode === "full" ? "Tam" : mode === "subtle" ? "Sade" : "Kapalı"}`); }}>
@@ -503,10 +514,10 @@ export function AppShell() {
             !isOnline ? "text-muted-foreground" : queuedWrites ? "text-warning" : "text-emerald-600 dark:text-emerald-400",
           )}>
             <Cloud aria-hidden="true" className="size-3.5 shrink-0" />
-            {!isOnline ? "Çevrimdışı" : queuedWrites ? `${queuedWrites} kayıt bekliyor` : "Eşitlendi"}
+            {!isOnline ? "Çevrimdışı" : queuedWrites ? `${queuedWrites} kayıt bekliyor` : cacheRefreshes ? "Güncelleniyor" : "Eşitlendi"}
           </span>
         )}
-        <Link to="/ayarlar" aria-label="Ayarlar" title="Ayarlar" className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]"><Settings className="size-4"/></Link><ShellMenu label="Diğer bölümler" triggerClassName="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]" contentClassName="max-h-[min(70dvh,32rem)]" items={[
+        {!minimalShell && <FavoriteTabs />}<Link to="/ayarlar" aria-label="Ayarlar" title="Ayarlar" className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]"><Settings className="size-4"/></Link><ShellMenu label="Diğer bölümler" triggerClassName="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]" contentClassName="max-h-[min(70dvh,32rem)]" items={[
           { to: "/yapay-zeka", label: "Yapay Zeka", icon: MessageCircle },
           ...(isUsta ? [
             { to: "/alim", label: "Alım ve stok", icon: ShoppingCart },
@@ -591,6 +602,7 @@ export function AppShell() {
               isPagePending && "pointer-events-none opacity-60",
             )}
           >
+            <ScreenHint path={path}/>
             {without("RouteOutlet") || minimalShell ? <p>Panel içeriği geçici olarak devre dışı.</p> : <StableRouteOutlet />}
           </div>
         )}
@@ -646,6 +658,7 @@ export function AppShell() {
         </div>
       </nav>
 
+      {!minimalShell && <WelcomeGuide />}
       {isUsta && !minimalShell && !without("GlobalSearch") && (idleOverlays || searchOpen) && <Suspense fallback={null}><GlobalSearch open={searchOpen} initialQuery={searchSeed} onOpenChange={handleSearchOpenChange} onPick={(id) => router.history.push(`/cari/${encodeURIComponent(id)}`)} /></Suspense>}
       {isUsta && !minimalShell && !without("QuickAdd") && (idleOverlays || addOpen) && <Suspense fallback={null}><QuickAdd open={addOpen} initialKind={quickAddKind} onOpenChange={handleQuickAddOpenChange} /></Suspense>}
       {me.data && !minimalShell && !without("DeviceLock") && <DeviceLock user={me.data.id} />}

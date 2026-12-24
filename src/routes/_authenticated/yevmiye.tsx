@@ -10,6 +10,7 @@ import { APP_NAME } from "@/config/app";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormDrawer } from "@/components/app/forms/FormDrawer";
+import { BulkPayrollForm } from "@/components/app/BulkPayrollForm";
 import { useMe } from "@/hooks/use-me";
 import { supabase } from "@/integrations/supabase/client";
 import { useRecords, useSaveRecord, payrollEntryAmount, payrollBalance, pageHead, type Payload, type WorkRecord } from "@/lib/work";
@@ -38,6 +39,7 @@ const amountText = (amount: number, currency = "TRY") => new Intl.NumberFormat(g
 const blankWorkplace = (): Payload => ({ name: "", pay_type: "daily", rate: 0, daily_hours: 8, currency: "TRY", contact_name: "", phone: "", notes: "", active: true });
 
 function Payroll() {
+  const [bulkOpen, setBulkOpen] = useState(false);
   const payroll = useRecords("payroll");
   const advances = useRecords("advance");
   const payments = useRecords("payment");
@@ -122,6 +124,19 @@ function Payroll() {
         overtime_multiplier: 1.5, currency: String(workplace?.payload.currency ?? "TRY"), workplace_id: workplace?.id ?? "", workplace_name: String(workplace?.payload.name ?? ""), notes: "" } });
     } else setEntry({ kind, owner_id: ownerId, payload: { date, amount: 0, currency: "TRY", notes: "" } });
   }
+
+  useEffect(() => {
+    if (!ownerId) return;
+    const openPayroll = () => openEntry("payroll");
+    window.addEventListener("saha-open-payroll-form", openPayroll);
+    try {
+      if (sessionStorage.getItem("saha.openPayrollForm") === "1") {
+        sessionStorage.removeItem("saha.openPayrollForm");
+        openPayroll();
+      }
+    } catch { /* Session storage is optional. */ }
+    return () => window.removeEventListener("saha-open-payroll-form", openPayroll);
+  }, [ownerId]);
 
   function selectWorkplace(id: string) {
     const workplace = workplaces.find((r) => r.id === id);
@@ -221,7 +236,7 @@ function Payroll() {
       <div className="absolute -right-10 -top-16 size-56 rounded-full bg-emerald-400/10 blur-3xl" />
       <div className="relative flex flex-wrap items-start justify-between gap-4">
         <div><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.2em] text-emerald-300"><TrendingUp className="size-4"/>{APP_NAME.toLocaleUpperCase("tr-TR")} · ÇALIŞMA TAKİBİ</p><h1 className="mt-2 text-2xl font-bold sm:text-3xl">Yevmiye ve bordro</h1><p className="mt-1 max-w-lg text-sm text-slate-300">İşyeri ücretlerini, günlük çalışmalarını, mesaileri ve ödemeleri tek yerden yönetin.</p></div>
-        <div className="flex flex-wrap gap-2">{me.data?.isUsta && <Button asChild variant="outline" className="border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white"><Link to="/puantaj"><UserCheck/>Puantaj</Link></Button>}{me.data?.canUsePayroll && <Button className="bg-white text-slate-950 hover:bg-slate-100" onClick={() => openEntry("payroll")}><Plus/>Çalışma ekle</Button>}</div>
+        <div className="flex flex-wrap gap-2">{me.data?.isUsta && <Button asChild variant="outline" className="border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white"><Link to="/puantaj"><UserCheck/>Puantaj</Link></Button>}{me.data?.canUsePayroll && <><Button className="bg-white text-slate-950 hover:bg-slate-100" onClick={() => openEntry("payroll")}><Plus/>Çalışma ekle</Button><Button variant="outline" disabled={payroll.isLoading || payroll.isError || workplacesQuery.isLoading || workplacesQuery.isError} onClick={() => setBulkOpen(true)}>Toplu yevmiye</Button></>}</div>
       </div>
       {me.data?.isUsta && <div className="relative mt-5 grid max-w-2xl gap-3 sm:grid-cols-2">
         {businessProfile.isUsta && businessProfile.profiles.filter((profile) => !profile.is_archived || profile.id === businessProfile.activeProfileId).length > 1 && <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[.045] p-3 transition-colors duration-150">
@@ -281,6 +296,8 @@ function Payroll() {
       {!allRecords.length && <p className="p-8 text-center text-sm text-muted-foreground">Bu ay için henüz yevmiye, avans veya ödeme kaydı yok.</p>}</div>
     </section>}
 
+    {bulkOpen && <BulkPayrollForm open onClose={() => setBulkOpen(false)} members={members} workplaces={workplaces} existing={payroll.data ?? []}
+      save={(owner_id, payload) => savePayroll.mutateAsync({ owner_id, payload })} />}
     <FormDrawer open={!!placeForm} onOpenChange={(open) => !open && setPlaceForm(null)} title={placeForm?.id ? "İşyerini düzenle" : "Yeni işyeri ekle"} busy={saveWorkplace.isPending} onSubmit={savePlace}>
       {placeForm && <div className="space-y-4">
         <div className="space-y-2"><Label htmlFor="wp-name">İşyeri adı *</Label><Input id="wp-name" required autoFocus placeholder="Örn. Merkez şantiye" value={String(placeForm.payload.name ?? "")} onChange={(e) => setPlaceForm({ ...placeForm, payload: { ...placeForm.payload, name: e.target.value } })}/></div>

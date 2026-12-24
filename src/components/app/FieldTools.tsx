@@ -1,7 +1,6 @@
 import { preparePdfText } from "@/lib/pdf-font";
 import { setPdfFont } from "@/lib/pdf-table";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { jsPDF } from "jspdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FieldCamera } from "@/components/app/FieldCamera";
@@ -32,6 +31,7 @@ function SignatureTool() {
       <Button disabled={!ink} onClick={async () => {
         if (!canvas.current) return;
         const signature = canvas.current.toDataURL("image/png");
+        const { jsPDF } = await import("jspdf");
         const pdf = new jsPDF();
         const pdfText = await preparePdfText(pdf);
         setPdfFont(pdf, "normal");

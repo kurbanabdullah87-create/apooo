@@ -17,6 +17,17 @@ let flushing = false;
 let flushRequested = false;
 let queueChain: Promise<unknown> = Promise.resolve();
 let queueMigration: Promise<void> | undefined;
+let cacheRefreshes = 0;
+export const getCacheRefreshCount = () => cacheRefreshes;
+export function subscribeCacheRefresh(listener: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("saha-cache-refresh", listener);
+  return () => window.removeEventListener("saha-cache-refresh", listener);
+}
+function changeCacheRefresh(delta: number) {
+  cacheRefreshes += delta;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("saha-cache-refresh"));
+}
 const CACHE_STEP_TIMEOUT_MS = 2_500;
 function boundedCacheStep<T>(operation: Promise<T>, label: string): Promise<T> {
   return Promise.race([
@@ -105,13 +116,14 @@ export async function cachedRead<T>(
       const timeout = setTimeout(() => controller.abort(new DOMException("Supabase yenilemesi zaman aşımına uğradı.", "TimeoutError")), 12_000);
       const abort = () => controller.abort(signal?.reason);
       if (signal?.aborted) abort(); else signal?.addEventListener("abort", abort, { once: true });
-      void read(controller.signal).then((value) => schema ? schema.parse(value) : value).then(async (data) => {
+      changeCacheRefresh(1);
+      void Promise.resolve().then(() => read(controller.signal)).then((value) => schema ? schema.parse(value) : value).then(async (data) => {
         if ((await get<string>(revisionKey)) !== revision) return;
         await boundedCacheStep(saveCache(uid, cache, data), "yenileme verisini yazması");
         onRefresh?.(data, saved);
       }).catch(() => {
         // Keep the last known data visible when a background refresh fails.
-      }).finally(() => { clearTimeout(timeout); signal?.removeEventListener("abort", abort); });
+      }).finally(() => { clearTimeout(timeout); signal?.removeEventListener("abort", abort); changeCacheRefresh(-1); });
     }
     return saved;
   }

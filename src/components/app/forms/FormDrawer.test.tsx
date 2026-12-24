@@ -25,7 +25,10 @@ describe("FormDrawer", () => {
     expect(screen.getByRole("dialog", { name: "Test form" })).toBeVisible();
     fireEvent.change(screen.getByLabelText("Customer"), { target: { value: "Test" } });
     expect(screen.getByLabelText("Customer")).toHaveValue("Test");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(confirm).toHaveBeenCalled();
+    confirm.mockRestore();
     expect(screen.getByText("closed")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

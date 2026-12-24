@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, Send } from "lucide-react";
+import { Copy, Flag, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,8 +15,9 @@ import { isJobRequest, jobDraft } from "@/core/assistant";
 import { assistantDailyLimit, replyFor, useAssistantCloud, type AssistantAction } from "@/lib/assistant-engine";
 import { assistantQuestions, financeAssistantInsights, type AssistantInsight, type AssistantQuestion } from "@/lib/assistant-insights";
 import { classifyCommand, normalizeCommand, parseAssistantEntry, type AssistantEntryDraft, type AssistantScope } from "@/lib/assistant-planning";
+import { AssistantReport } from "@/components/app/AssistantReport";
 
-type Message = { id: string; role: "user" | "assistant"; text: string; table?: AssistantInsight["table"]; action?: AssistantAction };
+type Message = { id: string; role: "user" | "assistant"; text: string; table?: AssistantInsight["table"]; action?: AssistantAction; scope?: AssistantScope };
 type Request = { id: string; question: string; scope: AssistantScope; localOnly: boolean };
 const selectClass = "min-h-11 rounded-xl border bg-background px-2";
 function startMessages(): Message[] {
@@ -49,6 +50,7 @@ function ChatSession({ storageKey, userId, initialQuestion }: { storageKey: stri
   const [reviewConsent, setReviewConsent] = useState(false);
   const [payrollDraft, setPayrollDraft] = useState<{ id: string; name: string; amount: number } | null>(null);
   const [workplaceId, setWorkplaceId] = useState("");
+  const [report, setReport] = useState<{ text: string; scope: AssistantScope } | null>(null);
   const requestId = useRef<string | null>(null);
   const started = useRef<string | null>(null);
   const initialSeen = useRef<AssistantQuestion | undefined>(undefined);
@@ -82,7 +84,7 @@ function ChatSession({ storageKey, userId, initialQuestion }: { storageKey: stri
   }, [messages, storageKey]);
   useEffect(() => () => { requestId.current = null; }, []);
 
-  const send = (role: Message["role"], text: string, extras: Partial<Pick<Message, "table" | "action">> = {}) =>
+  const send = (role: Message["role"], text: string, extras: Partial<Pick<Message, "table" | "action" | "scope">> = {}) =>
     setMessages((history) => [...history.slice(-59), { id: crypto.randomUUID(), role, text, ...extras }]);
 
   function askChip(id: AssistantQuestion) {
@@ -125,7 +127,7 @@ function ChatSession({ storageKey, userId, initialQuestion }: { storageKey: stri
       const canSummarize = !pending.localOnly && !answer.action && !isJobRequest(pending.question);
       const remote = canSummarize ? await cloud.summarize(pending.scope, data) : null;
       if (requestId.current !== pending.id) return;
-      send("assistant", remote || answer.text, answer.action ? { action: answer.action } : {});
+      send("assistant", remote || answer.text, { scope: pending.scope, ...(answer.action ? { action: answer.action } : {}) });
       requestId.current = null;
       setPending(null);
     })();
@@ -241,6 +243,11 @@ function ChatSession({ storageKey, userId, initialQuestion }: { storageKey: stri
           {message.action && <Button type="button" size="sm" variant="outline" onClick={() => { if (message.action) openAction(message.action); }}>{message.action.label}</Button>}
           {message.role === "assistant" && <div className="flex items-center gap-2 border-t pt-1">
             <p className="flex-1 text-[11px] text-muted-foreground">Yapay zekâ yanıtları hatalı olabilir.</p>
+            {message.id !== "welcome" && <Button type="button" variant="ghost" size="icon" aria-label="Yanıtı bildir" onClick={() => {
+              const index = messages.findIndex((item) => item.id === message.id);
+              const question = messages.slice(0, index).reverse().find((item) => item.role === "user");
+              setReport({ text: message.text, scope: message.scope ?? classifyCommand(question?.text ?? "") });
+            }}><Flag className="size-3.5"/></Button>}
             <Button type="button" variant="ghost" size="icon" aria-label="Mesajı kopyala" onClick={() => void navigator.clipboard.writeText(message.text).then(() => toast.success("Kopyalandı.")).catch(() => toast.error("Kopyalanamadı."))}><Copy className="size-3.5"/></Button>
           </div>}
         </article>
@@ -248,6 +255,7 @@ function ChatSession({ storageKey, userId, initialQuestion }: { storageKey: stri
       {pending && <p className="text-sm text-muted-foreground" role="status">Asistan yazıyor…</p>}
       <div ref={end}/>
     </div>
+    {report && <AssistantReport text={report.text} scope={report.scope} userId={userId} onClose={() => setReport(null)}/>}
     {entry && <section className="space-y-3 rounded-xl border bg-card p-3" aria-label="Kayıt taslağı">
       <h2 className="font-semibold">{entry.kind === "payment" ? "Tahsilat taslağı" : "Gider taslağı"}</h2>
       <p className="text-sm">{formatTL(entry.amount)} · {entry.date}</p>

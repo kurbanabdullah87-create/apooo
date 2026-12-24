@@ -59,13 +59,15 @@ export function drawPdfTable(doc: jsPDF, options: {
   doc.setFontSize(8);
   const headers = columns.map((column) => wrap(column.header, column));
   const headerHeight = cellHeight(Math.max(1, ...headers.map((lines) => lines.length)));
-  const headingHeight = title ? 7 : 0;
+  doc.setFontSize(10);
+  const titleLines = title ? doc.splitTextToSize(text(title), width) as string[] : [];
+  const headingHeight = titleLines.length ? titleLines.length * 4 + 3 : 0;
   function header() {
     setPdfFont(doc, "bold");
     doc.setTextColor("#23354b");
     if (title) {
       doc.setFontSize(10);
-      doc.text(text(title), x, y + 4, { maxWidth: width });
+      doc.text(titleLines, x, y + 4);
       y += headingHeight;
     }
     doc.setFontSize(8);
@@ -113,7 +115,12 @@ export function finishPdfTables(doc: jsPDF, text: PdfText, note?: string) {
     doc.setTextColor("#556277");
     doc.setDrawColor("#dce4ec");
     doc.line(15, bottom - 16, right, bottom - 16);
-    if (note) doc.text(text(note), 15, bottom - 11, { maxWidth: right - 15 });
+    if (note) {
+      doc.setFontSize(7);
+      const lines = doc.splitTextToSize(text(note), right - 15) as string[];
+      doc.text(lines.slice(0, 2), 15, bottom - 13);
+      doc.setFontSize(8);
+    }
     doc.text(text("Oluşturulma: " + created), 15, bottom - 6);
     doc.text(text("Sayfa " + page + " / " + pages), right, bottom - 6, { align: "right" });
   }

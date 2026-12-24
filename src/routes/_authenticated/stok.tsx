@@ -11,6 +11,7 @@ import { CodeScanner } from "@/components/app/CodeScanner";
 import { pageHead, useRecords, useSaveRecord, type WorkRecord } from "@/lib/work";
 import { useLanguage } from "@/lib/language";
 import { toast } from "sonner";
+import { useStructuredDraft } from "@/lib/form-draft";
 
 export const Route = createFileRoute("/_authenticated/stok")({
   head: () => pageHead("Malzeme ve Stok", "Stok seviyelerini ve malzeme hareketlerini takip edin."),
@@ -72,6 +73,8 @@ function StockPage() {
     jobId: "",
     notes: "",
   });
+  const productDraft = useStructuredDraft(true, "Stok ürünü", product, setProduct);
+  const movementDraft = useStructuredDraft(true, "Stok hareketi", movement, setMovement);
   const ready =
     !itemsQuery.isLoading &&
     !movementsQuery.isLoading &&
@@ -133,6 +136,7 @@ function StockPage() {
         created_on: todayISO(),
       },
     });
+    productDraft.clear();
     setProduct({ name: "", unit: "adet", cost: "", initial: "0", critical: "", barcode: "" });
   };
 
@@ -159,6 +163,7 @@ function StockPage() {
         date: todayISO(),
       },
     });
+    movementDraft.clear();
     setMovement((current) => ({ ...current, quantity: "1", notes: "" }));
   };
 
@@ -198,8 +203,10 @@ function StockPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <form
           onSubmit={(event) => void addProduct(event)}
+          onChangeCapture={productDraft.touch}
           className="space-y-3 rounded-2xl border bg-card p-4"
         >
+          {productDraft.available && <button type="button" className="text-primary" onClick={productDraft.restore}>Taslağı aç</button>}
           <h2 className="flex items-center gap-2 font-semibold">
             <Boxes className="size-4 text-primary" />
             {t("Ürün kartı")}
@@ -276,8 +283,10 @@ function StockPage() {
         </form>
         <form
           onSubmit={(event) => void addMovement(event)}
+          onChangeCapture={movementDraft.touch}
           className="space-y-3 rounded-2xl border bg-card p-4"
         >
+          {movementDraft.available && <button type="button" className="text-primary" onClick={movementDraft.restore}>Taslağı aç</button>}
           <h2 className="font-semibold">{t("Stok hareketi")}</h2>
           <div className="space-y-1">
             <Label htmlFor="movement-item">{t("Ürün")}</Label>

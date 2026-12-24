@@ -9,6 +9,7 @@ import { useUpsert, type Customer } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { getPosition } from "@/lib/geo";
 import { FormDrawer } from "./FormDrawer";
+import { PermissionDisclosure } from "@/components/app/PermissionDisclosure";
 
 import { z } from "zod";
 import { useLanguage } from "@/lib/language";
@@ -25,6 +26,7 @@ export function CustomerForm({ open, onOpenChange, customer, trigger, presentati
   const normalizedPhone = f.phone.replace(/\D/g, "").replace(/^90/, "").replace(/^0/, "");
   const phoneValid = /^5\d{9}$/.test(normalizedPhone);
   const [locating, setLocating] = useState(false);
+  const [locationDisclosure, setLocationDisclosure] = useState(false);
   const upsert = useUpsert("customers");
   const canUseCreditControls = true;
 
@@ -113,7 +115,7 @@ export function CustomerForm({ open, onOpenChange, customer, trigger, presentati
       </div>
       <label className="flex min-h-12 items-center gap-3 rounded-xl border px-3"><input type="checkbox" checked={f.is_blocked} onChange={(e) => setF({ ...f, is_blocked: e.target.checked })}/><span className="text-sm font-medium">{t("Müşteri cari kartını bloke et")}</span></label>
       </div>}
-      <div className="space-y-2 rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-medium">Kayıtlı konum</p><p className="text-xs text-muted-foreground">{f.latitude != null && f.longitude != null ? `${f.latitude}, ${f.longitude}` : "Henüz konum kaydedilmedi"}</p></div><Button type="button" variant="secondary" size="sm" disabled={locating} onClick={async () => { setLocating(true); try { const p = await getPosition(); setF((v) => ({ ...v, latitude: p.lat, longitude: p.lng })); toast.success("Müşteri konumu kaydedildi"); } catch (e) { toast.error(e instanceof Error ? e.message : "Konum alınamadı"); } finally { setLocating(false); } }}><MapPin/>{locating ? "Bulunuyor…" : "Mevcut konum"}</Button></div></div>
+      {locationDisclosure && <PermissionDisclosure title="Müşteri konumunu ekle" description="Mevcut konum bir kez okunur ve bu müşteri kaydına eklenir. Konumu eklemeden de devam edebilirsiniz." onCancel={() => setLocationDisclosure(false)} onAllow={() => { setLocationDisclosure(false); setLocating(true); void getPosition().then((p) => { setF((v) => ({ ...v, latitude: p.lat, longitude: p.lng })); toast.success("Müşteri konumu forma eklendi"); }).catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Konum alınamadı")).finally(() => setLocating(false)); }}/>}`n      <div className="space-y-2 rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-medium">Kayıtlı konum</p><p className="text-xs text-muted-foreground">{f.latitude != null && f.longitude != null ? `${f.latitude}, ${f.longitude}` : "Henüz konum kaydedilmedi"}</p></div><Button type="button" variant="secondary" size="sm" disabled={locating} onClick={() => setLocationDisclosure(true)}><MapPin/>{locating ? "Bulunuyor…" : "Mevcut konum"}</Button></div></div>
       <div className="space-y-2">
         <Label>{t("Adres")}</Label>
         <Textarea value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
