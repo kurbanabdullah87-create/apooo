@@ -26,9 +26,10 @@ const createAppRouter = () => {
     context: { queryClient },
     scrollRestoration: true,
     defaultViewTransition: false,
+    defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
-    defaultPendingMs: 120,
-    defaultPendingMinMs: 250,
+    defaultPendingMs: 300,
+    defaultPendingMinMs: 0,
     defaultPendingComponent: AppLoadingState,
   });
 
