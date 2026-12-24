@@ -26,6 +26,7 @@ import { SwipeActionRow } from "@/components/app/SwipeActionRow";
 import { useBusinessProfile } from "@/lib/work-profile-context";
 import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
 import { useUpcomingInstallments } from "@/lib/reminders";
+import { PanelQuickActions } from "@/components/app/PanelQuickActions";
 
 let dailyNetAnimated = false;
 
@@ -396,6 +397,7 @@ function Panel() {
           <circle cx="330" cy="57" r="5" fill="#a3f4dc"/><circle cx="330" cy="57" r="10" fill="none" stroke="#a3f4dc" strokeOpacity=".35"/>
         </svg>
       </header>
+      {!focusMode && <PanelQuickActions customers={customerRows ?? []} loading={customers.isLoading}/>}
       <section className="rounded-2xl border bg-card p-4 sm:p-6" aria-label="Bugün">
         <p className="text-xs font-medium text-muted-foreground">Bugün · {new Date(today + "T12:00:00").toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" })}</p>
         <h2 className="panel-daily-net mt-2 text-3xl font-bold leading-none tabular-nums" aria-label="Bugünkü net tutar">
@@ -407,10 +409,6 @@ function Panel() {
           <p className="text-muted-foreground">Gelir <strong className="ml-1 font-bold tabular-nums text-success">{formatTL(todayFinance.collected)}</strong></p>
           <p className="text-muted-foreground">Gider <strong className="ml-1 font-bold tabular-nums text-destructive">{formatTL(todayFinance.expenses + todayFinance.payrollPaid + todayFinance.advancesPaid)}</strong></p>
         </div>
-        <nav className="mt-4 flex flex-wrap gap-2" aria-label="Hızlı erişim">
-          <Button asChild variant="outline" size="sm"><Link to="/atolye" search={{modul:0}}><Wrench aria-hidden="true"/>Saha atölyesi</Link></Button>
-          <Button asChild variant="outline" size="sm"><Link to="/yapay-zeka"><MessageCircle aria-hidden="true"/>Asistan</Link></Button>
-        </nav>
       </section>
       {!focusMode && ![txs, exps, customers, jobs].some((query) => query.isLoading || query.isError) && (
         <section className="rounded-2xl border bg-card p-4" aria-label="Bugünün özeti">
