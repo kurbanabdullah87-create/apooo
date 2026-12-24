@@ -1,8 +1,9 @@
 import { APP_NAME } from "@/config/app";
 import { saveFile } from "@/lib/file-transfer";
-const pdfText=(s:string)=>s.replace(/ı/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+import { preparePdfText } from "@/lib/pdf-font";
 export async function exportFeaturePdf(title:string,lines:string[],fileName:string,share=false) {
   const {jsPDF}=await import("jspdf"); const doc=new jsPDF({unit:"mm",format:"a4",compress:true});
+  const pdfText=await preparePdfText(doc);
   let y=25;
   doc.setFontSize(11);doc.text(pdfText(APP_NAME),15,14);
   doc.setFontSize(18);doc.text(pdfText(title),15,y);y+=12;doc.setFontSize(11);

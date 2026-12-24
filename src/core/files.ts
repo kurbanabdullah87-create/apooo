@@ -1,5 +1,6 @@
 import type { Entry } from "./archive";
 import { saveFile } from "@/lib/file-transfer";
+import { preparePdfText } from "@/lib/pdf-font";
 export async function photo(file: File) {
   const source = await createImageBitmap(file);
   const c = document.createElement("canvas"),
@@ -13,11 +14,7 @@ export async function photo(file: File) {
 export async function pdf(row: Entry, lines: string[]) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF();
-  const clean = (s: string) =>
-    s
-      .replaceAll("ı", "i")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
+  const clean = await preparePdfText(doc);
   doc.setFontSize(16);
   doc.text(clean(row.name).slice(0, 55), 14, 18);
   doc.setFontSize(11);
