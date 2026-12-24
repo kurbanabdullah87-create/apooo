@@ -1,5 +1,6 @@
 import { FieldShortcuts } from "@/core/FieldShortcuts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Capacitor } from "@capacitor/core";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,17 @@ export function FormDrawer({
   useEffect(() => { if (!open) dirty.current = false; }, [open]);
   useEffect(() => {
     if (!open || presentation !== "modal") return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    backdropRef.current?.querySelector<HTMLElement>("[role=dialog]")?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [open, presentation]);
+  useEffect(() => {
+    if (!open || presentation !== "modal") return;
     const viewport = window.visualViewport;
     const resize = () => {
       const node = backdropRef.current;
@@ -80,23 +92,28 @@ export function FormDrawer({
       event.preventDefault();
       closeRef.current();
     }
+    if (event.key === "Tab" && presentation === "modal") {
+      const items = Array.from(backdropRef.current?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
+      ) ?? []).filter(el => el.getClientRects().length > 0);
+      const first = items[0], last = items[items.length - 1];
+      if (!first || !last) { event.preventDefault(); return; }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement?.getAttribute("role") === "dialog")) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first.focus();
+      }
+    }
   };
 
-  return (
-    <>
-      {trigger && (
-        <span className="contents" onClick={() => onOpenChange(true)}>
-          {trigger}
-        </span>
-      )}
-      {open && (
+  const renderDrawer = () => (
         <div
           ref={backdropRef}
           style={presentation === "modal" ? { top: "var(--form-viewport-top, 0px)", bottom: "auto", height: "var(--form-viewport-height, 100dvh)" } : undefined}
           className={
             presentation === "page"
               ? "mx-auto w-full max-w-3xl"
-              : "app-dialog-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-2 sm:p-4"
+              : "app-dialog-backdrop fixed inset-0 z-[1000] flex items-center justify-center bg-black/55 p-2 sm:p-4"
           }
           onClick={(event) => {
             if (presentation === "modal" && event.target === event.currentTarget && !busy)
@@ -105,9 +122,9 @@ export function FormDrawer({
           onKeyDown={handleKeyDown}
         >
           <section
-            {...(presentation === "modal" ? { role: "dialog", "aria-modal": true } : {})}
+            {...(presentation === "modal" ? { role: "dialog", "aria-modal": true, tabIndex: -1 } : {})}
             aria-labelledby={titleId}
-            className={`relative flex w-full flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl ${presentation === "modal" ? "app-dialog-panel max-h-[92dvh] max-w-3xl" : "max-w-3xl"}`}
+            className={`relative flex w-full flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl ${presentation === "modal" ? "app-dialog-panel max-h-full max-w-3xl outline-none" : "max-w-3xl"}`}
           >
             {presentation === "modal" && (
               <div
@@ -209,7 +226,13 @@ export function FormDrawer({
             </div>
           </section>
         </div>
-      )}
+  );
+  return (
+    <>
+      {trigger && <span className="contents" onClick={() => onOpenChange(true)}>{trigger}</span>}
+      {open && (presentation === "modal" && typeof document !== "undefined"
+        ? createPortal(renderDrawer(), document.body)
+        : renderDrawer())}
     </>
   );
 }

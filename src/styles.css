@@ -1588,3 +1588,12 @@ body :is(input, select, textarea, [role="combobox"]) { font-size: max(16px, 1em)
   .panel-money-actions button { padding: 8px; }
   .panel-customer-row button { padding: 8px; }
 }
+
+.app-dialog-backdrop .app-dialog-panel { max-height: 100% !important; min-height: 0; }
+.app-dialog-backdrop .modal-scroll-area { flex: 1 1 auto; min-height: 0; }
+body:has(.app-dialog-backdrop) [data-radix-popper-content-wrapper] { z-index: 1100 !important; }
+@media (max-width: 639px) {
+  .app-dialog-backdrop:has(.app-dialog-panel) { padding: env(safe-area-inset-top, 0px) 0 0; }
+  .app-dialog-backdrop .app-dialog-panel { width: 100%; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .app-dialog-backdrop .app-dialog-panel > header { padding-top: 16px; }
+}

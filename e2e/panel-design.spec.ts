@@ -22,5 +22,22 @@ test("panel quick actions fit a narrow screen", async ({ page }) => {
   if (process.env.PANEL_PREVIEW_PATH) await page.screenshot({ animations: "disabled", path: process.env.PANEL_PREVIEW_PATH });
   await page.getByRole("button", { name: "Tahsilat al", exact: true }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("dialog").getByRole("combobox").first().click();
+  await page.getByRole("option", { name: "Yılmaz Yapı" }).click();
+  await page.getByRole("dialog").locator('input[inputmode="decimal"]').first().fill("1250");
+  page.once("dialog", dialog => void dialog.accept());
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Yılmaz Yapı için tahsilat al" }).click();
+  const dialog = page.getByRole("dialog", { name: "Tahsilat ekle" });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(el => el.closest(".app-dialog-backdrop")?.parentElement === document.body)).toBe(true);
+  const amount = dialog.locator('input[inputmode="decimal"]').first();
+  await amount.fill("1250");
+  await expect(amount).toHaveValue("1250");
+  const save = dialog.getByRole("button", { name: "Kaydet" });
+  await expect(save).toBeInViewport();
+  expect(await save.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  })).toBe(true);
 });
