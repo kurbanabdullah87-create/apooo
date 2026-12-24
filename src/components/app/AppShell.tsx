@@ -2,7 +2,7 @@ import {useWorkBreak} from "@/core/breaks";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Sparkles, Palette, Waves, CircleOff, Boxes, HeartPulse, BookOpen, Columns3, Truck, Map, FileText } from "lucide-react";
+import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Sparkles, Palette, Waves, CircleOff, Boxes, HeartPulse, BookOpen, Columns3, Truck, Map, FileText } from "lucide-react";
 import { FEATURE_NAV } from "@/lib/app-navigation";
 import { Button } from "@/components/ui/button";
 import { DeviceLock } from "./DeviceLock";
@@ -147,7 +147,7 @@ export function AppShell() {
   const [addOpen, setAddOpen] = useState(false);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const [queuedWrites, setQueuedWrites] = useState(0);
+  const [queuedWrites, setQueuedWrites] = useState<number | null>(null);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
   const [searchSeed, setSearchSeed] = useState("");
   const [motionMode, setMotionMode] = useState<MotionMode>(() => getMotion());
@@ -494,7 +494,17 @@ export function AppShell() {
         >
           <Search className="size-4" /><span className="truncate">{t("Ara: müşteri, iş, tutar…")}</span><kbd className="ml-auto hidden rounded-md border border-white/10 bg-black/10 px-1.5 py-0.5 text-[10px] font-medium lg:inline-block">Ctrl K</kbd>
         </Button><div className={cn("flex items-center gap-1", toolbarPosition === "top" && "ml-auto flex-wrap", toolbarPosition === "bottom" && "fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[55] -translate-x-1/2 rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur lg:bottom-4", toolbarPosition === "left" && "fixed left-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur", toolbarPosition === "right" && "fixed right-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur")}>
-        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && !minimalShell && !without("VoiceCommandButton") && <VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/ >}{isUsta && !minimalShell && !without("NotificationCenter") && <NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button><Link to="/ayarlar" aria-label="Ayarlar" title="Ayarlar" className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]"><Settings className="size-4"/></Link><ShellMenu label="Diğer bölümler" triggerClassName="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]" contentClassName="max-h-[min(70dvh,32rem)]" items={[
+        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && !minimalShell && !without("VoiceCommandButton") && <VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/ >}{isUsta && !minimalShell && !without("NotificationCenter") && <NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button>
+        {!minimalShell && (!isOnline || queuedWrites !== null) && (
+          <span role="status" className={cn(
+            "inline-flex shrink-0 items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold",
+            !isOnline ? "text-muted-foreground" : queuedWrites ? "text-warning" : "text-emerald-600 dark:text-emerald-400",
+          )}>
+            <Cloud aria-hidden="true" className="size-3.5 shrink-0" />
+            {!isOnline ? "Çevrimdışı" : queuedWrites ? `${queuedWrites} kayıt bekliyor` : "Eşitlendi"}
+          </span>
+        )}
+        <Link to="/ayarlar" aria-label="Ayarlar" title="Ayarlar" className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]"><Settings className="size-4"/></Link><ShellMenu label="Diğer bölümler" triggerClassName="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]" contentClassName="max-h-[min(70dvh,32rem)]" items={[
           { to: "/yapay-zeka", label: "Yapay Zeka", icon: Sparkles },
           ...(isUsta ? [
             { to: "/alim", label: "Alım ve stok", icon: ShoppingCart },
@@ -519,9 +529,6 @@ export function AppShell() {
         ].filter((item) => item.to === "/yapay-zeka" || (isUsta && canUseModule(item.to))).map((item) => ({ ...item, label: t(item.label), locked: !canUsePath(item.to) }))}><MoreHorizontal className="size-4"/></ShellMenu></div></div>
         {isUsta && businessProfile.profileError && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100" role="status"><Building2 className="size-4 shrink-0"/><span className="min-w-0 flex-1">{businessProfile.profileError}</span>{businessProfile.profiles.length === 0 && <Button asChild size="sm" variant="secondary"><Link to="/ayarlar" preload={false}>Ayarları aç</Link></Button>}<Button type="button" size="sm" variant="ghost" onClick={() => void businessProfile.refreshProfiles()}>Yenile</Button></div>}
         {isUsta && businessProfile.isUsta && businessProfile.activeProfile && <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.045] px-3 py-2"><Building2 className="size-4 shrink-0 text-primary"/><label htmlFor="active-business-profile" className="sr-only">Etkin usta profili</label><select id="active-business-profile" value={businessProfile.activeProfileId ?? ""} onChange={(event) => businessProfile.switchProfile(event.target.value)} className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-foreground outline-none" aria-label="Etkin usta profili">{businessProfile.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? " · Varsayılan" : ""}{profile.is_archived ? " · Arşivli (yalnızca geçmiş)" : ""}</option>)}</select><span className="hidden text-[10px] text-muted-foreground sm:inline">Kayıt ve rapor kapsamı</span></div>}
-        <div aria-hidden={isOnline && queuedWrites === 0} className={cn("overflow-hidden transition-[max-height,opacity,transform] duration-200 ease-out motion-reduce:transition-none", isOnline && queuedWrites === 0 ? "pointer-events-none max-h-0 -translate-y-2 opacity-0" : "max-h-10 translate-y-0 opacity-100")}>
-          <div className={cn("mt-2 flex items-center gap-1.5 text-xs font-semibold", isOnline ? "text-warning" : "text-destructive")} role="status"><span className={cn("size-2 rounded-full", isOnline ? "bg-warning" : "animate-pulse bg-destructive")}/>{!isOnline ? "Çevrimdışı" : "Senkronizasyon bekliyor"}{queuedWrites > 0 && <> · <CloudUpload className="size-3.5"/>{queuedWrites} kayıt</>}</div>
-        </div>
         <nav className="mt-3 hidden items-center gap-1 overflow-x-auto border-t border-white/10 pt-2 lg:flex" aria-label={t("Ana gezinme")}>{NAV.filter((item) => item.to === "/yapay-zeka" || canUseModule(item.to)).map((item) => {
           const active = path.startsWith(item.to);
           const locked = !canUsePath(item.to);

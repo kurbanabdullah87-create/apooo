@@ -11,6 +11,8 @@ import { OfferRevisions } from "@/components/app/OfferRevisions";
 import { pageHead, useRecords, useSaveRecord, type Payload, type WorkRecord } from "@/lib/work";
 import { useLanguage } from "@/lib/language";
 import { saveFile } from "@/lib/file-transfer";
+import { preparePdfText } from "@/lib/pdf-font";
+import { useBusinessProfile } from "@/lib/work-profile-context";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/teklif")({
@@ -45,6 +47,7 @@ function readLines(row: OfferRow): (OfferLine & { kind?: string })[] {
 }
 
 function OffersPage() {
+  const { activeProfile } = useBusinessProfile();
   const { t } = useLanguage();
   const offers = useRecords("offer");
   const existingJobs = useRecords("job");
@@ -105,22 +108,54 @@ function OffersPage() {
     try {
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
+      const pdfText = await preparePdfText(doc);
+      let logoAdded = false;
+      if (activeProfile?.logo_url) {
+        try {
+          const response = await fetch(activeProfile.logo_url, { signal: AbortSignal.timeout(4_000) });
+          if (response.ok) {
+            const logoUrl = URL.createObjectURL(await response.blob());
+            try {
+              const image = new Image();
+              image.src = logoUrl;
+              await image.decode();
+              const scale = Math.min(1, 256 / Math.max(image.naturalWidth, image.naturalHeight));
+              const canvas = document.createElement("canvas");
+              canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+              canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+              const context = canvas.getContext("2d");
+              if (context) {
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                const size = 24 / Math.max(canvas.width, canvas.height);
+                doc.addImage(canvas, "PNG", 192 - canvas.width * size, 14, canvas.width * size, canvas.height * size);
+                logoAdded = true;
+              }
+            } finally {
+              URL.revokeObjectURL(logoUrl);
+            }
+          }
+        } catch {
+          // Keep the profile name if the logo cannot be loaded.
+        }
+      }
       doc.setFontSize(20);
-      doc.text(APP_NAME, 18, 22);
+      const heading: string[] = doc.splitTextToSize(pdfText(activeProfile?.name || APP_NAME), logoAdded ? 144 : 174);
+      doc.text(heading, 18, 22);
+      const offset = (heading.length - 1) * 8.2;
       doc.setFontSize(14);
-      doc.text(t("Teklif / Proforma"), 18, 34);
+      doc.text(pdfText(t("Teklif / Proforma")), 18, 34 + offset);
       doc.setFontSize(10);
-      doc.text(`${t("Müşteri")}: ${String(row.payload.customer_name ?? "")}`, 18, 44);
-      doc.text(`${t("Geçerlilik tarihi")}: ${String(row.payload.valid_until ?? "")}`, 18, 51);
-      doc.text(String(row.payload.title ?? ""), 18, 61);
-      let y = 72;
+      doc.text(`${t("Müşteri")}: ${String(row.payload.customer_name ?? "")}`, 18, 44 + offset);
+      doc.text(`${t("Geçerlilik tarihi")}: ${String(row.payload.valid_until ?? "")}`, 18, 51 + offset);
+      doc.text(pdfText(String(row.payload.title ?? "")), 18, 61 + offset);
+      let y = 72 + offset;
       for (const line of readLines(row)) {
         if (y > 265) {
           doc.addPage();
           y = 20;
         }
         const text = `${line.description} · ${line.quantity} × ${formatTL(Number(line.unitPrice))}`;
-        doc.text(text.slice(0, 110), 18, y);
+        doc.text(pdfText(text.slice(0, 110)), 18, y);
         y += 7;
       }
       y += 4;
