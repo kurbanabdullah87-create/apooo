@@ -2,7 +2,7 @@ import {useWorkBreak} from "@/core/breaks";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Sparkles, Palette, Waves, CircleOff, Boxes, HeartPulse, BookOpen, Columns3, Truck, Map, FileText } from "lucide-react";
+import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, WalletCards, Eye, EyeOff, LockKeyhole, MessageCircle, Palette, Waves, CircleOff, Boxes, HeartPulse, BookOpen, Columns3, Truck, Map, FileText } from "lucide-react";
 import { FEATURE_NAV } from "@/lib/app-navigation";
 import { Button } from "@/components/ui/button";
 import { DeviceLock } from "./DeviceLock";
@@ -39,7 +39,7 @@ const NAV = [
   { to: "/yevmiye", label: "Yevmiye", icon: CalendarDays },
   { to: "/ekipman", label: "Ekipman", icon: Wrench },
   { to: "/doviz", label: "Döviz", icon: Coins },
-  { to: "/yapay-zeka", label: "Yapay Zeka", icon: Sparkles },
+  { to: "/yapay-zeka", label: "Yapay Zeka", icon: MessageCircle },
   { to: "/panel", label: "Panel", icon: LayoutDashboard },
 ] as const;
 
@@ -53,7 +53,7 @@ const MOBILE_NAV_OPTIONS = [
   { to: "/ayarlar", label: "Ayarlar", icon: Settings },
   { to: "/alim", label: "Alım & stok", icon: ShoppingCart }, { to: "/puantaj", label: "Puantaj", icon: ClipboardList },
   { to: "/hesaplayici", label: "Maliyet", icon: Calculator },
-  { to: "/yapay-zeka", label: "Yapay Zeka", icon: Sparkles },
+  { to: "/yapay-zeka", label: "Yapay Zeka", icon: MessageCircle },
 ] as const;
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
 type ToolbarPosition = "top" | "bottom" | "left" | "right";
@@ -75,7 +75,7 @@ function ShellMenu({ label, items, children, triggerClassName = "", contentClass
   const { t } = useLanguage();
   return <details className="relative">
     <summary aria-label={label} className={cn("list-none cursor-pointer [&::-webkit-details-marker]:hidden", triggerClassName)}>{children}</summary>
-    <div role="menu" className={cn("absolute right-0 top-full z-[70] mt-2 min-w-52 overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl", contentClassName)}>
+    <div role="menu" className={cn("absolute right-0 top-full z-[70] mt-2 min-w-52 overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground ", contentClassName)}>
       {items.filter(item=>!item.category).map((item) => <Link key={item.to} to={item.to} preload="intent" resetScroll role="menuitem" onClick={closeShellMenu} className="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
         <item.icon className="size-4"/>{item.label}{item.locked && <span className="ml-auto text-[9px] font-bold text-primary">KISITLI</span>}
       </Link>)}
@@ -101,7 +101,7 @@ function readMobileNav(): MobileNavPath[] {
 const ROUTE_MODULES: Record<string, string> = {
   "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
   "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "borc",
-  "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor",
+  "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor", "/karlilik": "rapor", "/zarflar": "giderler",
   "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/yapay-zeka": "yapay-zeka",
   "/metraj":"metraj", "/gunluk":"gunluk", "/plan":"plan", "/tedarikci":"tedarikci", "/rota":"rota", "/sozlesme":"sozlesme",
 };
@@ -275,8 +275,9 @@ export function AppShell() {
     try {
       const root = document.documentElement;
       const storedTheme = localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode");
-      root.dataset.appTheme = storedTheme === "emerald" || storedTheme === "soft-light" ? storedTheme : "obsidian";
-      root.dataset.appMode = root.dataset.appTheme === "soft-light" ? "light" : "dark";
+      root.dataset.appTheme = storedTheme && ["atolye", "atolye-acik", "obsidian", "emerald", "soft-light"].includes(storedTheme) ? storedTheme : "atolye";
+      root.dataset.appMode = root.dataset.appTheme === "soft-light" || root.dataset.appTheme === "atolye-acik" ? "light" : "dark";
+      root.classList.toggle("dark", root.dataset.appMode === "dark");
       initializeMotion();
     } catch { document.documentElement.dataset.appMode = "dark"; }
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -440,7 +441,7 @@ export function AppShell() {
     <div data-saha-shell data-embedded-app={embeddedApp ? "true" : undefined} className={cn("relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col overflow-x-clip", embeddedApp && "max-w-none")}>
       <aside className="hidden" aria-label="Ana gezinme">
         <Link to="/panel" className="flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-white/[0.06]">
-          <img src={appLogo} alt="" className="size-10 rounded-2xl object-cover shadow-lg shadow-primary/20" onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
+          <img src={appLogo} alt="" className="size-10 rounded-2xl object-cover " onError={(event) => { event.currentTarget.src = defaultBrandMark; }} />
           <span className="min-w-0"><span className="block text-sm font-bold leading-tight tracking-tight">Yevmiye &amp; Finans</span><span className="block text-[11px] text-muted-foreground">İş ve finans yönetimi</span></span>
         </Link>
         <div className="mx-3 my-3 h-px bg-white/10" />
@@ -467,6 +468,8 @@ export function AppShell() {
             { to: "/garanti", label: "Garanti ve Servis", icon: Wrench },
             { to: "/saglik", label: "Finansal Sağlık", icon: HeartPulse },
             { to: "/tekrarlayan", label: "Tekrarlayan İşlemler", icon: CalendarClock },
+            { to: "/karlilik", label: "İş kârlılığı", icon: Coins },
+            { to: "/zarflar", label: "Bütçe zarfları", icon: WalletCards },
             { to: "/banka", label: "Kasa & Para Akışı", icon: Landmark },
             { to: "/giderler", label: "Giderler", icon: Receipt },
             { to: "/hava", label: "Hava durumu", icon: Cloud },
@@ -477,18 +480,18 @@ export function AppShell() {
             return <Link key={item.to} to={item.to} preload="intent" resetScroll onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}><item.icon className="size-[18px] shrink-0"/><span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}</Link>;
           })}
         </nav>
-        {isUsta && <Button onClick={() => { haptic(); setAddOpen(true); }} className="mt-3 h-12 w-full rounded-2xl shadow-lg shadow-primary/15"><Plus/>{t("Hızlı işlem ekle")}</Button>}
+        {isUsta && <Button onClick={() => { haptic(); setAddOpen(true); }} className="mt-3 h-12 w-full rounded-2xl "><Plus/>{t("Hızlı işlem ekle")}</Button>}
         <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-black/10 p-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">{me.data?.profile?.display_name?.slice(0, 1) || "U"}</span>
-          <span className="min-w-0"><span className="block truncate text-xs font-semibold">{me.data?.profile?.display_name || "Usta hesabı"}</span><span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground"><span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,.65)]"/>Çalışma alanı hazır</span></span>
+          <span className="min-w-0"><span className="block truncate text-xs font-semibold">{me.data?.profile?.display_name || "Usta hesabı"}</span><span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground"><span className="size-1.5 rounded-full bg-emerald-400 "/>Saha yönetimi</span></span>
         </div>
       </aside>
 
-      <header className={cn("relative sticky top-0 z-[60] pointer-events-auto border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] backdrop-blur transition-[border-color,box-shadow] duration-[180ms]", isScrolled ? "border-border/85 shadow-md" : "border-border/30 shadow-none")}>
+      <header className={cn("relative sticky top-0 z-[60] pointer-events-auto border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] transition-[border-color,box-shadow] duration-[180ms]", isScrolled ? "border-border/85 shadow-md" : "border-border/30 shadow-none")}>
         <div className="mb-2 flex justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const next = root.dataset.appTheme === "obsidian" ? "emerald" : root.dataset.appTheme === "emerald" ? "soft-light" : "obsidian"; root.dataset.appTheme = next; root.dataset.appMode = next === "soft-light" ? "light" : "dark"; localStorage.setItem("app_theme", next); }}><Palette className="size-3.5"/>Tema</Button>
+          <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const themes = ["atolye", "atolye-acik", "obsidian", "emerald", "soft-light"]; const next = themes[(themes.indexOf(root.dataset.appTheme ?? "") + 1) % themes.length] ?? "atolye"; root.dataset.appTheme = next; root.dataset.appMode = next === "soft-light" || next === "atolye-acik" ? "light" : "dark"; root.classList.toggle("dark", root.dataset.appMode === "dark"); localStorage.setItem("app_theme", next); }}><Palette className="size-3.5"/>Tema</Button>
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" aria-label={`Hareket modu: ${motionMode === "full" ? "Tam" : motionMode === "subtle" ? "Sade" : "Kapalı"}`} aria-pressed={motionMode !== "off"} onClick={() => { const next: Record<MotionMode, MotionMode> = { full: "subtle", subtle: "off", off: "full" }; const mode = next[motionMode]; setMotion(mode); haptic.light(); toast.success(`Hareket: ${mode === "full" ? "Tam" : mode === "subtle" ? "Sade" : "Kapalı"}`); }}>
-            {motionMode === "full" ? <Sparkles className="size-3.5"/> : motionMode === "subtle" ? <Waves className="size-3.5"/> : <CircleOff className="size-3.5"/>}
+            {motionMode === "full" ? <Waves className="size-3.5"/> : motionMode === "subtle" ? <Waves className="size-3.5"/> : <CircleOff className="size-3.5"/>}
             Hareket: {motionMode === "full" ? "Tam" : motionMode === "subtle" ? "Sade" : "Kapalı"}
           </Button>
         </div>
@@ -497,7 +500,7 @@ export function AppShell() {
           className="flex h-10 min-w-0 basis-36 flex-1 justify-start gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-white/[0.06] lg:basis-auto"
         >
           <Search className="size-4" /><span className="truncate">{t("Ara: müşteri, iş, tutar…")}</span><kbd className="ml-auto hidden rounded-md border border-white/10 bg-black/10 px-1.5 py-0.5 text-[10px] font-medium lg:inline-block">Ctrl K</kbd>
-        </Button><div className={cn("flex items-center gap-1", toolbarPosition === "top" && "ml-auto flex-wrap", toolbarPosition === "bottom" && "fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[55] -translate-x-1/2 rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur lg:bottom-4", toolbarPosition === "left" && "fixed left-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur", toolbarPosition === "right" && "fixed right-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 shadow-xl backdrop-blur")}>
+        </Button><div className={cn("flex items-center gap-1", toolbarPosition === "top" && "ml-auto flex-wrap", toolbarPosition === "bottom" && "fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[55] -translate-x-1/2 rounded-2xl border bg-background/95 p-1.5 lg:bottom-4", toolbarPosition === "left" && "fixed left-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 ", toolbarPosition === "right" && "fixed right-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 ")}>
         {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && !minimalShell && !without("VoiceCommandButton") && <VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/ >}{isUsta && !minimalShell && !without("NotificationCenter") && <NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button>
         {!minimalShell && (!isOnline || queuedWrites !== null) && (
           <span role="status" className={cn(
@@ -509,7 +512,7 @@ export function AppShell() {
           </span>
         )}
         <Link to="/ayarlar" aria-label="Ayarlar" title="Ayarlar" className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]"><Settings className="size-4"/></Link><ShellMenu label="Diğer bölümler" triggerClassName="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/[0.07]" contentClassName="max-h-[min(70dvh,32rem)]" items={[
-          { to: "/yapay-zeka", label: "Yapay Zeka", icon: Sparkles },
+          { to: "/yapay-zeka", label: "Yapay Zeka", icon: MessageCircle },
           ...(isUsta ? [
             { to: "/alim", label: "Alım ve stok", icon: ShoppingCart },
             { to: "/teklif", label: "Teklif ve Proforma", icon: ClipboardList },
@@ -517,6 +520,8 @@ export function AppShell() {
             { to: "/garanti", label: "Garanti ve Servis", icon: Wrench },
             { to: "/saglik", label: "Finansal Sağlık", icon: HeartPulse },
             { to: "/tekrarlayan", label: "Tekrarlayan İşlemler", icon: CalendarClock },
+            { to: "/karlilik", label: "İş kârlılığı", icon: Coins },
+            { to: "/zarflar", label: "Bütçe zarfları", icon: WalletCards },
             { to: "/rapor", label: "Raporlar", icon: ClipboardList },
             { to: "/hesaplayici", label: "Maliyet hesaplayıcı", icon: Calculator },
             { to: "/puantaj", label: "Puantaj", icon: CalendarDays },
@@ -596,7 +601,7 @@ export function AppShell() {
         )}
       </main>
 
-      {showScrollTop && <Button type="button" variant="secondary" size="icon" aria-label={t("Yukarı çık")} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} className="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] right-4 z-30 size-11 rounded-full border bg-background/90 shadow-lg backdrop-blur transition duration-200 hover:-translate-y-0.5"><ArrowUp className="size-4"/></Button>}
+      {showScrollTop && <Button type="button" variant="secondary" size="icon" aria-label={t("Yukarı çık")} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} className="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] right-4 z-30 size-11 rounded-full border bg-background/90 transition duration-200 hover:-translate-y-0.5"><ArrowUp className="size-4"/></Button>}
 
       {isUsta && mobileQuickAdd && path !== "/ayarlar" && <div className="speed-dial fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 lg:bottom-5">
         {quickMenuOpen && <><button type="button" aria-label="Hızlı menüyü kapat" className="speed-dial-backdrop fixed inset-0 -z-10" onClick={() => setQuickMenuOpen(false)}/><div className="speed-dial-actions absolute bottom-[4.4rem] right-0 flex w-52 flex-col gap-2">
@@ -613,10 +618,10 @@ export function AppShell() {
             return;
           }
           setQuickMenuOpen((open) => !open);
-        }} className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform duration-300 active:scale-95"><Plus className={`size-6 transition-transform duration-300 ${quickMenuOpen ? "rotate-45" : ""}`} /></Button>
+        }} className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground transition-transform duration-300 active:scale-95"><Plus className={`size-6 transition-transform duration-300 ${quickMenuOpen ? "rotate-45" : ""}`} /></Button>
       </div>}
 
-      <nav className={cn("mobile-glass-dock safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 shadow-2xl backdrop-blur-xl transition-transform duration-200 lg:hidden", keyboardOpen && "translate-y-full pointer-events-none")} style={{ "--dock-active-index": `${Math.max(0, mobileNav.filter((target) => canUseModule(target)).findIndex((target) => navigationPath.startsWith(target))) * (100 / 6)}%` } as React.CSSProperties}>
+      <nav className={cn("mobile-glass-dock safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 transition-transform duration-200 lg:hidden", keyboardOpen && "translate-y-full pointer-events-none")} style={{ "--dock-active-index": `${Math.max(0, mobileNav.filter((target) => canUseModule(target)).findIndex((target) => navigationPath.startsWith(target))) * (100 / 6)}%` } as React.CSSProperties}>
         <span className="dock-active-indicator" aria-hidden="true" />
         <div className="mx-auto grid max-w-xl grid-cols-6">
           {mobileNav.filter((target) => canUseModule(target)).map((target) => {
@@ -635,7 +640,7 @@ export function AppShell() {
                 onPointerLeave={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
                 className={cn("glass-nav-item relative flex min-w-0 flex-col items-center gap-1 py-3 text-[11px] font-medium", active ? "is-active text-primary" : "text-muted-foreground")}
               >
-                {longPressedPath === target && <span className="pointer-events-none absolute -top-8 z-50 whitespace-nowrap rounded-lg border bg-popover px-2 py-1 text-[10px] font-semibold text-popover-foreground shadow-lg">{t(n.label)}</span>}
+                {longPressedPath === target && <span className="pointer-events-none absolute -top-8 z-50 whitespace-nowrap rounded-lg border bg-popover px-2 py-1 text-[10px] font-semibold text-popover-foreground ">{t(n.label)}</span>}
                 <span className="relative"><n.icon className="size-5" />{locked && <span className="absolute -right-2 -top-1 rounded-full bg-primary px-1 text-[7px] font-bold text-primary-foreground">K</span>}</span>
                 {t(n.label)}
                 {n.to === "/isler" && openToday.length > 0 && <span className="absolute right-1/4 top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[9px] leading-4 text-primary-foreground" aria-label={`${openToday.length} açık iş`}>{openToday.length}</span>}

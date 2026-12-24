@@ -77,12 +77,12 @@ export function CariList() {
     <div className="space-y-4">
       {/* Özet kartlar */}
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-500/10 via-card/90 to-card p-3 shadow-sm backdrop-blur">
+        <div className="rounded-2xl border border-amber-500/20 bg-card p-3 shadow-sm ">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1"><TrendingUp className="size-3 text-warning" />Toplam Alacak</div>
           <div className="num font-bold text-warning">{formatTL(total)}</div>
           <div className="text-[10px] text-muted-foreground">{rows.filter(r => r.balance > 0).length} müşteri</div>
         </div>
-        <div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-card/90 to-card p-3 shadow-sm backdrop-blur">
+        <div className="rounded-2xl border border-emerald-500/20 bg-card p-3 shadow-sm ">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1"><TrendingDown className="size-3 text-green-600" />Toplam Ödenmiş</div>
           <div className="num font-bold text-green-600">{formatTL(rows.reduce((s,r) => s + Math.max(0, -r.balance), 0))}</div>
           <div className="text-[10px] text-muted-foreground">{rows.filter(r => r.balance <= 0).length} müşteri</div>
@@ -115,22 +115,22 @@ export function CariList() {
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Bakiyeye göre filtrele">{([ ["all", "Tümü"], ["receivable", "Alacaklı"], ["payable", "Borçlu"], ["clear", "Bakiyesiz"] ] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={balanceFilter === key} onClick={() => setBalanceFilter(key)} className={`min-h-9 rounded-full border px-3 text-xs font-medium transition duration-150 motion-safe:active:scale-[.97] ${balanceFilter === key ? "scale-[1.03] border-primary/40 bg-primary/10 text-primary" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
         <label className="ml-auto flex min-h-9 items-center gap-2 rounded-lg border bg-card px-2 text-xs text-muted-foreground">Sırala<select aria-label="Cari hesapları sırala" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="min-h-8 bg-transparent font-medium text-foreground"><option value="name">Ada göre</option><option value="largest">Bakiye: yüksekten</option><option value="smallest">Bakiye: düşükten</option></select></label>
       </div>
-      {customers.isLoading ? null : rows.length === 0 ? (
+      {customers.isLoading ? <div className="shimmer-skeleton h-24 rounded-xl" aria-label="Müşteriler yükleniyor"/> : rows.length === 0 ? (
         <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Henüz müşteri yok. Sağ alttaki + ile ekleyin.</div>
       ) : filteredRows.length === 0 ? (
         <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Bu filtrede müşteri yok.</div>
       ) : (
-        <div className={view === "grid2" ? "grid grid-cols-1 gap-2 sm:grid-cols-2" : view === "grid3" ? "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" : "space-y-2"}>
+        <div className={"overflow-hidden rounded-2xl border bg-card " + (view === "grid2" ? "grid sm:grid-cols-2" : view === "grid3" ? "grid sm:grid-cols-2 lg:grid-cols-3" : "divide-y divide-border")}>
           {filteredRows.slice(0, visibleLimit).map(({ c, balance, overdue, silentDays, segment }, index) => (
             <SwipeRow key={`${sortBy}:${c.id}`} onDelete={() => del(c.id, `${c.name} silindi`)}>
-              <Link to="/cari/$id" params={{ id: c.id }} style={{ animationDelay: `${Math.min(index * 18, 180)}ms` }} className={`customer-sort-enter group flex h-full transition hover:border-primary/35 hover:bg-primary/[0.025] ${view === "grid2" || view === "grid3" ? "min-h-48 flex-col items-center justify-center gap-2 rounded-2xl border bg-card p-4 text-center hover:-translate-y-0.5 hover:shadow-md" : view === "compact" ? "min-h-10 items-center gap-2 px-3 py-1.5" : `items-center gap-3 rounded-2xl border-l-4 p-4 ${balance > 0 ? "border-l-amber-500" : balance < 0 ? "border-l-emerald-500" : "border-l-muted"}`} `}>
+              <Link to="/cari/$id" params={{ id: c.id }} style={{ animationDelay: `${Math.min(index * 18, 180)}ms` }} className={`customer-sort-enter group flex h-full transition hover:border-primary/35 hover:bg-primary/[0.025] ${view === "grid2" || view === "grid3" ? "min-h-28 flex-col justify-center gap-2 border-b border-border p-4" : view === "compact" ? "min-h-10 items-center gap-2 px-3 py-1.5" : "min-h-12 items-center gap-3 px-4 py-3"} `}>
                 <CustomerAvatar name={c.name} className={view === "grid2" || view === "grid3" ? "size-14 text-lg" : view === "compact" ? "size-7 text-[10px]" : "size-10"}/>
                 <div className={`min-w-0 ${view === "grid2" || view === "grid3" ? "w-full" : "flex-1"}`}>
                   <div className="truncate font-medium">{c.name}</div>
                   {view !== "compact" && <div className={`truncate text-xs text-muted-foreground ${view === "grid2" || view === "grid3" ? "mt-0.5" : ""}`}>{c.phone || c.address || "—"}{view !== "grid2" && view !== "grid3" ? ` · ${segment} · ${silentDays} gün` : ""}</div>}
                   {(view === "grid2" || view === "grid3") && <div className="mt-1 truncate text-[10px] text-muted-foreground">{segment} · {silentDays} gündür hareket yok</div>}
                 </div>
-                <div className={view === "grid2" || view === "grid3" ? "text-center" : "text-right"}>
+                <div className={"ml-auto shrink-0 text-right"}>
                   <div className={`num font-semibold ${balance > 0 ? "text-warning" : balance < 0 ? "text-success" : "text-muted-foreground"}`}>{formatTL(balance)}</div>
                   {overdue > 0 && <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">30+ gün</span>}
                 </div>

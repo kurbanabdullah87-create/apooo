@@ -85,7 +85,12 @@ function Settings() {
   const [count, setCount] = useState(0);
   const [fieldMode, setFieldMode] = useState(() => { try { return localStorage.getItem("saha-field-mode") === "sunlight"; } catch { return false; } });
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem("saha-theme") ?? "ocean"; } catch { return "ocean"; } });
-  const [appMode, setAppMode] = useState(() => { try { const stored = localStorage.getItem("app_theme"); return stored === "emerald" || stored === "soft-light" || stored === "obsidian" ? stored : "obsidian"; } catch { return "obsidian"; } });
+  const [appMode, setAppMode] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode");
+      return saved && ["atolye", "atolye-acik", "obsidian", "emerald", "soft-light"].includes(saved) ? saved : "atolye";
+    } catch { return "atolye"; }
+  });
   const [animationMode, setAnimationMode] = useState<MotionMode>(() => getMotion());
   const [authTrace, setAuthTrace] = useState<AuthTraceRow[]>(() => readAuthTrace());
   const [remindersEnabled, setRemindersEnabled] = useState(() => { try { return localStorage.getItem("saha-reminders-enabled") !== "false"; } catch { return false; } });
@@ -111,10 +116,11 @@ function Settings() {
   }, [theme]);
   useEffect(() => {
     document.documentElement.dataset.appTheme = appMode;
-    document.documentElement.dataset.appMode = appMode === "soft-light" ? "light" : "dark";
+    document.documentElement.dataset.appMode = appMode === "soft-light" || appMode === "atolye-acik" ? "light" : "dark";
+    document.documentElement.classList.toggle("dark", document.documentElement.dataset.appMode === "dark");
     try { localStorage.setItem("app_theme", appMode); localStorage.setItem("saha-app-mode", appMode); } catch { /* device storage can be disabled */ }
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (meta) meta.content = appMode === "soft-light" ? "#f4f6f9" : appMode === "emerald" ? "#09251f" : "#070b14";
+    if (meta) meta.content = appMode === "atolye" ? "oklch(.19 .006 70)" : appMode === "atolye-acik" ? "oklch(.965 .01 85)" : appMode === "soft-light" ? "#f4f6f9" : appMode === "emerald" ? "#09251f" : "#070b14";
   }, [appMode]);
   useEffect(() => {
     const syncMotion = (event: Event) => setAnimationMode((event as CustomEvent<MotionMode>).detail);
@@ -145,9 +151,9 @@ function Settings() {
       </div>
       <section aria-label="Abonelik durumu" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Abonelik durumu</h2><p className="mt-1 text-sm">{me.data?.hasFullAccess ? "Premium etkin" : "Ücretsiz plan etkin"}</p>{validPremiumEnd && <p className="mt-1 text-xs text-muted-foreground">Erişim bitişi: {premiumEnd.toLocaleDateString("tr-TR", { year: "numeric", month: "long", day: "numeric" })}</p>}</div><div className="flex flex-wrap gap-2"><Link to="/premium" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground">Plan ayrıntıları <ArrowUpRight className="size-4"/></Link><a href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-medium">Google Play fatura / iptal <ArrowUpRight className="size-4"/></a></div></section>
       <section className="space-y-2 rounded-2xl border bg-card p-4"><h2 className="font-semibold">Hakkında ve destek</h2><p className="text-sm text-muted-foreground">Bu uygulama banka, ödeme kuruluşu veya finansal danışman değildir.</p><div className="flex flex-wrap gap-2 text-sm"><a className="rounded-lg border px-3 py-2" href={`mailto:abdullahkurban670@gmail.com?subject=${encodeURIComponent("Yevmiyelerim geri bildirim")}&body=${encodeURIComponent(`Cihaz: ${typeof navigator !== "undefined" ? navigator.userAgent : "Bilinmiyor"}\nUygulama: ${APP_VERSION}`)}`}>Geri bildirim / Sorun bildir</a><Link className="rounded-lg border px-3 py-2" to="/gizlilik">Gizlilik</Link><Link className="rounded-lg border px-3 py-2" to="/kullanim-sartlari">Kullanım şartları</Link><Link className="rounded-lg border px-3 py-2" to="/hesap-sil">Hesap silme</Link><a className="rounded-lg border px-3 py-2" href="https://play.google.com/store/account/subscriptions" target="_blank" rel="noopener noreferrer">Abonelik yönetimi</a></div><p className="text-xs text-muted-foreground">Sürüm {APP_VERSION} · Destek: abdullahkurban670@gmail.com</p></section>
-      <ThemeSettings value={theme} onChange={setTheme} mode={appMode} onModeChange={setAppMode} animationMode={animationMode} onAnimationModeChange={(mode) => { setAnimationMode(mode); setMotion(mode); toast.success(`Hareket: ${mode === "full" ? "Tam" : mode === "subtle" ? "Sade" : "Kapalı"}`); }} />
+      <ThemeSettings value={theme} onChange={(accent) => { setTheme(accent); if (appMode === "atolye" || appMode === "atolye-acik") setAppMode(appMode === "atolye-acik" ? "soft-light" : "obsidian"); }} mode={appMode} onModeChange={setAppMode} animationMode={animationMode} onAnimationModeChange={(mode) => { setAnimationMode(mode); setMotion(mode); toast.success(`Hareket: ${mode === "full" ? "Tam" : mode === "subtle" ? "Sade" : "Kapalı"}`); }} />
       <details className="rounded-2xl border bg-card p-4"><summary className="cursor-pointer font-semibold">Oturum tanı kaydı ({authTrace.length})</summary><ol className="mt-3 max-h-64 space-y-1 overflow-auto font-mono text-xs">{[...authTrace].reverse().map((row, index) => <li key={`${row.time}-${row.event}-${index}`}>{new Date(row.time).toLocaleString("tr-TR")} · {row.event} · kullanıcı {row.user ? "var" : "yok"}</li>)}</ol>{authTrace.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Henüz oturum olayı kaydedilmedi.</p>}</details>
-      <AppearancePreferences />
+      <AppearancePreferences theme={appMode} onThemeChange={setAppMode} />
       <section aria-live="polite" className="motion-preview rounded-2xl border bg-card p-4">
         <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Canlı hareket önizlemesi</h2><span className="text-xs text-muted-foreground">{animationMode === "full" ? "Tam" : animationMode === "subtle" ? "Sade" : "Kapalı"}</span></div>
         <div className={`motion-preview-stage motion-preview-${animationMode} flex min-h-20 items-center gap-3 rounded-xl border bg-background p-3`}><span className="motion-preview-orb size-8 shrink-0 rounded-full bg-primary"/><div className="motion-preview-card h-10 flex-1 rounded-lg border bg-card"/><span className="text-xs text-muted-foreground">Modu değiştirerek farkı görün</span></div>

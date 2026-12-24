@@ -4,7 +4,10 @@ import {
   setAppearance,
   type AppearancePreferences as Preferences,
 } from "@/lib/motion";
-export function AppearancePreferences() {
+export function AppearancePreferences({ theme, onThemeChange }: {
+  theme: string;
+  onThemeChange: (theme: string) => void;
+}) {
   const [density, setDensity] = useState(() => localStorage.getItem("saha-density") ?? "normal");
   const [readable, setReadable] = useState(
     () => localStorage.getItem("saha-readable-font") === "true",
@@ -25,6 +28,16 @@ export function AppearancePreferences() {
   return (
     <section className="space-y-3 rounded-2xl border bg-card p-4">
       <h2 className="font-semibold">Görünüm & hareket</h2>
+      <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
+        Arayüz teması
+        <select className="rounded-lg border bg-background px-3 py-2" value={theme} onChange={(event) => onThemeChange(event.target.value)}>
+          <option value="atolye">Atölye</option>
+          <option value="atolye-acik">Atölye (açık)</option>
+          <option value="obsidian">Obsidyen Koyu</option>
+          <option value="emerald">Zümrüt Gece</option>
+          <option value="soft-light">Yumuşak Açık</option>
+        </select>
+      </label>
       <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
         Liste yoğunluğu
         <select

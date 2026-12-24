@@ -200,7 +200,7 @@ export function CustomerDetail() {
           Cari hesaplar
         </Link>
       </Button>
-      <div className={compactProfile ? "sticky top-14 z-20 flex items-start justify-between gap-3 rounded-2xl border bg-background/90 px-3 py-2 shadow-md backdrop-blur transition-all duration-200" : "sticky top-14 z-20 flex items-start justify-between gap-3 rounded-2xl border bg-background/90 px-3 py-4 backdrop-blur transition-all duration-200"}>
+      <div className={compactProfile ? "sticky top-14 z-20 flex items-start justify-between gap-3 rounded-2xl border bg-background/90 px-3 py-2 shadow-md transition-all duration-200" : "sticky top-14 z-20 flex items-start justify-between gap-3 rounded-2xl border bg-background/90 px-3 py-4 transition-all duration-200"}>
         <div className="min-w-0">
           <h1 className={compactProfile ? "break-words text-lg font-bold transition-all duration-200" : "break-words text-2xl font-bold transition-all duration-200"}>{c.name}</h1>
           <p className={compactProfile ? "h-0 overflow-hidden text-sm text-muted-foreground opacity-0 transition-all duration-200" : "text-sm text-muted-foreground opacity-100 transition-all duration-200"}>{"★".repeat(c.rating ?? 0)}</p>
@@ -214,7 +214,7 @@ export function CustomerDetail() {
           <Pencil />
         </Button>
       </div>
-      <section aria-label="Tahmini müşteri yaşam boyu değeri" className="rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 to-card p-4">
+      <section aria-label="Tahmini müşteri yaşam boyu değeri" className="rounded-2xl border border-emerald-500/25 bg-card p-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Müşteri değeri · tahmini</p>
         <p className="num mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-300">{formatTL(customerValue.estimate)}</p>
         <p className="mt-1 text-xs text-muted-foreground">Tüm müşterilerin ortalama tahmini değeri: {formatTL(customerValue.averageLifetimeValue)} · {customerValue.jobs} kayıtlı iş</p>
@@ -307,7 +307,7 @@ export function CustomerDetail() {
       <div role="group" aria-label="Hesap dökümü hareket filtresi" className="flex gap-1 rounded-xl border bg-card p-1">{([ ["all", "Tümü"], ["debt", "Borçlar"], ["payment", "Tahsilatlar"] ] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={ledgerFilter === key} onClick={() => setLedgerFilter(key)} className={`min-h-9 flex-1 rounded-lg px-2 text-xs font-semibold transition ${ledgerFilter === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
       {visibleRows.map((t, index) => (
         <div className="relative flex items-center gap-3 border-b py-3 pl-7 before:absolute before:bottom-0 before:left-2 before:top-0 before:border-l before:border-dashed before:border-muted-foreground/30" key={t.id}>
-          <span aria-hidden="true" className={`absolute left-[5px] top-5 size-2 rounded-full ring-2 ring-background ${index === 0 ? "bg-primary motion-safe:animate-pulse" : "bg-muted-foreground/50"}`}/>
+          <span aria-hidden="true" className={`absolute left-[5px] top-5 size-2 rounded-full ring-2 ring-background ${index === 0 ? "bg-primary " : "bg-muted-foreground/50"}`}/>
           <div className="min-w-0 flex-1">
             <p className="break-words text-sm">
               {t.description || (t.kind === "debt" ? "İş ücreti" : "Tahsilat")}

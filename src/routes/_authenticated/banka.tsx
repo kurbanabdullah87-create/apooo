@@ -293,13 +293,13 @@ function CashFlow() {
           <Input aria-label="Bitiş tarihi" type="date" min={startDate || undefined} value={endDate} onChange={(event) => setEndDate(event.target.value)}/>
         </>}
       </div>
-      {rows.isLoading ? <p className="text-sm text-muted-foreground">Kayıtlar yükleniyor…</p>
+      {rows.isLoading ? <div className="shimmer-skeleton h-20 rounded-xl" aria-label="Kayıtlar yükleniyor"/>
         : rows.isError ? <p role="alert" className="text-sm text-destructive">Kasa hareketleri okunamadı.</p>
         : groups.length ? (
-          <div className="space-y-5">{groups.map(([date, items]) => (
-            <div key={date}>
+          <div className="divide-y divide-border">{groups.map(([date, items]) => (
+            <div key={date} className="py-2">
               <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{formatDate(date)}</h3>
-              <ul className="divide-y">{items.map((row) => (
+              <ul className="divide-y divide-border">{items.map((row) => (
                 <li key={row.id}>
                   <button type="button" onClick={() => { setDetailId(row.id); setEditing(false); }} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-2 py-3 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                     <span className="min-w-0">

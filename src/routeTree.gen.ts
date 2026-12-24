@@ -33,6 +33,7 @@ import { Route as AuthenticatedGunlukRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedHavaRouteImport } from './routes/_authenticated/hava'
 import { Route as AuthenticatedHesaplayiciRouteImport } from './routes/_authenticated/hesaplayici'
 import { Route as AuthenticatedIslerRouteImport } from './routes/_authenticated/isler'
+import { Route as AuthenticatedKarlilikRouteImport } from './routes/_authenticated/karlilik'
 import { Route as AuthenticatedKasaRouteImport } from './routes/_authenticated/kasa'
 import { Route as AuthenticatedMetrajRouteImport } from './routes/_authenticated/metraj'
 import { Route as AuthenticatedPanelRouteImport } from './routes/_authenticated/panel'
@@ -50,6 +51,7 @@ import { Route as AuthenticatedTeklifRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedTekrarlayanRouteImport } from './routes/_authenticated/tekrarlayan'
 import { Route as AuthenticatedYapayZekaRouteImport } from './routes/_authenticated/yapay-zeka'
 import { Route as AuthenticatedYevmiyeRouteImport } from './routes/_authenticated/yevmiye'
+import { Route as AuthenticatedZarflarRouteImport } from './routes/_authenticated/zarflar'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthenticatedCariIndexRouteImport } from './routes/_authenticated/cari.index'
@@ -176,6 +178,11 @@ const AuthenticatedIslerRoute = AuthenticatedIslerRouteImport.update({
   path: '/isler',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedKarlilikRoute = AuthenticatedKarlilikRouteImport.update({
+  id: '/karlilik',
+  path: '/karlilik',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedKasaRoute = AuthenticatedKasaRouteImport.update({
   id: '/kasa',
   path: '/kasa',
@@ -262,6 +269,11 @@ const AuthenticatedYevmiyeRoute = AuthenticatedYevmiyeRouteImport.update({
   path: '/yevmiye',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedZarflarRoute = AuthenticatedZarflarRouteImport.update({
+  id: '/zarflar',
+  path: '/zarflar',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/callback',
   path: '/callback',
@@ -312,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/isler': typeof AuthenticatedIslerRoute
+  '/karlilik': typeof AuthenticatedKarlilikRoute
   '/kasa': typeof AuthenticatedKasaRoute
   '/metraj': typeof AuthenticatedMetrajRoute
   '/panel': typeof AuthenticatedPanelRoute
@@ -329,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/tekrarlayan': typeof AuthenticatedTekrarlayanRoute
   '/yapay-zeka': typeof AuthenticatedYapayZekaRoute
   '/yevmiye': typeof AuthenticatedYevmiyeRoute
+  '/zarflar': typeof AuthenticatedZarflarRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/cari/$id': typeof AuthenticatedCariIdRoute
@@ -359,6 +373,7 @@ export interface FileRoutesByTo {
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/isler': typeof AuthenticatedIslerRoute
+  '/karlilik': typeof AuthenticatedKarlilikRoute
   '/kasa': typeof AuthenticatedKasaRoute
   '/metraj': typeof AuthenticatedMetrajRoute
   '/panel': typeof AuthenticatedPanelRoute
@@ -376,6 +391,7 @@ export interface FileRoutesByTo {
   '/tekrarlayan': typeof AuthenticatedTekrarlayanRoute
   '/yapay-zeka': typeof AuthenticatedYapayZekaRoute
   '/yevmiye': typeof AuthenticatedYevmiyeRoute
+  '/zarflar': typeof AuthenticatedZarflarRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/cari/$id': typeof AuthenticatedCariIdRoute
@@ -408,6 +424,7 @@ export interface FileRoutesById {
   '/_authenticated/hava': typeof AuthenticatedHavaRoute
   '/_authenticated/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/_authenticated/isler': typeof AuthenticatedIslerRoute
+  '/_authenticated/karlilik': typeof AuthenticatedKarlilikRoute
   '/_authenticated/kasa': typeof AuthenticatedKasaRoute
   '/_authenticated/metraj': typeof AuthenticatedMetrajRoute
   '/_authenticated/panel': typeof AuthenticatedPanelRoute
@@ -425,6 +442,7 @@ export interface FileRoutesById {
   '/_authenticated/tekrarlayan': typeof AuthenticatedTekrarlayanRoute
   '/_authenticated/yapay-zeka': typeof AuthenticatedYapayZekaRoute
   '/_authenticated/yevmiye': typeof AuthenticatedYevmiyeRoute
+  '/_authenticated/zarflar': typeof AuthenticatedZarflarRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/_authenticated/cari/$id': typeof AuthenticatedCariIdRoute
@@ -457,6 +475,7 @@ export interface FileRouteTypes {
     | '/hava'
     | '/hesaplayici'
     | '/isler'
+    | '/karlilik'
     | '/kasa'
     | '/metraj'
     | '/panel'
@@ -474,6 +493,7 @@ export interface FileRouteTypes {
     | '/tekrarlayan'
     | '/yapay-zeka'
     | '/yevmiye'
+    | '/zarflar'
     | '/auth/callback'
     | '/auth/reset-password'
     | '/cari/$id'
@@ -504,6 +524,7 @@ export interface FileRouteTypes {
     | '/hava'
     | '/hesaplayici'
     | '/isler'
+    | '/karlilik'
     | '/kasa'
     | '/metraj'
     | '/panel'
@@ -521,6 +542,7 @@ export interface FileRouteTypes {
     | '/tekrarlayan'
     | '/yapay-zeka'
     | '/yevmiye'
+    | '/zarflar'
     | '/auth/callback'
     | '/auth/reset-password'
     | '/cari/$id'
@@ -552,6 +574,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hava'
     | '/_authenticated/hesaplayici'
     | '/_authenticated/isler'
+    | '/_authenticated/karlilik'
     | '/_authenticated/kasa'
     | '/_authenticated/metraj'
     | '/_authenticated/panel'
@@ -569,6 +592,7 @@ export interface FileRouteTypes {
     | '/_authenticated/tekrarlayan'
     | '/_authenticated/yapay-zeka'
     | '/_authenticated/yevmiye'
+    | '/_authenticated/zarflar'
     | '/auth/callback'
     | '/auth/reset-password'
     | '/_authenticated/cari/$id'
@@ -760,6 +784,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIslerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/karlilik': {
+      id: '/_authenticated/karlilik'
+      path: '/karlilik'
+      fullPath: '/karlilik'
+      preLoaderRoute: typeof AuthenticatedKarlilikRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/kasa': {
       id: '/_authenticated/kasa'
       path: '/kasa'
@@ -879,6 +910,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedYevmiyeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/zarflar': {
+      id: '/_authenticated/zarflar'
+      path: '/zarflar'
+      fullPath: '/zarflar'
+      preLoaderRoute: typeof AuthenticatedZarflarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/callback'
@@ -931,6 +969,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHavaRoute: typeof AuthenticatedHavaRoute
   AuthenticatedHesaplayiciRoute: typeof AuthenticatedHesaplayiciRoute
   AuthenticatedIslerRoute: typeof AuthenticatedIslerRoute
+  AuthenticatedKarlilikRoute: typeof AuthenticatedKarlilikRoute
   AuthenticatedKasaRoute: typeof AuthenticatedKasaRoute
   AuthenticatedMetrajRoute: typeof AuthenticatedMetrajRoute
   AuthenticatedPanelRoute: typeof AuthenticatedPanelRoute
@@ -948,6 +987,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTekrarlayanRoute: typeof AuthenticatedTekrarlayanRoute
   AuthenticatedYapayZekaRoute: typeof AuthenticatedYapayZekaRoute
   AuthenticatedYevmiyeRoute: typeof AuthenticatedYevmiyeRoute
+  AuthenticatedZarflarRoute: typeof AuthenticatedZarflarRoute
   AuthenticatedCariIdRoute: typeof AuthenticatedCariIdRoute
   AuthenticatedCariYeniRoute: typeof AuthenticatedCariYeniRoute
   AuthenticatedCariIndexRoute: typeof AuthenticatedCariIndexRoute
@@ -967,6 +1007,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHavaRoute: AuthenticatedHavaRoute,
   AuthenticatedHesaplayiciRoute: AuthenticatedHesaplayiciRoute,
   AuthenticatedIslerRoute: AuthenticatedIslerRoute,
+  AuthenticatedKarlilikRoute: AuthenticatedKarlilikRoute,
   AuthenticatedKasaRoute: AuthenticatedKasaRoute,
   AuthenticatedMetrajRoute: AuthenticatedMetrajRoute,
   AuthenticatedPanelRoute: AuthenticatedPanelRoute,
@@ -984,6 +1025,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTekrarlayanRoute: AuthenticatedTekrarlayanRoute,
   AuthenticatedYapayZekaRoute: AuthenticatedYapayZekaRoute,
   AuthenticatedYevmiyeRoute: AuthenticatedYevmiyeRoute,
+  AuthenticatedZarflarRoute: AuthenticatedZarflarRoute,
   AuthenticatedCariIdRoute: AuthenticatedCariIdRoute,
   AuthenticatedCariYeniRoute: AuthenticatedCariYeniRoute,
   AuthenticatedCariIndexRoute: AuthenticatedCariIndexRoute,

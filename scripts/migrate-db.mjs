@@ -705,10 +705,11 @@ try {
     await applyMigration(tx, "0053_force_row_level_security.sql", "0053_force_row_level_security");
     await applyMigration(tx, "0054_bank_fields_nullable.sql", "0054_bank_fields_nullable");
     await applyMigration(tx, "0055_workshop_shares.sql", "0055_workshop_shares");
+    await applyMigration(tx, "0056_budget_envelopes.sql", "0056_budget_envelopes");
 
   });
 
-  const requiredTables = ["debt_records", "debt_installments", "debt_payments", "debt_payment_promises", "credit_card_records", "business_profiles", "business_profile_audit", "audit_events", "authorized_emails", "plan_entitlements", "admin_plan_grants", "admin_plan_grant_events", "free_feature_access", "plan_pricing", "plan_campaigns", "app_usage_events", "ai_reports", "ai_consents", "ai_usage"];
+  const requiredTables = ["debt_records", "debt_installments", "debt_payments", "debt_payment_promises", "credit_card_records", "business_profiles", "business_profile_audit", "audit_events", "authorized_emails", "plan_entitlements", "admin_plan_grants", "admin_plan_grant_events", "free_feature_access", "plan_pricing", "plan_campaigns", "app_usage_events", "ai_reports", "ai_consents", "ai_usage", "budget_envelopes"];
   const missing = [];
   for (const name of requiredTables) {
     if (!(await tableExists(client, name))) missing.push(name);
