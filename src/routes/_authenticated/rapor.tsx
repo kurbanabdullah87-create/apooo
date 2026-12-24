@@ -1,3 +1,5 @@
+import { drawDocumentHeading, drawSummaryCards } from "@/lib/pdf-layout";
+import { downloadReportWorkbook } from "@/lib/report-export";
 import { preparePdfText } from "@/lib/pdf-font";
 import { drawPdfTable, finishPdfTables, formatPdfMoney, setPdfFont } from "@/lib/pdf-table";
 import { getAppLocale } from "@/lib/locale";
@@ -185,14 +187,10 @@ function MonthlyReport() {
       const { jsPDF } = await import("jspdf"); const doc = new jsPDF({ unit: "mm", format: "a4" }); let y = 20;
       const pdfText = await preparePdfText(doc);
       doc.setProperties({ title: APP_NAME + " aylık raporu · " + title, subject: "Aylık finans ve operasyon özeti", author: APP_NAME, creator: APP_NAME });
-      setPdfFont(doc, "bold");
-      doc.setFontSize(18);
-      doc.text(pdfText(APP_NAME.toLocaleUpperCase("tr-TR") + " · AYLIK RAPOR"), 18, y);
-      setPdfFont(doc, "normal");
-      doc.setFontSize(10);
-      doc.text(pdfText(title), 18, y += 9);
-      doc.text(pdfText("Usta / işletme profili: " + (businessProfile.activeProfile?.name ?? "Profil belirtilmemiş")), 18, y += 8);
-      y += 7;
+      y=drawDocumentHeading(doc,{business:{name:businessProfile.activeProfile?.name || APP_NAME},
+        title:"Aylık finans raporu",number:"AY-" + month,date:new Date().toLocaleDateString(getAppLocale()),period:title},pdfText);
+      y=drawSummaryCards(doc,y,[{label:"Tahsilat",value:formatPdfMoney(data.summary.income)},
+        {label:"Gider",value:formatPdfMoney(data.summary.expense)},{label:"Net",value:formatPdfMoney(data.summary.net)}],pdfText);
       let heading = "";
       let sectionRows: [string, string][] = [];
       const flushSection = () => {
@@ -226,7 +224,7 @@ function MonthlyReport() {
       doc.save(`yevmiye-finans-aylik-rapor-${month}.pdf`); toast.success("Aylık PDF raporu indirildi.");
     } catch { toast.error("PDF oluşturulamadı."); }
   }
-  async function exportCsv() {
+  async function exportCsv(format: "csv" | "xlsx" = "csv") {
     const rows: string[][] = [["Bölüm", "Gösterge", "Değer"], ["Rapor kapsamı", "Usta / işletme profili", businessProfile.activeProfile?.name ?? "Profil belirtilmemiş"], ["Rapor kapsamı", "Dönem", month], ["Analitik", "3 tam ay ortalama tahsilat çalışma hızı TRY", String(data.analytics.revenueRunRate)], ["Analitik", "3 tam ay ortalama gider TRY", String(data.analytics.expenseRunRate)], ["Analitik", "Geçmiş tahsilat aralığı TRY", `${data.analytics.revenueRange[0]} - ${data.analytics.revenueRange[1]}`], ["Analitik", "Açık iş sayısı", String(data.analytics.openJobs)], ["Analitik", "Açık işler kayıtlı tahmini tutar TRY", String(data.analytics.pipelineValue)], ...data.analytics.funnelStatuses.map((row) => ["İş hunisi", row.status, String(row.count)]), ...data.analytics.churnRiskCustomers.map((row) => ["Müşteri geri kazanım", row.name, `${row.daysSince} gündür hareket yok; tahsilat ${row.collected} TRY`]), ["Finans", "Brüt iş/alacak tahakkuk TRY", String(data.grossAccrued)], ["Finans", "Tahsilat TRY", String(data.summary.income)], ["Finans", "Gider TRY", String(data.summary.expense)], ["Finans", "Hak edilen yevmiye TRY", String(data.payrollEarned)], ["Finans", "Yevmiye ödeme ve avans TRY", String(data.payrollOutflow)], ["Finans", "Net nakit akışı TRY", String(data.summary.net)], ["İş", "Toplam", String(data.jobs)], ["İş", "Tamamlanan", String(data.completed)], ["İş", "Ortalama süre saat", String(data.averageHours)], ["İş maliyet analizi", "İş bedeli TRY", String(data.contributionTotals.revenue)], ["İş maliyet analizi", "Malzeme maliyeti TRY", String(data.contributionTotals.material)], ["İş maliyet analizi", "Bağlı gider TRY", String(data.contributionTotals.linkedExpenses)], ["İş maliyet analizi", "Kayıtlı maliyetler sonrası fark TRY", String(data.contributionTotals.recordedContribution)], ...data.jobContribution.map((row) => ["İş maliyet analizi", row.title, `Bedel ${row.revenue}; malzeme ${row.material}; bağlı gider ${row.linkedExpenses}; kayıtlı maliyetler sonrası fark ${row.recordedContribution}`]), ...data.topCustomers.map((row) => ["Müşteri", row.customer.name, String(row.income)]), ...data.staff.map((row) => ["Personel", row.name, `${row.hours.toFixed(1)} saat; hakediş ${row.earned}; ödeme ${row.paid}`]), ...data.equipmentUse.map((row) => ["Ekipman", row.name, `${row.uses} iş`]), ...data.expenseCategories.map((row) => ["Gider kategorisi", row.name, String(row.value)]), ...(bankVault.unlocked ? data.bankRows.map((row) => ["Kasa hareketi", `${row.date} · ${row.counterparty}`, `${row.direction === "incoming" ? "Gelen" : "Giden"} · ${row.amount} ${bankAccounts.data?.find((item) => item.id === row.account_id)?.currency || "TRY"} · ${row.description}`]) : [])];
     rows.push(...(["0-30", "31-60", "61-90", "90+"] as const).map((bucket) => ["Alacak yaşlandırma", `${bucket} gün`, `${data.aging[bucket].amount} TRY; ${data.aging[bucket].customers} müşteri; ${data.aging[bucket].invoices} kayıt`]));
     rows.push(...data.trendMonths.map((row) => ["12 aylık trend", row.key, `Tahsilat ${row.income} TRY; gider ${row.expense} TRY; iş ${row.jobs}`]));
@@ -236,6 +234,15 @@ function MonthlyReport() {
     rows.push(...data.vatSummary.map((row) => ["KDV özeti", `%${row.rate}`, `${row.count} kayıt; matrah ${row.base} TRY; KDV ${row.vat} TRY; toplam ${row.gross} TRY`]));
     rows.push(...data.seasonalTrend.map((row) => ["Yıllık mevsimsel karşılaştırma", row.name, `${new Date().getFullYear()} tahsilat ${row.currentRevenue} TRY (${row.currentJobs} iş); geçen yıl ${row.previousRevenue} TRY (${row.previousJobs} iş)`]));
     if (data.peakSeason) rows.push(["Mevsimsellik", "Geçmişte öne çıkan ay", `${new Date(2024, data.peakSeason.monthIndex, 1).toLocaleDateString(getAppLocale(), { month: "long" })}; ${data.peakSeason.yearsObserved} gözlem; ortalama ${data.peakSeason.averageRevenue} TRY`]);
+    if (format === "xlsx") {
+      void downloadReportWorkbook("Aylık finans raporu", "yevmiye-finans-aylik-rapor-" + month,
+        [{label:"Bölüm",width:26},{label:"Gösterge",width:55},{label:"Değer",width:55,kind:"number"}],
+        rows.slice(1).map(row => [row[0] ?? "", row[1] ?? "", /^-?\d+(\.\d+)?$/.test(row[2] ?? "") ? Number(row[2]) : row[2] ?? ""]),
+        {period:month,groupBy:0,business:{name:businessProfile.activeProfile?.name || APP_NAME},
+         summary:[{label:"Tahsilat",value:data.summary.income,kind:"money"},{label:"Gider",value:data.summary.expense,kind:"money"},
+          {label:"Net",value:data.summary.net,kind:"money"}]});
+      return;
+    }
     const csv = buildSafeCsv(rows, ";"); await saveFile(new Blob([csv], { type: "text/csv;charset=utf-8" }), `yevmiye-finans-aylik-rapor-${month}.csv`);
   }
   return <div className="mx-auto max-w-5xl space-y-4 pb-8"><header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Analiz ve raporlar</p><h1 className="text-2xl font-bold capitalize">{title}</h1><Disclaimer /></div><div className="flex gap-2"><Button variant="outline" size="icon" aria-label="Önceki ay" onClick={() => shift(-1)}><ChevronLeft/></Button><Button variant="outline" size="icon" aria-label="Sonraki ay" onClick={() => shift(1)}><ChevronRight/></Button><input aria-label="Rapor ayı" type="month" value={month} onChange={(event) => setMonth(event.target.value)} className="rounded-xl border bg-secondary px-2 text-sm"/></div></header>
@@ -264,7 +271,7 @@ function MonthlyReport() {
 </section>
       <section className="rounded-2xl border bg-card p-4"><h2 className="mb-3 font-semibold">Gider kategorileri</h2>{data.expenseCategories.length?data.expenseCategories.map((row)=><ReportLine key={row.name} label={row.name} value={formatTL(row.value)}/>):<p className="text-sm text-muted-foreground">Bu ay gider yok.</p>}</section>
       <section className="rounded-2xl border bg-card p-4"><h2 className="font-semibold">KDV matrah özeti</h2><p className="mb-2 text-xs text-muted-foreground">Bu dönemki cari borç kayıtlarında saklanan oranlardan hesaplanır; resmi beyanname veya tahsil edilen KDV değildir.</p>{data.vatSummary.length ? <div className="space-y-1">{data.vatSummary.map((row)=><div key={row.rate} className="grid grid-cols-2 gap-x-4 rounded-lg border-b py-2 text-xs sm:grid-cols-4"><strong>KDV %{row.rate} · {row.count} kayıt</strong><span>Matrah {formatTL(row.base)}</span><span>KDV {formatTL(row.vat)}</span><span>Toplam {formatTL(row.gross)}</span></div>)}</div> : <p className="text-sm text-muted-foreground">Bu ay oranı girilmiş cari borç kaydı yok.</p>}</section>
-      <div className="flex flex-wrap gap-2"><Button onClick={() => void exportPdf()}><Download/>PDF raporu indir</Button><Button variant="outline" onClick={exportCsv}><FileSpreadsheet/>Excel uyumlu CSV</Button></div><p className="text-[11px] text-muted-foreground">Rapor, hesabınızın erişebildiği kayıtlardan üretilir; Excel uyumlu CSV dosyası kullanır ve resmi muhasebe/vergi beyannamesi değildir.</p>
+      <div className="flex flex-wrap gap-2"><Button onClick={() => void exportPdf()}><Download/>PDF raporu indir</Button><Button variant="outline" onClick={() => void exportCsv("xlsx")}><FileSpreadsheet/>Excel indir</Button><Button variant="outline" onClick={() => void exportCsv()}><FileSpreadsheet/>Excel uyumlu CSV</Button></div><p className="text-[11px] text-muted-foreground">Rapor, hesabınızın erişebildiği kayıtlardan üretilir; Excel uyumlu CSV dosyası kullanır ve resmi muhasebe/vergi beyannamesi değildir.</p>
     </>}</div>;
 }
 function ReportLine({ label, value }: { label: string; value: React.ReactNode }) { return <div className="flex items-center justify-between gap-3 border-b py-2 last:border-0"><span className="text-muted-foreground">{label}</span><strong className="num text-right">{value}</strong></div>; }

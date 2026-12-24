@@ -1,3 +1,5 @@
+import { buildSafeCsv } from "@/lib/csv";
+import { downloadReportWorkbook } from "@/lib/report-export";
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -78,15 +80,24 @@ function Attendance() {
     }
   }
 
-  async function exportCsv() {
+  async function exportCsv(format: "csv" | "xlsx" = "csv") {
     const quote = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-    const lines = [["Tarih", "Çalışan", "Giriş", "Çıkış", "Süre", "Giriş enlem", "Giriş boylam", "Çıkış enlem", "Çıkış boylam"], ...rows.map((row) => [
-      String(row.payload.date ?? ""), members.find((member) => member.id === row.owner_id)?.username ?? "Çalışan",
+    const headers = ["Tarih", "Çalışan", "Giriş", "Çıkış", "Süre", "Giriş enlem", "Giriş boylam", "Çıkış enlem", "Çıkış boylam"];
+    const entries = rows.map(row => [
+      String(row.payload.date ?? ""), members.find(member => member.id === row.owner_id)?.username ?? "Çalışan",
       row.payload.clock_in_at ? new Date(String(row.payload.clock_in_at)).toLocaleTimeString(getAppLocale()) : "",
       row.payload.clock_out_at ? new Date(String(row.payload.clock_out_at)).toLocaleTimeString(getAppLocale()) : "Devam ediyor",
-      elapsedLabel(shiftDuration(row, now)), row.payload.clock_in_lat ?? "", row.payload.clock_in_lng ?? "", row.payload.clock_out_lat ?? "", row.payload.clock_out_lng ?? "",
-    ])].map((line) => line.map(quote).join(",")).join("\r\n");
-    await saveFile(new Blob(["\uFEFF", lines], { type: "text/csv;charset=utf-8" }), `yevmiye-finans-puantaj-${month}.csv`);
+      elapsedLabel(shiftDuration(row, now)), row.payload.clock_in_lat ?? "", row.payload.clock_in_lng ?? "",
+      row.payload.clock_out_lat ?? "", row.payload.clock_out_lng ?? ""
+    ]);
+    if (format === "xlsx") {
+      void downloadReportWorkbook("Puantaj", "yevmiye-puantaj-" + month,
+        headers.map((label,i) => ({label,width: i === 1 ? 26 : 18, ...(i === 0 ? {kind:"date" as const} : {})})),
+        entries.map(row => row.map(value => typeof value === "boolean" ? String(value) : value)), {period:month,groupBy:1});
+      return;
+    }
+    const lines = buildSafeCsv([headers, ...entries.map(row => row.map(String))]);
+    await saveFile(new Blob([lines], { type: "text/csv;charset=utf-8" }), `yevmiye-finans-puantaj-${month}.csv`);
   }
 
   const selectedName = members.find((member) => member.id === ownerId)?.username ?? me.data?.profile?.display_name ?? "Çalışan";
@@ -134,7 +145,8 @@ function Attendance() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-2"><Label htmlFor="attendance-month">Dönem</Label><Input id="attendance-month" type="month" value={month} onChange={(event) => setMonth(event.target.value)}/></div>
         {me.data?.isUsta && <div className="space-y-2"><Label htmlFor="attendance-worker"><Users className="mr-1 inline size-4"/>Çalışan</Label><select id="attendance-worker" className="h-11 min-w-48 rounded-xl border bg-background px-3 text-sm" value={ownerId} onChange={(event) => setSelectedOwner(event.target.value)}>{members.map((member) => <option key={member.id} value={member.id}>{member.username}</option>)}</select></div>}
-        {true && <Button variant="outline" onClick={exportCsv} disabled={!rows.length}><Download className="size-4"/>CSV indir</Button>}
+        <Button variant="outline" onClick={() => void exportCsv("xlsx")} disabled={!rows.length}>Excel indir</Button>
+        {true && <Button variant="outline" onClick={() => void exportCsv()} disabled={!rows.length}><Download className="size-4"/>CSV indir</Button>}
       </div>
       <div className="grid grid-cols-2 gap-3"><div className="rounded-2xl border bg-background p-3"><p className="text-xs text-muted-foreground">{monthTitle} vardiyaları</p><p className="mt-1 text-xl font-bold">{rows.length}</p></div><div className="rounded-2xl border bg-background p-3"><p className="text-xs text-muted-foreground">Toplam süre · {selectedName}</p><p className="mt-1 text-xl font-bold">{elapsedLabel(totalWorked)}</p></div></div>
       {attendance.isLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Puantaj kayıtları yükleniyor…</p> : rows.length === 0 ? <div className="rounded-2xl border border-dashed p-8 text-center"><CalendarDays className="mx-auto size-7 text-muted-foreground"/><p className="mt-2 text-sm font-medium">Bu ay için puantaj kaydı yok.</p><p className="mt-1 text-xs text-muted-foreground">Vardiya başlangıcında “Vardiyaya başla” düğmesine dokunun.</p></div> : <div className="space-y-2">{rows.map((row) => {

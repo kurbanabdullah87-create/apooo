@@ -19,8 +19,10 @@ export function drawPdfTable(doc: jsPDF, options: {
   rows: readonly (readonly Cell[])[];
   text: PdfText;
   title?: string;
+  professional?: boolean;
+  totalRows?: number;
 }) {
-  const { x, columns, rows, text, title } = options;
+  const { x, columns, rows, text, title, professional = true, totalRows = 0 } = options;
   const width = columns.reduce((total, column) => total + column.width, 0);
   const bottom = doc.internal.pageSize.getHeight() - 21;
   const top = 18;
@@ -32,12 +34,15 @@ export function drawPdfTable(doc: jsPDF, options: {
   function wrap(value: Cell, column: Column): string[] {
     const display = typeof value === "number" && column.currency
       ? formatPdfMoney(value, column.currency)
-      : String(value ?? "—");
+      : professional && typeof value === "number"
+        ? new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+        : String(value ?? "—");
     return doc.splitTextToSize(text(display), column.width - padding * 2);
   }
 
-  function paint(cells: string[][], height: number, header: boolean, striped: boolean) {
-    doc.setFillColor(header ? "#23354b" : striped ? "#f1f5f9" : "#ffffff");
+  function paint(cells: string[][], height: number, header: boolean, striped: boolean, total = false) {
+    doc.setFillColor(header ? "#102b44" : total ? "#dff2ef" : striped ? "#edf3f7" : "#ffffff");
+    if (total) setPdfFont(doc, "bold");
     doc.setDrawColor("#dce4ec");
     doc.setLineWidth(0.15);
     doc.rect(x, y, width, height, "FD");
@@ -56,10 +61,10 @@ export function drawPdfTable(doc: jsPDF, options: {
   }
 
   setPdfFont(doc, "bold");
-  doc.setFontSize(8);
+  doc.setFontSize(professional ? 9 : 8);
   const headers = columns.map((column) => wrap(column.header, column));
   const headerHeight = cellHeight(Math.max(1, ...headers.map((lines) => lines.length)));
-  doc.setFontSize(10);
+  doc.setFontSize(professional ? 9 : 10);
   const titleLines = title ? doc.splitTextToSize(text(title), width) as string[] : [];
   const headingHeight = titleLines.length ? titleLines.length * 4 + 3 : 0;
   function header() {
@@ -70,7 +75,7 @@ export function drawPdfTable(doc: jsPDF, options: {
       doc.text(titleLines, x, y + 4);
       y += headingHeight;
     }
-    doc.setFontSize(8);
+    doc.setFontSize(professional ? 9 : 8);
     paint(headers, headerHeight, true, false);
     setPdfFont(doc, "normal");
   }
@@ -96,7 +101,8 @@ export function drawPdfTable(doc: jsPDF, options: {
         continue;
       }
       const size = Math.min(length - start, fit);
-      paint(cells.map((lines) => lines.slice(start, start + size)), cellHeight(size), false, index % 2 === 1);
+      paint(cells.map((lines) => lines.slice(start, start + size)), cellHeight(size), false, index % 2 === 1, index >= rows.length - totalRows);
+      if (totalRows) setPdfFont(doc, "normal");
       start += size;
     }
   }

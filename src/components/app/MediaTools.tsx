@@ -1,4 +1,7 @@
 import { preparePdfText } from "@/lib/pdf-font";
+import { drawDocumentHeading } from "@/lib/pdf-layout";
+import { finishPdfTables } from "@/lib/pdf-table";
+import { APP_NAME } from "@/config/app";
 import { useEffect, useRef, useState } from "react";
 import SignaturePad from "signature_pad";
 import { Camera, Mic, Square, Pen, Trash2, Save, ScanLine, Download } from "lucide-react";
@@ -158,9 +161,15 @@ export function MediaTools({
       const image = new Image(); image.src = dataUrl;
       await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("Belge açılamadı.")); });
       const { jsPDF } = await import("jspdf"); const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
-      await preparePdfText(pdf);
-      const ratio = Math.min(186 / image.naturalWidth, 273 / image.naturalHeight); const width = image.naturalWidth * ratio; const height = image.naturalHeight * ratio;
-      pdf.addImage(dataUrl, "JPEG", (210 - width) / 2, (297 - height) / 2, width, height, undefined, "FAST");
+      const text = await preparePdfText(pdf);
+      const date = new Date().toLocaleDateString("sv-SE");
+      const y = drawDocumentHeading(pdf,{business:{name:APP_NAME},title:"Belge taraması",
+        number:"TARAMA-" + date,date},text);
+      const ratio = Math.min(182 / image.naturalWidth, (274-y) / image.naturalHeight);
+      const width = image.naturalWidth * ratio, height = image.naturalHeight * ratio;
+      pdf.addImage(dataUrl, dataUrl.startsWith("data:image/png") ? "PNG" : dataUrl.startsWith("data:image/webp") ? "WEBP" : "JPEG",
+        (210-width)/2, y+(274-y-height)/2, width, height, undefined, "FAST");
+      finishPdfTables(pdf,text);
       pdf.save(`saha-belge-taramasi-${new Date().toLocaleDateString("sv-SE")}.pdf`);
       await upload(scanFile, "scan"); toast.success("Tarama PDF olarak indirildi ve iş kaydına eklendi.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Tarama PDF'i oluşturulamadı."); }

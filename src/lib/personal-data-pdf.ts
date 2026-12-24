@@ -1,3 +1,6 @@
+import { drawDocumentHeading } from "./pdf-layout";
+import { finishPdfTables } from "./pdf-table";
+import { APP_NAME } from "@/config/app";
 import { saveFile } from "@/lib/file-transfer";
 
 const sections = [
@@ -95,7 +98,8 @@ export async function exportPersonalPdf(data: Record<string, unknown>, fileName:
   pdf.addFileToVFS("DejaVuSans-Bold.ttf", bold);
   pdf.addFont("DejaVuSans.ttf", "DejaVu", "normal");
   pdf.addFont("DejaVuSans-Bold.ttf", "DejaVu", "bold");
-  let y = 24;
+  let y = drawDocumentHeading(pdf,{business:{name:APP_NAME},title:"Kişisel verilerim",
+    number:"Kişisel veri dışa aktarımı",date:printable(data.exportedAt)},v=>v);
   const newPage = () => {
     pdf.addPage();
     y = 20;
@@ -109,7 +113,6 @@ export async function exportPersonalPdf(data: Record<string, unknown>, fileName:
       y += size > 12 ? 8 : 5.5;
     }
   };
-  line("Yevmiyelerim · Kişisel verilerim", true, 17);
   line(`Dışa aktarma tarihi · ${printable(data.exportedAt)}`);
   y += 8;
   for (const section of personalDataSections(data)) {
@@ -119,12 +122,6 @@ export async function exportPersonalPdf(data: Record<string, unknown>, fileName:
     section.lines.forEach((content) => (content ? line(content) : (y += 3)));
     y += 6;
   }
-  const pages = pdf.getNumberOfPages();
-  for (let page = 1; page <= pages; page++) {
-    pdf.setPage(page);
-    pdf.setFont("DejaVu", "normal");
-    pdf.setFontSize(8);
-    pdf.text(`${page} / ${pages}`, 194, 288, { align: "right" });
-  }
+  finishPdfTables(pdf,v=>v);
   await saveFile(pdf.output("blob"), fileName, true);
 }

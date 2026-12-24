@@ -1,3 +1,4 @@
+import { drawDocumentHeading, drawSummaryCards } from "@/lib/pdf-layout";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Download, LockKeyhole, Plus, Unlock, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -188,28 +189,12 @@ function CashFlow() {
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
       const text = await preparePdfText(doc);
-      setPdfFont(doc, "bold");
-      doc.setFontSize(16);
-      doc.text(text(APP_NAME + " · Kasa ekstresi"), 15, 19);
-      setPdfFont(doc, "normal");
-      doc.setFontSize(10);
-      doc.text(text(account.account_name + " · " + dateLabel), 15, 27, { maxWidth: 180 });
-      doc.setFillColor("#f1f5f9");
-      doc.roundedRect(15, 33, 180, 24, 2, 2, "F");
-      const summary = [
-        ["Toplam giriş", incoming], ["Toplam çıkış", outgoing],
-        ["Net", incoming - outgoing], ["Son bakiye", closingBalance],
-      ] as const;
-      summary.forEach(([label, amount], index) => {
-        const x = 19 + index * 45;
-        setPdfFont(doc, "normal");
-        doc.setFontSize(8);
-        doc.text(text(label), x, 41);
-        setPdfFont(doc, "bold");
-        doc.text(text(formatPdfMoney(amount, currency)), x, 49, { maxWidth: 40 });
-      });
+      let y = drawDocumentHeading(doc, {business:{name:APP_NAME}, title:"Kasa ekstresi",
+        number:"KASA-" + today, date:today, period:dateLabel}, text);
+      const summary = [["Toplam giriş",incoming],["Toplam çıkış",outgoing],["Net",incoming-outgoing],["Son bakiye",closingBalance]] as const;
+      y = drawSummaryCards(doc, y, summary.map(([label,amount]) => ({label,value:formatPdfMoney(amount,currency)})), text);
       drawPdfTable(doc, {
-        x: 15, y: 64, text,
+        x: 15, y, text,
         columns: [
           { header: "Tarih", width: 22 }, { header: "Kaynak", width: 23 },
           { header: "Kategori / Yöntem", width: 33 }, { header: "Müşteri / Not", width: 50 },

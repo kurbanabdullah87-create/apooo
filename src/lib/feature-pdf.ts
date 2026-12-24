@@ -1,3 +1,4 @@
+import { drawDocumentHeading } from "./pdf-layout";
 import { APP_NAME } from "@/config/app";
 import { saveFile } from "@/lib/file-transfer";
 import { preparePdfText } from "@/lib/pdf-font";
@@ -7,18 +8,15 @@ export async function exportFeaturePdf(title:string,lines:string[],fileName:stri
   const pdfText=await preparePdfText(doc);
   let y=0;
   const heading = () => {
-    setPdfFont(doc,"bold");doc.setFontSize(11);doc.setTextColor(35,53,75);doc.text(pdfText(APP_NAME),15,15);
-    doc.setFontSize(16);
-    const titleLines = doc.splitTextToSize(pdfText(title),180) as string[];
-    doc.text(titleLines,15,24);y=27+titleLines.length*6;
-    doc.setDrawColor(210,216,224);doc.line(15,y,195,y);y+=7;
-    setPdfFont(doc,"normal");doc.setFontSize(11);doc.setTextColor(32,42,56);
+    y=drawDocumentHeading(doc,{business:{name:APP_NAME},title,number:fileName.replace(/\.pdf$/i,""),
+      date:new Date().toLocaleDateString("tr-TR")},pdfText);
+    setPdfFont(doc,"normal");doc.setFontSize(10);doc.setTextColor("#20364a");
   };
   heading();
   for(const line of lines) {
     const wrapped=doc.splitTextToSize(pdfText(line),180) as string[];
     for(const part of wrapped) {
-      if(y>274) {doc.addPage();heading();}
+      if(y>271) {doc.addPage();heading();}
       doc.text(part,15,y);y+=6;
     }
     y+=2;

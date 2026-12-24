@@ -1,3 +1,4 @@
+import { drawDocumentHeading, drawSummaryCards } from "@/lib/pdf-layout";
 import { preparePdfText } from "@/lib/pdf-font";
 import { drawPdfTable, finishPdfTables, formatPdfMoney, setPdfFont } from "@/lib/pdf-table";
 import { getAppLocale } from "@/lib/locale";
@@ -181,17 +182,11 @@ function Payroll() {
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
       const pdfText = await preparePdfText(doc);
       const margin = 15; let y = 18;
-      const header = () => {
-        doc.setFillColor(15, 31, 54); doc.rect(0, 0, 210, 51, "F");
-        doc.setTextColor(255, 255, 255); setPdfFont(doc, "bold"); doc.setFontSize(20); doc.text(pdfText(`${APP_NAME.toLocaleUpperCase("tr-TR")} · YEVMİYE RAPORU`), margin, 20);
-        const employeeName = members.find((m) => m.id === ownerId)?.username ?? "Çalışan";
-        setPdfFont(doc, "normal"); doc.setFontSize(8.5); doc.text(pdfText(`${monthTitle(month)}  ·  Çalışan: ${employeeName}`), margin, 29);
-        doc.text(pdfText(`Usta / işveren: ${selectedMasterName}`), margin, 35);
-        doc.setTextColor(173, 190, 211); doc.setFontSize(7.5); doc.text(pdfText(`Oluşturulma: ${new Date().toLocaleString(getAppLocale())}`), margin, 47);
-        doc.text(pdfText("İş profili: " + (businessProfile.activeProfile?.name ?? "Profil belirtilmemiş")), margin, 41);
-        y = 62;
-      };
-      header();
+      const employeeName = members.find((m) => m.id === ownerId)?.username ?? "Çalışan";
+      y=drawDocumentHeading(doc,{business:{name:businessProfile.activeProfile?.name || APP_NAME},
+        title:"Yevmiye raporu",number:"YEV-" + month,date:new Date().toLocaleDateString(getAppLocale()),
+        period:monthTitle(month) + " · " + employeeName + " · " + selectedMasterName},pdfText);
+      y+=3;
       setPdfFont(doc, "bold"); doc.setFontSize(12); doc.setTextColor(15, 31, 54); doc.text(pdfText("AYLIK ÖZET"), margin, y); y += 7;
       const cards = [["Hak edilen · TRY", earned], ["Avans · TRY", advanced], ["Ödenen · TRY", paid], ["Kalan · TRY", outstanding]];
       const cardWidth = 43.5;

@@ -1,3 +1,6 @@
+import { drawDocumentHeading, drawSummaryCards } from "@/lib/pdf-layout";
+import { finishPdfTables } from "@/lib/pdf-table";
+import { downloadReportWorkbook } from "@/lib/report-export";
 import { preparePdfText } from "@/lib/pdf-font";
 import { setPdfFont } from "@/lib/pdf-table";
 import { getAppLocale } from "@/lib/locale";
@@ -171,16 +174,26 @@ function Jobs() {
     void persistSavedViews([...savedViews, next]).then(() => { setSavedViewName(""); toast.success("Filtre görünümü kaydedildi."); }).catch((error) => toast.error(error instanceof Error ? error.message : "Görünüm kaydedilemedi."));
   }
 
-  async function downloadFilteredJobsCsv() {
+  async function downloadFilteredJobsCsv(format: "csv" | "xlsx" = "csv") {
     const customerById = new Map((customers.data ?? []).map((customer) => [customer.id, customer]));
-    const content = buildSafeCsv([
+    const exportRows = [
       ["İş", "Müşteri", "Telefon", "Tarih", "Saat", "Durum", "Öncelik", "Tutar (₺)", "Adres", "Not", "Etiket"],
       ...rows.map((job) => {
         const customer = customerById.get(String(job.payload.customer_id ?? ""));
         const amount = Number(job.payload.price ?? 0) || hourlyCharge(elapsedSeconds(job.payload, now), Number(job.payload.hourly_rate ?? 0));
         return [String(job.payload.title ?? ""), customer?.name ?? "", customer?.phone ?? "", String(job.payload.date ?? ""), String(job.payload.time ?? ""), String(job.payload.status ?? ""), String(job.payload.urgency ?? "normal"), amount.toFixed(2), String(job.payload.address ?? ""), String(job.payload.notes ?? ""), String(job.payload.label_tags ?? "")];
       }),
-    ]);
+    ];
+    if (format === "xlsx") {
+      const labels = exportRows[0] ?? [];
+      const columns = labels.map((label, i) => ({label, width: i === 0 || i === 8 || i === 9 ? 36 : 20,
+        ...(i === 3 ? {kind:"date" as const} : i === 7 ? {kind:"money" as const, aggregate:"sum" as const} : {})}));
+      void downloadReportWorkbook("İş listesi", "yevmiye-isler-" + todayISO(), columns,
+        exportRows.slice(1).map(row => row.map((v,i) => i === 7 ? Number(v) : v)), {groupBy:5});
+      return;
+    }
+    const content = buildSafeCsv(exportRows);
+
     await saveFile(new Blob([content], { type: "text/csv;charset=utf-8" }), `yevmiye-isler-${todayISO()}.csv`);
     toast.success(`${rows.length} filtrelenmiş iş CSV olarak indirildi.`);
   }
@@ -413,18 +426,19 @@ function Jobs() {
       const pdfText = await preparePdfText(doc);
       const isQuote = job.payload.status === "Teklif";
       const margin = 18;
-      let y = 22;
-      doc.setFillColor(15, 31, 54); doc.rect(0, 0, 210, 42, "F");
-      setPdfFont(doc, "bold"); doc.setFontSize(19); doc.setTextColor(255, 255, 255); doc.text(pdfText(`${APP_NAME.toLocaleUpperCase("tr-TR")} · ${isQuote ? "FİYAT TEKLİFİ" : "İŞ RAPORU"}`), margin, y);
-      y += 10; setPdfFont(doc, "normal"); doc.setFontSize(9); doc.setTextColor(205, 219, 235); doc.text(pdfText(`Rapor tarihi: ${new Date().toLocaleString(getAppLocale())}`), margin, y);
-      y = 56;
-      const section = (title: string) => { setPdfFont(doc, "bold"); doc.setFontSize(11); doc.setTextColor(15, 31, 54); doc.text(pdfText(title), margin, y); y += 3; doc.setDrawColor(220, 227, 236); doc.line(margin, y, 192, y); y += 8; };
+      let y = drawDocumentHeading(doc, {business:{name:APP_NAME},title:isQuote ? "Fiyat teklifi" : "İş raporu",
+        number:job.id,date:new Date().toLocaleDateString(getAppLocale())},pdfText);
+      const section = (title: string) => { if (y > 258) {doc.addPage(); y=18;} setPdfFont(doc, "bold"); doc.setFontSize(11); doc.setTextColor(15, 31, 54); doc.text(pdfText(title), margin, y); y += 3; doc.setDrawColor(220, 227, 236); doc.line(margin, y, 192, y); y += 8; };
       const field = (label: string, value: unknown) => {
         const val = String(value ?? "—").trim() || "—";
         setPdfFont(doc, "bold"); doc.setFontSize(8.5); doc.setTextColor(88, 101, 119); doc.text(pdfText(label), margin, y);
         setPdfFont(doc, "normal"); doc.setTextColor(25, 35, 48);
         const lines = doc.splitTextToSize(pdfText(val), 125) as string[];
-        doc.text(lines, 63, y); y += Math.max(7, lines.length * 4.5);
+        for (const line of lines) {
+          if (y > 271) {doc.addPage(); y=18;}
+          doc.text(line,63,y); y+=4.5;
+        }
+        y+=2;
       };
       section(isQuote ? "TEKLİF DETAYLARI" : "İŞ BİLGİLERİ");
       field("İş", job.payload.title); field("Müşteri", customer?.name ?? "Kayıtlı müşteri yok");
@@ -440,8 +454,7 @@ function Jobs() {
       if (isQuote) field("Teklif tutarı", formatTL(Number(job.payload.price ?? 0) || Number(job.payload.planned_hours ?? 0) * Number(job.payload.hourly_rate ?? 0)));
       field("Malzeme maliyeti", formatTL(Number(job.payload.material_cost ?? 0)));
       if (job.payload["estimated_profit_margin"] != null) field("Tahmini kâr marjı", `%${Number(job.payload["estimated_profit_margin"]).toFixed(1)}`);
-      setPdfFont(doc, "normal"); doc.setFontSize(7.5); doc.setTextColor(115, 126, 141);
-      doc.text(pdfText(isQuote ? "Bu belge fiyat teklifidir; iş onayı veya fatura yerine geçmez." : "Bu rapor uygulamadaki iş kaydına dayanır; fatura veya resmi belge yerine geçmez."), margin, 282, { maxWidth: 175 });
+      finishPdfTables(doc,pdfText,isQuote ? "Bu belge fiyat teklifidir." : "Bu rapor uygulamadaki iş kaydına dayanır.");
       const filename = `${isQuote ? "yevmiye-finans-fiyat-teklifi" : "yevmiye-finans-is-raporu"}-${String(job.payload.date ?? todayISO())}.pdf`;
       const blob = doc.output("blob");
       if (share && typeof File !== "undefined") {
@@ -621,7 +634,8 @@ function Jobs() {
         <Button type="button" size="sm" variant={showTrash ? "secondary" : "outline"} onClick={() => {
           setShowTrash((value) => !value); setShowArchived(false); setDate(""); setQuickRange(""); setFilter("Tümü");
         }}>Cöp kutusu</Button>
-        <Button type="button" size="sm" variant="outline" onClick={downloadFilteredJobsCsv} disabled={rows.length === 0}><Download className="size-4"/>CSV ({rows.length})</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => void downloadFilteredJobsCsv("xlsx")} disabled={rows.length === 0}>Excel ({rows.length})</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => void downloadFilteredJobsCsv()} disabled={rows.length === 0}><Download className="size-4"/>CSV ({rows.length})</Button>
       </section>
       {recentJobIds.length > 0 && <section className="flex flex-wrap items-center gap-2 text-xs"><span className="text-muted-foreground">Son açılanlar:</span>{recentJobIds.map((id) => { const job = jobById.get(id); return job ? <Button key={id} type="button" variant="ghost" size="sm" className="h-7 max-w-48 truncate" onClick={() => { setShowArchived(job.payload.archived === true); setDate(""); setQuickRange(""); setFilter("Tümü"); setSearchQuery(""); setCustomerFilter(""); setMinimumAmount(""); setExpanded(id); }}>{String(job.payload.title ?? "İş")}</Button> : null; })}</section>}
       {rows.some((job) => job.payload.followed === true) && <section className="flex flex-wrap items-center gap-2 text-xs"><Star className="size-4 fill-amber-400 text-amber-500"/><span className="text-muted-foreground">Takipte:</span>{rows.filter((job) => job.payload.followed === true).map((job) => <Button key={job.id} type="button" variant="ghost" size="sm" className="h-7" onClick={() => setExpanded(job.id)}>{String(job.payload.title ?? "İş")}</Button>)}</section>}

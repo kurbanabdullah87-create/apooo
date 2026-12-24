@@ -1,3 +1,5 @@
+import { buildSafeCsv } from "@/lib/csv";
+import { downloadReportWorkbook } from "@/lib/report-export";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { APP_NAME } from "@/config/app";
 import { useEffect, useMemo, useState } from "react";
@@ -27,7 +29,8 @@ import { buildReceipt, shareOrDownload } from "@/lib/receipt";
 import { pageHead, useRecords, useSaveRecord } from "@/lib/work";
 import { buildStatementText } from "@/lib/statement";
 import { preparePdfText } from "@/lib/pdf-font";
-import { drawPdfTable, finishPdfTables, setPdfFont } from "@/lib/pdf-table";
+import { drawCustomerStatement, loadPdfLogo } from "@/lib/pdf-layout";
+import { useBusinessProfile } from "@/lib/work-profile-context";
 import { saveFile } from "@/lib/file-transfer";
 import { openWhatsApp } from "@/lib/templates";
 import { useMe } from "@/hooks/use-me";
@@ -41,6 +44,7 @@ export function CustomerDetail() {
   const txs = useTransactions();
   const deleteCustomer = useUndoableDelete("customers");
   const settings = useRecords("settings");
+  const { activeProfile } = useBusinessProfile();
   const jobs = useRecords("job");
   const jobRows = jobs.data;
   const saveJob = useSaveRecord("job");
@@ -132,30 +136,15 @@ export function CustomerDetail() {
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
       const text = await preparePdfText(doc);
-      setPdfFont(doc, "bold");
-      doc.setFontSize(17);
-      doc.text(text(APP_NAME + " · Hesap ekstresi"), 15, 20);
-      setPdfFont(doc, "normal");
-      doc.setFontSize(11);
-      const customer: string[] = doc.splitTextToSize(text("Müşteri: " + c.name), 180);
-      doc.text(customer, 15, 30);
-      const ledger: (string | number)[][] = [...rows].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))
-        .map((row) => [
-          formatDate(row.occurred_on), row.kind === "debt" ? "Borç" : "Tahsilat / ödeme",
-          row.description ?? "", row.method ?? "", row.kind === "debt" ? Number(row.amount) : "",
-          row.kind === "payment" ? Number(row.amount) : "",
-        ]);
-      ledger.push(["", "Toplam", "", "", totalDebt, totalPaid], ["", "Kalan bakiye", "", "", balance, ""]);
-      drawPdfTable(doc, {
-        x: 15, y: 36 + customer.length * 4, text, rows: ledger,
-        columns: [
-          { header: "Tarih", width: 21 }, { header: "Tür", width: 28 },
-          { header: "Açıklama", width: 57 }, { header: "Yöntem", width: 22 },
-          { header: "Borç", width: 26, align: "right", currency: "TRY" },
-          { header: "Tahsilat", width: 26, align: "right", currency: "TRY" },
-        ],
-      });
-      finishPdfTables(doc, text);
+      const profile = settings.data?.[0]?.payload;
+      const business = {
+        name: activeProfile?.name || String(profile?.business || APP_NAME),
+        phone: activeProfile?.phone || String(profile?.phone || ""),
+        address: String(profile?.address || ""),
+        taxNo: String(profile?.taxNo || ""),
+        logo: await loadPdfLogo(activeProfile?.logo_url || String(profile?.logo_url || "")),
+      };
+      drawCustomerStatement(doc, { business, customer: c, customerId: c.id, rows, date: todayISO() }, text);
       await saveFile(doc.output("blob"), customerFileName + "-hesap-ekstresi.pdf");
     } catch {
       toast.error("Hesap ekstresi oluşturulamadı.");
@@ -164,13 +153,28 @@ export function CustomerDetail() {
     }
   }
 
-  function downloadStatement() {
-    const escapeCsv = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`;
-    const csv = [
-      ["Tarih", "Tür", "Açıklama", "Yöntem", "Tutar"],
-      ...rows.map((tx) => [tx.occurred_on, tx.kind === "debt" ? "Borç" : "Tahsilat", tx.description ?? "", tx.method ?? "", tx.amount]),
-    ].map((row) => row.map(escapeCsv).join(";")).join("\r\n");
-    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+  function downloadStatement(format: "csv" | "xlsx" = "csv") {
+    if (format === "xlsx") {
+      let running = 0;
+      const entries = [...rows].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on)).map(tx => {
+        const debt = tx.kind === "debt" ? Number(tx.amount) : 0;
+        const paid = tx.kind === "payment" ? Number(tx.amount) : 0;
+        running = Math.round((running + debt - paid) * 100) / 100;
+        return [tx.occurred_on, tx.description ?? "", tx.method ?? "", debt, paid, running];
+      });
+      void downloadReportWorkbook("Cari hesap ekstresi", customerFileName + "-ekstre",
+        [{label:"Tarih",width:22,kind:"date"},{label:"Açıklama",width:48},{label:"Yöntem",width:22},
+         {label:"Borç",width:24,kind:"money",aggregate:"sum"},{label:"Alacak",width:24,kind:"money",aggregate:"sum"},
+         {label:"Bakiye",width:24,kind:"money",aggregate:"last"}], entries,
+        {business:{name:activeProfile?.name || String(settings.data?.[0]?.payload.business || APP_NAME)},
+         groupBy:2, summary:[{label:"Toplam borç",value:totalDebt,kind:"money",detailColumn:3},
+          {label:"Tahsilat",value:totalPaid,kind:"money",detailColumn:4},
+          {label:"Kalan bakiye",value:balance,kind:"money",detailColumn:5}]});
+      return;
+    }
+    const csv = buildSafeCsv([["Tarih", "Tür", "Açıklama", "Yöntem", "Tutar"],
+      ...rows.map(tx => [tx.occurred_on, tx.kind === "debt" ? "Borç" : "Tahsilat", tx.description ?? "", tx.method ?? "", String(tx.amount)])]);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -301,7 +305,8 @@ export function CustomerDetail() {
         <h2 className="font-semibold">Hesap dökümü</h2>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => void downloadStatementPdf()} disabled={txs.isLoading || txs.isError || exportingStatement}><Download className="size-4"/>Hesap ekstresi PDF</Button>
-          <Button type="button" variant="outline" size="sm" onClick={downloadStatement} disabled={!rows.length}><DownloadCloud className="size-4"/>CSV indir</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => downloadStatement("xlsx")} disabled={!rows.length}>Excel indir</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => downloadStatement()} disabled={!rows.length}><DownloadCloud className="size-4"/>CSV indir</Button>
         </div>
       </div>
       <div role="group" aria-label="Hesap dökümü hareket filtresi" className="flex gap-1 rounded-xl border bg-card p-1">{([ ["all", "Tümü"], ["debt", "Borçlar"], ["payment", "Tahsilatlar"] ] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={ledgerFilter === key} onClick={() => setLedgerFilter(key)} className={`min-h-9 flex-1 rounded-lg px-2 text-xs font-semibold transition ${ledgerFilter === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>

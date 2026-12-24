@@ -1,5 +1,7 @@
 import { preparePdfText } from "@/lib/pdf-font";
-import { setPdfFont } from "@/lib/pdf-table";
+import { drawDocumentHeading } from "@/lib/pdf-layout";
+import { finishPdfTables } from "@/lib/pdf-table";
+import { APP_NAME } from "@/config/app";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,9 +36,11 @@ function SignatureTool() {
         const { jsPDF } = await import("jspdf");
         const pdf = new jsPDF();
         const pdfText = await preparePdfText(pdf);
-        setPdfFont(pdf, "normal");
-        pdf.text(pdfText("İmza"), 15, 18);
-        pdf.addImage(signature, "PNG", 15, 25, 180, 64);
+        const y = drawDocumentHeading(pdf, { business:{name:APP_NAME}, title:"İmza",
+          number:"İMZA-" + Date.now(), date:new Date().toLocaleDateString("tr-TR") }, pdfText);
+        pdf.setDrawColor("#dce5eb"); pdf.roundedRect(14,y,182,72,2,2,"S");
+        pdf.addImage(signature, "PNG", 15, y+4, 180, 64);
+        finishPdfTables(pdf,pdfText);
         pdf.save("imza.pdf");
       }}>PDF indir</Button></div>
   </details>;

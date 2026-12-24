@@ -1,3 +1,4 @@
+import { drawDocumentHeading, loadPdfLogo } from "@/lib/pdf-layout";
 import { drawPdfTable, finishPdfTables, formatPdfMoney, setPdfFont } from "@/lib/pdf-table";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
@@ -126,51 +127,16 @@ function OffersPage() {
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
       const pdfText = await preparePdfText(doc);
-      let logoAdded = false;
-      if (activeProfile?.logo_url) {
-        try {
-          const response = await fetch(activeProfile.logo_url, { signal: AbortSignal.timeout(4_000) });
-          if (response.ok) {
-            const logoUrl = URL.createObjectURL(await response.blob());
-            try {
-              const image = new Image();
-              image.src = logoUrl;
-              await image.decode();
-              const scale = Math.min(1, 256 / Math.max(image.naturalWidth, image.naturalHeight));
-              const canvas = document.createElement("canvas");
-              canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-              canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-              const context = canvas.getContext("2d");
-              if (context) {
-                context.drawImage(image, 0, 0, canvas.width, canvas.height);
-                const size = 24 / Math.max(canvas.width, canvas.height);
-                doc.addImage(canvas, "PNG", 192 - canvas.width * size, 14, canvas.width * size, canvas.height * size);
-                logoAdded = true;
-              }
-            } finally {
-              URL.revokeObjectURL(logoUrl);
-            }
-          }
-        } catch {
-          // Keep the profile name if the logo cannot be loaded.
-        }
-      }
-      setPdfFont(doc, "bold");
-      doc.setFontSize(18);
-      const heading: string[] = doc.splitTextToSize(pdfText(
-        activeProfile?.name ? APP_NAME + " · " + activeProfile.name : APP_NAME,
-      ), logoAdded ? 144 : 174);
-      doc.text(heading, 18, 22);
-      let y = 22 + (heading.length - 1) * 8;
-      setPdfFont(doc, "normal");
-      doc.setFontSize(14);
-      doc.text(pdfText(t("Teklif / Proforma")), 18, y += 12);
-      doc.setFontSize(10);
-      doc.text(pdfText(t("Müşteri") + ": " + String(row.payload.customer_name ?? "")), 18, y += 10);
-      doc.text(pdfText(t("Geçerlilik tarihi") + ": " + String(row.payload.valid_until ?? "")), 18, y += 7);
-      const title: string[] = doc.splitTextToSize(pdfText(String(row.payload.title ?? "")), 174);
-      doc.text(title, 18, y += 8);
-      y += title.length * 4 + 4;
+      const logo = await loadPdfLogo(activeProfile?.logo_url);
+      let y = drawDocumentHeading(doc, {business:{name:activeProfile?.name || APP_NAME, phone:activeProfile?.phone ?? null, logo},
+        title:t("Teklif / Proforma"),number:row.id,date:new Date().toLocaleDateString("tr-TR"),
+        period:String(row.payload.valid_until ?? "")}, pdfText);
+      setPdfFont(doc,"bold");doc.setFontSize(12);doc.setTextColor("#102b44");
+      const customerLines = doc.splitTextToSize(pdfText(t("Müşteri") + ": " + String(row.payload.customer_name ?? "")),174) as string[];
+      doc.text(customerLines,18,y); y += customerLines.length*5+5;
+      setPdfFont(doc,"normal");doc.setFontSize(10);
+      const title = doc.splitTextToSize(pdfText(String(row.payload.title ?? "")),174) as string[];
+      doc.text(title,18,y); y += title.length*5+4;
       const rows = readLines(row).map((line) => [
         line.description, String(line.quantity), formatPdfMoney(Number(line.unitPrice)),
       ]);
@@ -180,7 +146,7 @@ function OffersPage() {
         [t("KDV dâhil toplam"), "", formatPdfMoney(Number(row.payload.total ?? 0))],
       );
       drawPdfTable(doc, {
-        x: 18, y, text: pdfText, rows,
+        x: 18, y, text: pdfText, rows, professional:true, totalRows:3,
         columns: [
           { header: t("Açıklama"), width: 104 },
           { header: t("Miktar"), width: 25, align: "right" },

@@ -77,8 +77,8 @@ export async function buildReceipt(opts: {
   const M = 15;
   const isDebt = tx.kind === "debt";
   const no = pdfText(opts.serialNo ?? `MKB-${tx.occurred_on.slice(0, 4)}-${tx.id.slice(0, 6).toUpperCase()}`, 40);
-  const NAVY: [number, number, number] = [15, 30, 55];
-  const GOLD: [number, number, number] = [180, 140, 50];
+  const NAVY: [number, number, number] = [16, 43, 68];
+  const GOLD: [number, number, number] = [36, 122, 145];
   const GREY: [number, number, number] = [100, 100, 100];
   const LGREY: [number, number, number] = [245, 246, 248];
 
