@@ -222,7 +222,10 @@ export function JobFormBody({
             <Label htmlFor="job-template">Hazır iş şablonu</Label>
             <select id="job-template" value="" className="h-11 w-full rounded-md border bg-background px-3 text-sm" onChange={(event) => {
               const template = jobTemplates.find((item) => item.id === event.target.value);
-              if (template) onChange({ ...form, title: template.title, planned_hours: template.hours, checklist_draft: template.steps.join("\n"), notes: `Örnek malzemeler: ${template.materials}${form.notes ? `\n${String(form.notes)}` : ""}` });
+              if (template) {
+                const notes = String(form.notes ?? "").replace(/^Örnek malzemeler: [^\n]*(?:\n|$)/, "").trim();
+                onChange({ ...form, title: template.title, planned_hours: template.hours, checklist_draft: template.steps.join("\n"), notes: `Örnek malzemeler: ${template.materials}${notes ? `\n${notes}` : ""}` });
+              }
             }}>
               <option value="">Şablon seçin</option>
               {jobTemplates.map((template) => <option key={template.id} value={template.id}>{template.title} · yaklaşık {template.hours} saat</option>)}
