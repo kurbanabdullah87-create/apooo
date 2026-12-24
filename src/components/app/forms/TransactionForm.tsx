@@ -114,6 +114,13 @@ export function TransactionForm({
         <Label>{t(kind === "debt" ? "Toplam iş ücreti (KDV dahil)" : "Alınan tutar")}</Label>
         <Input className="num h-14 text-2xl" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </div>
+      <div className="space-y-2">
+        <Label>{t("Tarih")}</Label>
+        <Input className="h-12" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </div>
+      <details className="entry-more rounded-xl border px-3 pb-3">
+        <summary className="font-medium">Daha fazla alan</summary>
+        <div className="space-y-3">
       {kind === "debt" ? (
         <>
           <div className="space-y-2">
@@ -173,10 +180,8 @@ export function TransactionForm({
         <Label>{t(kind === "debt" ? "Yapılan iş" : "Açıklama")}</Label>
         <Input className="h-12" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
-      <div className="space-y-2">
-        <Label>{t("Tarih")}</Label>
-        <Input className="h-12" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </div>
+        </div>
+      </details>
     </FormDrawer>
   );
 }

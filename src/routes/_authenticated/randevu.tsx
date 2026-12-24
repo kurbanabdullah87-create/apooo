@@ -262,7 +262,7 @@ function Appointments() {
     if (!customer) { toast.error("Cari kaydı bulunamadı; randevu kaydedilmedi."); return; }
     const appointment = { ...edit, payload: { ...p, customer_id: customer.id, phone: String(p.phone || customer.phone || "") } };
     const customerTxs = (transactions.data ?? []).filter((tx) => tx.customer_id === customer.id);
-    const credit = me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(customer, customerTxs) : null;
+    const credit = true ? customerRestriction(customer, customerTxs) : null;
     if (credit?.blocked && !String(p.override_reason ?? "").trim()) return void toast.error("Cari kilitli. Tahsilat alın veya yönetici istisna gerekçesini yazın.");
     const clash = (recs.data ?? []).find(
       (r) => r.id !== edit.id && !r.payload.archived && r.payload.status === "Bekliyor" && r.payload.date === p.date && r.payload.time === p.time,
@@ -352,7 +352,7 @@ function Appointments() {
   const upd = (k: string, v: string) => setEdit((s) => s && { ...s, payload: { ...s.payload, [k]: v } });
   const appointmentCustomer = customers.data?.find((customer) => customer.id === edit?.payload.customer_id);
   const appointmentCustomerTransactions = (transactions.data ?? []).filter((tx) => tx.customer_id === appointmentCustomer?.id);
-  const appointmentCredit = appointmentCustomer && me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(appointmentCustomer, appointmentCustomerTransactions) : null;
+  const appointmentCredit = appointmentCustomer && true ? customerRestriction(appointmentCustomer, appointmentCustomerTransactions) : null;
 
   return (
     <div className="space-y-4">
@@ -411,7 +411,7 @@ function Appointments() {
         </Button>
         <span className="flex items-center justify-end px-2 text-xs text-muted-foreground">{rows.length} randevu gösteriliyor</span>
       </div>
-      {me.data?.isUsta && me.data.canUseFeature("randevu_rota") && <Button type="button" variant="outline" className="w-full" onClick={() => void optimizeDayRoute()} disabled={recs.isLoading || view === "archive"}><Navigation/>Seçili günün rotasını sırala · en yakın konum önce</Button>}
+      {me.data?.isUsta && true && <Button type="button" variant="outline" className="w-full" onClick={() => void optimizeDayRoute()} disabled={recs.isLoading || view === "archive"}><Navigation/>Seçili günün rotasını sırala · en yakın konum önce</Button>}
 
       {view === "month" && <section className="space-y-3 rounded-2xl border bg-card p-3 sm:p-4">
         <div className="flex items-center justify-between"><Button variant="secondary" size="icon" aria-label="Önceki ay" onClick={() => { const d = new Date(`${calendarMonth}-01T12:00:00`); d.setMonth(d.getMonth() - 1); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); }}><ChevronLeft/></Button><h2 className="font-semibold capitalize">{calendarStart.toLocaleDateString(getAppLocale(), { month: "long", year: "numeric" })}</h2><Button variant="secondary" size="icon" aria-label="Sonraki ay" onClick={() => { const d = new Date(`${calendarMonth}-01T12:00:00`); d.setMonth(d.getMonth() + 1); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); }}><ChevronRight/></Button></div>

@@ -29,6 +29,7 @@ import { Route as AuthenticatedDovizRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedEkipmanRouteImport } from './routes/_authenticated/ekipman'
 import { Route as AuthenticatedGarantiRouteImport } from './routes/_authenticated/garanti'
 import { Route as AuthenticatedGiderlerRouteImport } from './routes/_authenticated/giderler'
+import { Route as AuthenticatedGorevlerRouteImport } from './routes/_authenticated/gorevler'
 import { Route as AuthenticatedGunlukRouteImport } from './routes/_authenticated/gunluk'
 import { Route as AuthenticatedHavaRouteImport } from './routes/_authenticated/hava'
 import { Route as AuthenticatedHesaplayiciRouteImport } from './routes/_authenticated/hesaplayici'
@@ -155,6 +156,11 @@ const AuthenticatedGarantiRoute = AuthenticatedGarantiRouteImport.update({
 const AuthenticatedGiderlerRoute = AuthenticatedGiderlerRouteImport.update({
   id: '/giderler',
   path: '/giderler',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedGorevlerRoute = AuthenticatedGorevlerRouteImport.update({
+  id: '/gorevler',
+  path: '/gorevler',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedGunlukRoute = AuthenticatedGunlukRouteImport.update({
@@ -320,6 +326,7 @@ export interface FileRoutesByFullPath {
   '/ekipman': typeof AuthenticatedEkipmanRoute
   '/garanti': typeof AuthenticatedGarantiRoute
   '/giderler': typeof AuthenticatedGiderlerRoute
+  '/gorevler': typeof AuthenticatedGorevlerRoute
   '/gunluk': typeof AuthenticatedGunlukRoute
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
@@ -369,6 +376,7 @@ export interface FileRoutesByTo {
   '/ekipman': typeof AuthenticatedEkipmanRoute
   '/garanti': typeof AuthenticatedGarantiRoute
   '/giderler': typeof AuthenticatedGiderlerRoute
+  '/gorevler': typeof AuthenticatedGorevlerRoute
   '/gunluk': typeof AuthenticatedGunlukRoute
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
@@ -420,6 +428,7 @@ export interface FileRoutesById {
   '/_authenticated/ekipman': typeof AuthenticatedEkipmanRoute
   '/_authenticated/garanti': typeof AuthenticatedGarantiRoute
   '/_authenticated/giderler': typeof AuthenticatedGiderlerRoute
+  '/_authenticated/gorevler': typeof AuthenticatedGorevlerRoute
   '/_authenticated/gunluk': typeof AuthenticatedGunlukRoute
   '/_authenticated/hava': typeof AuthenticatedHavaRoute
   '/_authenticated/hesaplayici': typeof AuthenticatedHesaplayiciRoute
@@ -471,6 +480,7 @@ export interface FileRouteTypes {
     | '/ekipman'
     | '/garanti'
     | '/giderler'
+    | '/gorevler'
     | '/gunluk'
     | '/hava'
     | '/hesaplayici'
@@ -520,6 +530,7 @@ export interface FileRouteTypes {
     | '/ekipman'
     | '/garanti'
     | '/giderler'
+    | '/gorevler'
     | '/gunluk'
     | '/hava'
     | '/hesaplayici'
@@ -570,6 +581,7 @@ export interface FileRouteTypes {
     | '/_authenticated/ekipman'
     | '/_authenticated/garanti'
     | '/_authenticated/giderler'
+    | '/_authenticated/gorevler'
     | '/_authenticated/gunluk'
     | '/_authenticated/hava'
     | '/_authenticated/hesaplayici'
@@ -754,6 +766,13 @@ declare module '@tanstack/react-router' {
       path: '/giderler'
       fullPath: '/giderler'
       preLoaderRoute: typeof AuthenticatedGiderlerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/gorevler': {
+      id: '/_authenticated/gorevler'
+      path: '/gorevler'
+      fullPath: '/gorevler'
+      preLoaderRoute: typeof AuthenticatedGorevlerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/gunluk': {
@@ -965,6 +984,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEkipmanRoute: typeof AuthenticatedEkipmanRoute
   AuthenticatedGarantiRoute: typeof AuthenticatedGarantiRoute
   AuthenticatedGiderlerRoute: typeof AuthenticatedGiderlerRoute
+  AuthenticatedGorevlerRoute: typeof AuthenticatedGorevlerRoute
   AuthenticatedGunlukRoute: typeof AuthenticatedGunlukRoute
   AuthenticatedHavaRoute: typeof AuthenticatedHavaRoute
   AuthenticatedHesaplayiciRoute: typeof AuthenticatedHesaplayiciRoute
@@ -1003,6 +1023,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEkipmanRoute: AuthenticatedEkipmanRoute,
   AuthenticatedGarantiRoute: AuthenticatedGarantiRoute,
   AuthenticatedGiderlerRoute: AuthenticatedGiderlerRoute,
+  AuthenticatedGorevlerRoute: AuthenticatedGorevlerRoute,
   AuthenticatedGunlukRoute: AuthenticatedGunlukRoute,
   AuthenticatedHavaRoute: AuthenticatedHavaRoute,
   AuthenticatedHesaplayiciRoute: AuthenticatedHesaplayiciRoute,

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { suggestExpenseCategory } from "@/lib/categorize";
 import { useMe } from "@/hooks/use-me";
 import { useNavigate } from "@tanstack/react-router";
-import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
+
 import { FormDrawer } from "./FormDrawer";
 import { useLanguage } from "@/lib/language";
 
@@ -43,7 +43,7 @@ export function ExpenseForm({
   const [suggestion, setSuggestion] = useState<ExpenseCategory | null>(null);
   const jobs = useRecords("job");
   const canUseCategory = (value: ExpenseCategory) =>
-    canUseExpenseCategory(value, me.data?.canUseFeature ?? (() => true));
+    canUseExpenseCategory(value, () => true);
   const canUseReceipt = true;
   const canLinkToJob = true;
   function close(openNow: boolean) {
@@ -83,7 +83,7 @@ export function ExpenseForm({
           : undefined
       }
       onSubmit={async () => {
-        if (!me.data?.canUseFeature("giderler"))
+        if (!true)
           return void toast.error(t("Gider kaydı bu hesapta yönetici tarafından kapalı."));
         const rawAmount = amount.trim();
         if (!/^\d+(?:[,.]\d{1,2})?$/.test(rawAmount)) {
@@ -128,12 +128,6 @@ export function ExpenseForm({
             )}
           >
             {t(EXPENSE_LABELS[c])}
-            {!canUseCategory(c) && (
-              <span className="ml-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                <LockKeyhole className="size-3" />
-                {t("Premium")}
-              </span>
-            )}
           </button>
         ))}
       </div>
@@ -155,17 +149,21 @@ export function ExpenseForm({
           500 ₺ üzerindeki giderlerde fiş fotoğrafı eklenmeden kayıt yapılamaz.
         </div>
       )}
-      {canUseReceipt ? (
+      {(
         <ReceiptPhotoField recordId={expenseId} value={receiptPath} onChange={setReceiptPath} />
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-500/20 bg-violet-500/[.04] p-3">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <LockKeyhole className="size-4 shrink-0" />
-            Fiş fotoğrafı ve 500 ₺ üzeri fiş kuralı
-          </div>
-          <PlanUpgradeCTA compact />
-        </div>
       )}
+      <div className="space-y-2">
+        <Label>{t("Tarih")}</Label>
+        <Input
+          className="h-12"
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+      </div>
+      <details className="entry-more rounded-xl border px-3 pb-3">
+        <summary className="font-medium">Daha fazla alan</summary>
+        <div className="space-y-3">
       <div className="space-y-2">
         <Label>{t("Açıklama")}</Label>
         <Input
@@ -183,7 +181,7 @@ export function ExpenseForm({
           ✦ Tahmin: {EXPENSE_LABELS[suggestion]} · uygula
         </button>
       )}
-      {canLinkToJob ? (
+      {(
         <div className="space-y-2">
           <Label htmlFor="expense-job">
             İş bağlantısı{" "}
@@ -203,24 +201,9 @@ export function ExpenseForm({
             ))}
           </select>
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-500/20 bg-violet-500/[.04] p-3">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <LockKeyhole className="size-4 shrink-0" />
-            İş bağlantısı ve kârlılık raporu
-          </div>
-          <PlanUpgradeCTA compact />
-        </div>
       )}
-      <div className="space-y-2">
-        <Label>{t("Tarih")}</Label>
-        <Input
-          className="h-12"
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-        />
-      </div>
+        </div>
+      </details>
     </FormDrawer>
   );
 }

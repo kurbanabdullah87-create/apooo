@@ -1,4 +1,4 @@
-const sections = new Set(['panel','isler','cari','yevmiye','ekipman','doviz','banka','randevu','rapor','ayarlar','premium','giderler','alim','borc','puantaj','hava','hesaplayici','muzik','yapay-zeka']);
+const sections = new Set(['panel','isler','cari','yevmiye','ekipman','doviz','banka','randevu','rapor','ayarlar','giderler','alim','borc','puantaj','hava','hesaplayici','muzik','yapay-zeka']);
 
 export function recordSectionUsage(previous: Record<string, number>, pathname: string, elapsed: number): Record<string, number> {
   const segment = pathname.split(/[/?#]/).filter(Boolean)[0] ?? 'panel';

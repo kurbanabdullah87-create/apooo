@@ -9,7 +9,7 @@ import { useUpsert, type Customer } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { getPosition } from "@/lib/geo";
 import { FormDrawer } from "./FormDrawer";
-import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
+
 import { z } from "zod";
 import { useLanguage } from "@/lib/language";
 import { findSensitiveText } from "@/lib/security/sensitiveText";
@@ -106,13 +106,13 @@ export function CustomerForm({ open, onOpenChange, customer, trigger, presentati
         <Label>{t("Telefon")}</Label>
         <div className="relative"><Input className={`h-12 ${phoneValid ? "pr-11" : ""}`} type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />{phoneValid && <span aria-label="Telefon numarası geçerli" className="customer-phone-valid absolute right-3 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full bg-emerald-500/15 text-emerald-600">✓</span>}</div>
       </div>
-      {canUseCreditControls ? <div className="space-y-2">
+      {<div className="space-y-2">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label htmlFor="customer-credit-limit">{t("Kredi limiti (₺)")}</Label><Input id="customer-credit-limit" type="number" min="0" step="0.01" inputMode="decimal" value={f.credit_limit} onChange={(e) => setF({ ...f, credit_limit: Number(e.target.value) })}/></div>
         <div className="space-y-2"><Label htmlFor="customer-due-days">{t("Ödeme vadesi (gün)")}</Label><Input id="customer-due-days" type="number" min="0" max="3650" value={f.payment_due_days} onChange={(e) => setF({ ...f, payment_due_days: Number(e.target.value) })}/></div>
       </div>
       <label className="flex min-h-12 items-center gap-3 rounded-xl border px-3"><input type="checkbox" checked={f.is_blocked} onChange={(e) => setF({ ...f, is_blocked: e.target.checked })}/><span className="text-sm font-medium">{t("Müşteri cari kartını bloke et")}</span></label>
-      </div> : <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"><div className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="size-4 shrink-0 text-amber-600"/>Kredi limiti, vade ve cari bloke</div><PlanUpgradeCTA compact/></div>}
+      </div>}
       <div className="space-y-2 rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-medium">Kayıtlı konum</p><p className="text-xs text-muted-foreground">{f.latitude != null && f.longitude != null ? `${f.latitude}, ${f.longitude}` : "Henüz konum kaydedilmedi"}</p></div><Button type="button" variant="secondary" size="sm" disabled={locating} onClick={async () => { setLocating(true); try { const p = await getPosition(); setF((v) => ({ ...v, latitude: p.lat, longitude: p.lng })); toast.success("Müşteri konumu kaydedildi"); } catch (e) { toast.error(e instanceof Error ? e.message : "Konum alınamadı"); } finally { setLocating(false); } }}><MapPin/>{locating ? "Bulunuyor…" : "Mevcut konum"}</Button></div></div>
       <div className="space-y-2">
         <Label>{t("Adres")}</Label>

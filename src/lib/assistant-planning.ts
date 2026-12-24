@@ -71,3 +71,56 @@ export function similarJobEstimate(title: string, rows: { status: unknown; title
   if (prices.length < 3) return null;
   return { count: prices.length, low: prices[Math.floor((prices.length - 1) * .25)]!, high: prices[Math.ceil((prices.length - 1) * .75)]! };
 }
+
+export type AssistantEntryDraft = {
+  kind: "expense" | "payment";
+  amount: number;
+  date: string;
+  category: "yakit" | "yemek" | "hirdavat" | "vergi" | "diger";
+  customerId: string;
+  matches: string[];
+  description: string;
+};
+
+export function parseAssistantEntry(
+  message: string,
+  customers: readonly { id: string; name: string }[],
+  today: string,
+): AssistantEntryDraft | null {
+  const value = normalizeCommand(message);
+  const payment = /\btahsil(?:at| ettim)\b|\bodeme aldim\b/.test(value);
+  const category = /\b(yakit|benzin|mazot|motorin)\b/.test(value) ? "yakit"
+    : /\b(yemek|kahvalti|lokanta)\b/.test(value) ? "yemek"
+    : /\b(hirdavat|malzeme|vida)\b/.test(value) ? "hirdavat"
+    : /\b(vergi|harc)\b/.test(value) ? "vergi" : "diger";
+  if (/^\s*(?:bu ay|bugun ne|ne kadar|kac|hangi|en cok)\b.*\?/.test(value)) return null;
+  if (!payment && !/\b(aldim|harcadim|odedim|gider(?:i| yaz| kaydet)?)\b/.test(value)) return null;
+  const dated = /\b\d{4}-\d{2}-\d{2}\b/.exec(value)?.[0];
+  const withoutDate = value.replace(/\b\d{4}-\d{2}-\d{2}\b/g, "");
+  const amountText = /\b(\d[\d.,]*)\s*(?:₺|tl\b|lira\b)/i.exec(withoutDate)?.[1]
+    ?? /\b(\d[\d.,]*)\b/.exec(withoutDate)?.[1];
+  if (!amountText) return null;
+  const normalizedAmount = amountText.includes(",") ? amountText.replace(/\./g, "").replace(",", ".")
+    : /^(?:\d{1,3}\.)+\d{3}$/.test(amountText) ? amountText.replace(/\./g, "") : amountText;
+  const amount = Number(normalizedAmount);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000_000) return null;
+  const yesterday = new Date(today + "T12:00:00Z");
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const date = dated && Number.isFinite(Date.parse(dated)) ? dated
+    : /\bdun\b/.test(value) ? yesterday.toISOString().slice(0, 10) : today;
+  const words = " " + value.replace(/[^a-z0-9 ]/g, " ") + " ";
+  const exact = customers.filter((customer) => {
+    const name = normalizeCommand(customer.name).trim().replace(/[^a-z0-9 ]/g, " ");
+    return name.length > 1 && words.includes(" " + name + " ");
+  });
+  const matches = exact.length ? exact : customers.filter((customer) => {
+    const first = normalizeCommand(customer.name).trim().split(/\s+/)[0] ?? "";
+    return first.length > 1 && words.includes(" " + first + " ");
+  });
+  return {
+    kind: payment ? "payment" : "expense",
+    amount, date, category, description: message.slice(0, 500),
+    customerId: payment && matches.length === 1 ? matches[0]?.id ?? "" : "",
+    matches: matches.map((customer) => customer.id),
+  };
+}

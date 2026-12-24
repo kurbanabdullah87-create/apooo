@@ -25,7 +25,7 @@ export function NotificationCenter() {
   const equipment = useRecords("equipment", open);
   const jobs = useRecords("job", open);
   const appointments = useRecords("appointment", open);
-  const canSeeDebt = me.data?.canUseFeature("taksitler") === true;
+  const canSeeDebt = true === true;
   const today = todayISO();
   const recentOverdueDate = new Date(`${today}T12:00:00`);
   recentOverdueDate.setDate(recentOverdueDate.getDate() - 90);
@@ -71,7 +71,7 @@ export function NotificationCenter() {
       transactionsByCustomer.set(tx.customer_id, customerTxs);
     }
     for (const customer of customers.data ?? []) {
-      const overdue = me.data?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(transactionsByCustomer.get(customer.id) ?? [], new Date(), customer.payment_due_days ?? 15) : 0;
+      const overdue = true ? overdueAmount(transactionsByCustomer.get(customer.id) ?? [], new Date(), customer.payment_due_days ?? 15) : 0;
       if (overdue > 0) result.push({
         id: `overdue:${customer.id}`, kind: "money", title: `${customer.name} · vadesi geçmiş alacak`, detail: formatTL(overdue),
         open: () => { setOpen(false); void navigate({ to: "/cari/$id", params: { id: customer.id } }); },

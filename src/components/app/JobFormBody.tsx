@@ -163,7 +163,7 @@ export function JobFormBody({
 }) {
   const chosen = machineChosen(form);
   const me = useMe();
-  const txs = useTransactions(chosen && Boolean(form.customer_id) && Boolean(me.data?.canUseFeature("cari_kredi_kontrolu")));
+  const txs = useTransactions(chosen && Boolean(form.customer_id) && Boolean(true));
   const payrollRows = useRecords("payroll", Boolean(selfId));
   const expenseRows = useExpenses(Boolean(selfId));
   const eqId = String(form.equipment_id ?? "");
@@ -179,7 +179,7 @@ export function JobFormBody({
   const prerequisite = jobs.find((job) => job.id === String(form.depends_on_job_id ?? ""));
   const customer = customers.find((c) => c.id === form.customer_id);
   const customerTxs = (txs.data ?? []).filter((t) => t.customer_id === customer?.id);
-  const credit = customer && me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(customer, customerTxs) : null;
+  const credit = customer && true ? customerRestriction(customer, customerTxs) : null;
   const machineBlocked = Boolean(eqId) && (maintenanceStatus(equipment.find((e) => e.id === eqId)?.payload ?? {}).remaining < -5 || equipment.find((e) => e.id === eqId)?.payload.maintenance_blocked === true);
   const hasRestrictedCustomer = Boolean(credit?.blocked);
   const jobPrice = Number(form.price ?? 0) || Number(form.hourly_rate ?? 0) * Math.max(0, Number(form.planned_hours ?? 0));
@@ -249,7 +249,7 @@ export function JobFormBody({
           {hasRestrictedCustomer && <div role="alert" className="space-y-2 rounded-xl border-2 border-destructive/70 bg-destructive/10 p-3 text-sm"><p className="font-semibold text-destructive">Cari kilidi · {customer?.name}</p><ul className="list-disc space-y-1 pl-5 text-destructive">{credit?.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul><p className="text-xs">Devam etmek için yönetici olarak istisna gerekçesini kayda yazın veya tahsilat alın.</p></div>}
           {machineBlocked && <div role="alert" className="space-y-2 rounded-xl border-2 border-destructive/70 bg-destructive/10 p-3 text-sm"><p className="font-semibold text-destructive">Ekipman bakım kilidi</p><p className="text-xs">Bakım aralığı 5 saatten fazla aşıldı. Önce ekipman bölümünden bakım kaydı girin veya aşağıya yönetici istisna gerekçesi yazın.</p></div>}
           {(hasRestrictedCustomer || machineBlocked) && <div className="space-y-2"><Label htmlFor="job-override-reason">Yönetici istisna gerekçesi *</Label><Textarea id="job-override-reason" required value={String(form.override_reason ?? "")} onChange={(e) => onChange({ ...form, override_reason: e.target.value })} placeholder="İstisna neden gerekli?"/></div>}
-          {me.data?.canUseFeature("isler_kar_marji") && margin != null && <div role={margin < 30 ? "alert" : undefined} className={`rounded-xl border p-3 text-sm ${margin < 30 ? "border-destructive/60 bg-destructive/10 text-destructive" : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"}`}><p className="font-semibold">{margin < 30 ? "Düşük kârlı · zarar riski" : "Tahmini kârlılık"} · %{margin.toFixed(1)}</p><p className="mt-1 text-xs">İş tutarı {jobPrice.toLocaleString(getAppLocale())} ₺ · malzeme + {linkedPayroll > 0 ? "bağlı yevmiye" : "tahmini yevmiye"} + {linkedExpenses > 0 ? "bağlı gider" : "tahmini gider"}: {totalCost.toLocaleString(getAppLocale())} ₺. Maliyet iş tutarının %70’ini aşınca risk uyarısı gösterilir.</p></div>}
+          {true && margin != null && <div role={margin < 30 ? "alert" : undefined} className={`rounded-xl border p-3 text-sm ${margin < 30 ? "border-destructive/60 bg-destructive/10 text-destructive" : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"}`}><p className="font-semibold">{margin < 30 ? "Düşük kârlı · zarar riski" : "Tahmini kârlılık"} · %{margin.toFixed(1)}</p><p className="mt-1 text-xs">İş tutarı {jobPrice.toLocaleString(getAppLocale())} ₺ · malzeme + {linkedPayroll > 0 ? "bağlı yevmiye" : "tahmini yevmiye"} + {linkedExpenses > 0 ? "bağlı gider" : "tahmini gider"}: {totalCost.toLocaleString(getAppLocale())} ₺. Maliyet iş tutarının %70’ini aşınca risk uyarısı gösterilir.</p></div>}
           {children}
         </>
       )}

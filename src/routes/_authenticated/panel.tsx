@@ -1,9 +1,9 @@
+import { financeAssistantInsights, assistantQuestions } from "@/lib/assistant-insights";
 import { WidgetSetup } from "@/core/WidgetSetup";
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
-import { useEffect, useState, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useState, useMemo, useRef } from "react";
 import { AlertTriangle, Check, MapPin, MessageCircle, Wallet, HardHat, WalletCards, TrendingUp, TrendingDown, UserPlus, Camera, QrCode, RefreshCw, ArrowUpRight, Clock3, FileText, Info, CalendarDays, Eye, EyeOff, Users, Wrench, Coins, Landmark, HandCoins, Receipt, CalendarClock, Calculator, ShoppingCart, Cloud, Settings, Award, ClipboardList } from "lucide-react";
-import { Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
@@ -28,6 +28,10 @@ import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
 import { useUpcomingInstallments } from "@/lib/reminders";
 
 let dailyNetAnimated = false;
+
+const WeeklyChart = lazy(() => import("@/components/app/PanelCharts").then((module) => ({ default: module.WeeklyChart })));
+const FinanceChart = lazy(() => import("@/components/app/PanelCharts").then((module) => ({ default: module.FinanceChart })));
+const ExpenseChart = lazy(() => import("@/components/app/PanelCharts").then((module) => ({ default: module.ExpenseChart })));
 
 export const Route = createFileRoute("/_authenticated/panel")({
   head: () => pageHead("Panel", "Aylık gelir, gider ve kâr özeti."),
@@ -71,7 +75,7 @@ function Panel() {
   const greeting = greetingHour < 12 ? "Günaydın" : greetingHour < 18 ? "İyi günler" : "İyi akşamlar";
   const dailyTips = ["Küçük kayıtlar ay sonunda büyük fark yaratır.", "Bugünkü tahsilatları iş bitiminde kontrol et.", "Yeni işlerde malzeme ve işçilik tutarını ayrı kaydet.", "Ödeme tarihlerini müşterilerle önceden netleştir."];
   const dailyTip = dailyTips[(Number(today.slice(-2)) - 1) % dailyTips.length];
-  const installments = useUpcomingInstallments(Boolean(me.data?.isUsta && me.data.canUseFeature("taksitler")));
+  const installments = useUpcomingInstallments(Boolean(me.data?.isUsta && true));
   const businessProfile = useBusinessProfile();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -122,7 +126,7 @@ function Panel() {
   const cachedRates = readCachedRates();
   const rates = useQuery({ queryKey: ["live-currency-rates"], queryFn: () => getLiveCurrencyRates(), ...(cachedRates ? { initialData: cachedRates.value, initialDataUpdatedAt: cachedRates.savedAt } : {}), staleTime: 5 * 60_000, gcTime: 24 * 60 * 60_000, refetchInterval: (query) => Math.max(60, query.state.data?.updateIntervalSeconds ?? 86_400) * 1000, refetchOnWindowFocus: true, retry: 1 });
   const rateHistory = useQuery({
-    queryKey: ["exchange-rate-history", me.data?.id], enabled: Boolean(me.data?.id && me.data.canUseFeature("doviz")), staleTime: 30_000,
+    queryKey: ["exchange-rate-history", me.data?.id], enabled: Boolean(me.data?.id && true), staleTime: 30_000,
     queryFn: async () => {
       if (!me.data?.id) return null;
       const { data, error } = await supabase.from("work_records").select("id,created_at,payload").eq("kind", "exchange_rate").eq("owner_id", me.data.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -157,7 +161,7 @@ function Panel() {
     // Current rates are public and remain available on the free plan. Persisting
     // rate history is separately gated, so do not send a write that the RLS layer
     // is expected to reject for users without the exchange-history feature.
-    if (!rates.data || !meData?.id || !meData.isUsta || !meData.canUseFeature("doviz") || businessProfile.loading || !businessProfile.activeProfileId || !online || saveRateSnapshot.isPending) return;
+    if (!rates.data || !meData?.id || !meData.isUsta || !true || businessProfile.loading || !businessProfile.activeProfileId || !online || saveRateSnapshot.isPending) return;
     const previous = rateHistory.data;
     const previousAt = Date.parse(String(previous?.payload.snapshot_at ?? previous?.created_at ?? ""));
     const providerStamp = rates.data.lastUpdatedAt;
@@ -208,7 +212,7 @@ function Panel() {
     const t = txs.data ?? [];
     const e = exps.data ?? [];
     const expenseCategories = Object.keys(EXPENSE_LABELS) as ExpenseCategory[];
-    const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, meData?.canUseFeature ?? (() => true));
+    const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, () => true);
     const byCat = [
       ...expenseCategories.filter(canUseCategory).map((c) => ({ name: EXPENSE_LABELS[c], value: e.filter((x) => x.category === c && monthKey(x.occurred_on) === month).reduce((a, x) => a + x.amount, 0) })),
       { name: "Diğer giderler", value: e.filter((x) => !canUseCategory(x.category) && monthKey(x.occurred_on) === month).reduce((sum, row) => sum + row.amount, 0) },
@@ -231,7 +235,7 @@ function Panel() {
     const overdue = (customers.data ?? [])
       .map((c) => {
         const customerTransactions = transactionsByCustomer.get(c.id) ?? [];
-        return { c, overdue: meData?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(customerTransactions, new Date(), c.payment_due_days ?? 15) : 0 };
+        return { c, overdue: true ? overdueAmount(customerTransactions, new Date(), c.payment_due_days ?? 15) : 0 };
       })
       .filter((x) => x.overdue > 0)
       .sort((a, b) => b.overdue - a.overdue);
@@ -304,6 +308,11 @@ function Panel() {
     payroll: payrollEntries.data ?? [], advances: payrollAdvances.data ?? [],
     payrollPayments: payrollPayments.data ?? [], from: today, to: today,
   });
+  const assistantInsights = useMemo(() => financeAssistantInsights({
+    day: today, transactions: txs.data ?? [], expenses: exps.data ?? [],
+    customers: customers.data ?? [], jobs: jobs.data ?? [],
+  }), [today, txs.data, exps.data, customers.data, jobs.data]);
+
   const dailyLoading = txs.isLoading || exps.isLoading || payrollEntries.isLoading || payrollPayments.isLoading || payrollAdvances.isLoading;
   const [dailyProgress, setDailyProgress] = useState<number | null>(() =>
     !dailyNetAnimated && typeof window !== "undefined" && document.documentElement.dataset.motion === "full"
@@ -347,7 +356,7 @@ function Panel() {
 
   function startNearbyJob(customer: CustomerRow) {
     const related = (txs.data ?? []).filter((tx) => tx.customer_id === customer.id);
-    const risk = me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(customer, related) : null;
+    const risk = true ? customerRestriction(customer, related) : null;
     if (risk?.blocked) { toast.error("Cari kilidi aktif; önce tahsilat alın."); void navigate({ to: "/cari/$id", params: { id: customer.id } }); return; }
     saveJob.mutate({ owner_id: me.data?.id, payload: { title: "Hızlı saha işi", customer_id: customer.id, address: customer.address ?? "", date: today, status: "Devam Ediyor", seconds: 0, started_at: new Date().toISOString(), no_machine: true, equipment_id: null, vat_rate: 0 } }, { onSuccess: () => void navigate({ to: "/isler" }) });
   }
@@ -379,6 +388,16 @@ function Panel() {
           <Button asChild variant="outline" size="sm"><Link to="/yapay-zeka"><MessageCircle aria-hidden="true"/>Asistan</Link></Button>
         </nav>
       </header>
+      {!focusMode && ![txs, exps, customers, jobs].some((query) => query.isLoading || query.isError) && (
+        <section className="rounded-2xl border bg-card p-4" aria-label="Bugünün özeti">
+          <h2 className="font-semibold">Bugünün özeti</h2>
+          <ul className="mt-2 divide-y">
+            {assistantQuestions.slice(0, 3).map(({ id }) => <li key={id}>
+              <Link to="/yapay-zeka" search={{ soru: id }} className="block min-h-11 py-3 text-sm hover:text-primary">{assistantInsights[id].text}</Link>
+            </li>)}
+          </ul>
+        </section>
+      )}
       <WidgetSetup count={data.todayJobCount} net={formatTL(periodFinance.netCashFlow)}/>
       {!focusMode && <section aria-label="Günlük özet" className="grid gap-2 rounded-2xl border bg-card p-3 sm:grid-cols-3">
         <p className={`col-span-full rounded-xl border px-3 py-2 text-sm font-semibold transition-colors duration-[280ms] motion-reduce:transition-none ${greetingHour < 12 ? "border-amber-400/25 bg-card text-amber-800 dark:text-amber-200" : greetingHour < 18 ? "border-sky-400/25 bg-card text-sky-800 dark:text-sky-200" : "border-indigo-400/25 bg-card text-indigo-200"}`}>{greeting} · Günün finans ve iş özeti</p>
@@ -437,7 +456,7 @@ function Panel() {
       <section className={`grid gap-3 ${focusMode ? "grid-cols-1" : "sm:grid-cols-2"}`}>
         {!focusMode && <div className="dashboard-reveal rounded-2xl border bg-card p-4">
           <div className="mb-2 flex items-start justify-between"><div><h2 className="text-sm font-semibold">Bu Hafta</h2><p className="mt-1 text-xs text-muted-foreground">Son 7 gündeki tamamlanan işler</p></div><span className="num rounded-full bg-primary/10 px-2.5 py-1 text-sm font-bold text-primary">{data.weekCount}</span></div>
-          <div className="h-40 sm:h-48"><ResponsiveContainer width="100%" height="100%"><BarChart data={data.weekly} margin={{ top: 6, right: 0, bottom: 0, left: -24 }}><XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false}/><YAxis allowDecimals={false} stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false}/><Tooltip cursor={{ fill: "var(--secondary)" }} contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12 }} formatter={(value: number) => [`${value} iş tamamlandı`, ""]}/><Bar dataKey="count" radius={[6, 6, 0, 0]}>{data.weekly.map((row) => <Cell key={row.key} fill={row.today ? "var(--primary)" : "var(--muted-foreground)"} opacity={row.today ? 1 : 0.38}/>)}</Bar></BarChart></ResponsiveContainer></div>
+          <div className="h-40 sm:h-48"><Suspense fallback={<div className="shimmer-skeleton h-full rounded-lg" aria-label="Grafik yükleniyor"/>}><WeeklyChart data={data.weekly} /></Suspense></div>
         </div>}
         <div className="dashboard-reveal rounded-2xl border bg-card p-4"><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Hızlı Eylemler</h2><span className="text-[10px] text-muted-foreground">{focusMode ? "Odak görünümü" : "Kısayollar"}</span></div><div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => openJobs("job")} className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-secondary text-sm font-medium transition-transform active:scale-95"><HardHat className="size-7 text-primary"/>Yeni İş</button>
@@ -475,25 +494,7 @@ function Panel() {
           </div>
         ) : (
           <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.bars} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis width={48} stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(value: number) => value >= 1000 ? `${Math.round(value / 1000)} bin` : String(value)} />
-                <Tooltip
-                  cursor={{ fill: "var(--secondary)" }}
-                  contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12 }}
-                  formatter={(v: number) => formatTL(v)}
-                />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="Alacak" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Tahsilat" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Gider" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Yevmiye" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Avans" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Yevmiye ödemesi" fill="var(--muted-foreground)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Net nakit" fill="var(--primary)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <Suspense fallback={<div className="shimmer-skeleton h-full rounded-lg" aria-label="Grafik yükleniyor"/>}><FinanceChart data={data.bars} /></Suspense>
           </div>
         )}
       </div>
@@ -505,16 +506,7 @@ function Panel() {
         ) : (
           <div className="flex items-center gap-4">
             <div className="size-36 shrink-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={data.byCat} dataKey="value" innerRadius={38} outerRadius={64} paddingAngle={2} stroke="none">
-                    {data.byCat.map((_, i) => (
-                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12 }} formatter={(v: number) => formatTL(v)} />
-                </PieChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<div className="shimmer-skeleton h-full rounded-lg" aria-label="Grafik yükleniyor"/>}><ExpenseChart data={data.byCat} colors={COLORS} /></Suspense>
             </div>
             <ul className="flex-1 space-y-1.5 text-sm">
               {data.byCat.map((c, i) => (

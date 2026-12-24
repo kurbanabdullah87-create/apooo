@@ -16,7 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { askNotifyPermission, notifySupported } from "@/lib/reminders";
 import { CreditCardInstallments } from "@/components/app/CreditCardInstallments";
 import { useMe } from "@/hooks/use-me";
-import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
+
 
 export const Route = createFileRoute("/_authenticated/borc")({
   head: () => pageHead("Borç & Alacak", "Borçlar, alacaklar ve taksit ödeme planı."),
@@ -53,10 +53,10 @@ function DebtPage() {
   const me = useMe();
   if (me.isLoading) return <div className="rounded-3xl border bg-card p-8 text-center text-muted-foreground">Erişim kontrol ediliyor…</div>;
 
-  return <DebtPremium />;
+  return <DebtWorkspace />;
 }
 
-function DebtPremium() {
+function DebtWorkspace() {
   const qc = useQueryClient();
   const [section, setSection] = useState<"debts" | "credit-cards">("debts");
   const [direction, setDirection] = useState<Direction>("receivable");

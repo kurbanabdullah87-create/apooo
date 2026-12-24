@@ -10,7 +10,7 @@ interface RecognitionEvent { resultIndex: number; results: ArrayLike<ArrayLike<R
 interface Recognition { lang: string; continuous: boolean; interimResults: boolean; onresult: ((event: RecognitionEvent) => void) | null; onerror: ((event: { error: string }) => void) | null; onend: (() => void) | null; start(): void; stop(): void }
 type RecognitionConstructor = new () => Recognition;
 
-export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => void }) {
+export function VoiceCommandButton({ onSearch, onTranscript }: { onSearch: (query: string) => void; onTranscript?: (text: string) => void }) {
   const [listening, setListening] = useState(false);
   const [consented, setConsented] = useState(false);
   const [showDisclosure, setShowDisclosure] = useState(false);
@@ -28,6 +28,7 @@ export function VoiceCommandButton({ onSearch }: { onSearch: (query: string) => 
 
   function run(raw: string) {
     const command = raw.trim();
+    if (onTranscript) { onTranscript(sanitizeText(command)); return; }
     const normalized = command.toLocaleLowerCase("tr-TR");
     const routes: Array<[string[], string]> = [
       [["panel", "ana sayfa"], "/panel"], [["işler", "iş listesi"], "/isler"], [["müşteriler", "cari"], "/cari"],

@@ -49,12 +49,12 @@ function MinimalDiagnosticShell() {
   </main>;
 }
 
-const usageModules = new Set(["panel", "isler", "cari", "yevmiye", "ekipman", "doviz", "banka", "randevu", "rapor", "ayarlar", "premium", "giderler", "alim", "borc", "puantaj", "hava", "hesaplayici"]);
+const usageModules = new Set(["panel", "isler", "cari", "yevmiye", "ekipman", "doviz", "banka", "randevu", "rapor", "ayarlar", "giderler", "alim", "borc", "puantaj", "hava", "hesaplayici"]);
 function UsageTracker() {
   const me = useMe();
   const pathname = useLocation({ select: (location) => location.pathname });
   const sessionRecorded = useRef<string | null>(null);
-  const lastPage = useRef("");
+  const lastPages = useRef(new Map<string, number>());
   useEffect(() => {
     const userId = me.data?.id;
     if (!userId) return;
@@ -64,9 +64,10 @@ function UsageTracker() {
     }
     const segment = pathname.split("/").filter(Boolean)[0] ?? "panel";
     const module = usageModules.has(segment) ? segment : "other";
-    const key = `${userId}:${pathname}`;
-    if (lastPage.current === key) return;
-    lastPage.current = key;
+    const key = userId + ":" + module;
+    const now = Date.now();
+    if (now - (lastPages.current.get(key) ?? -Infinity) < 60_000) return;
+    lastPages.current.set(key, now);
     void supabase.rpc("record_app_usage", { _event_type: "page_view", _module: module });
   }, [me.data?.id, pathname]);
   return null;

@@ -49,7 +49,7 @@ export function CustomerDetail() {
   const c = customers.data?.find((c) => c.id === id);
   const rows = useMemo(() => (txs.data ?? []).filter((t) => t.customer_id === id), [txs.data, id]);
   const balance = customerBalance(rows);
-  const credit = me.data?.canUseFeature("cari_kredi_kontrolu") ? customerRestriction(c ?? {}, rows) : { blocked: false, reasons: [] as string[] };
+  const credit = true ? customerRestriction(c ?? {}, rows) : { blocked: false, reasons: [] as string[] };
   const lastJob = useMemo(() => (jobRows ?? []).reduce<(typeof jobRows extends (infer T)[] | undefined ? T : never) | undefined>((latest, job) => {
     if (job.payload.customer_id !== id) return latest;
     return !latest || String(job.payload.date ?? job.created_at) > String(latest.payload.date ?? latest.created_at) ? job : latest;

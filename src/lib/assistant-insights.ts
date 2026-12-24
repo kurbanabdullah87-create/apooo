@@ -1,3 +1,4 @@
+import { customerBalance, EXPENSE_LABELS, formatTL, overdueAmount, type Expense as FinanceExpense, type Tx } from "@/lib/finance";
 import { normalizeCommand } from "./assistant-planning";
 
 type Entry = { title?: unknown; status?: unknown; date?: unknown; price?: unknown; planned_hours?: unknown; actual_hours?: unknown; notes?: unknown; customer_id?: unknown };
@@ -69,4 +70,66 @@ export function contractGaps(text: string) {
 export function cashStress(income: number, expenses: number, drop: number) {
   const adjusted = income * (1 - Math.min(100, Math.max(0, drop)) / 100);
   return { income: adjusted, net: adjusted - expenses };
+}
+
+export const assistantQuestions = [
+  { id: "today", label: "Bugün ne kadar kazandım?" },
+  { id: "expenses", label: "Bu ay en çok gider hangi kalemde?" },
+  { id: "due", label: "Vadesi yaklaşan alacaklarım" },
+  { id: "debt", label: "En çok borcu olan müşteriler" },
+  { id: "profit", label: "Bu ayın kârlılığı" },
+] as const;
+
+export type AssistantQuestion = typeof assistantQuestions[number]["id"];
+export type AssistantInsight = { text: string; table?: { label: string; rows: [string, string][] } };
+
+export function financeAssistantInsights({
+  day, transactions, expenses, customers, jobs,
+}: {
+  day: string;
+  transactions: readonly Tx[];
+  expenses: readonly FinanceExpense[];
+  customers: readonly { id: string; name: string; payment_due_days?: number | null }[];
+  jobs: readonly { created_at: string; payload: Record<string, unknown> }[];
+}): Record<AssistantQuestion, AssistantInsight> {
+  const month = day.slice(0, 7);
+  const sum = (items: readonly { amount: number }[]) => items.reduce((total, row) => total + Number(row.amount), 0);
+  const payments = transactions.filter((tx) => tx.kind === "payment");
+  const income = sum(payments.filter((tx) => tx.occurred_on === day));
+  const dailyExpenses = sum(expenses.filter((expense) => expense.occurred_on === day));
+  const monthExpenses = expenses.filter((expense) => expense.occurred_on.startsWith(month));
+  const categories = new Map<string, number>();
+  for (const expense of monthExpenses) {
+    const category = EXPENSE_LABELS[expense.category] ?? expense.category;
+    categories.set(category, (categories.get(category) ?? 0) + Number(expense.amount));
+  }
+  const byCategory = [...categories].sort((a, b) => b[1] - a[1]);
+  const perCustomer = new Map<string, Tx[]>();
+  for (const tx of transactions) {
+    const rows = perCustomer.get(tx.customer_id) ?? [];
+    rows.push(tx);
+    perCustomer.set(tx.customer_id, rows);
+  }
+  const currentDate = new Date(day + "T12:00:00");
+  const oneWeek = new Date(currentDate);
+  oneWeek.setDate(oneWeek.getDate() + 7);
+  const due = customers.map((customer) => {
+    const rows = perCustomer.get(customer.id) ?? [];
+    const dueDays = customer.payment_due_days ?? 15;
+    return [customer.name, Math.max(0, overdueAmount(rows, oneWeek, dueDays) - overdueAmount(rows, currentDate, dueDays))] as const;
+  }).filter(([, amount]) => amount > 0).sort((a, b) => b[1] - a[1]);
+  const debts = customers.map((customer) => [customer.name, customerBalance(perCustomer.get(customer.id) ?? [])] as const)
+    .filter(([, amount]) => amount > 0).sort((a, b) => b[1] - a[1]);
+  const linkedPayments = payments.filter((tx) => tx.occurred_on.startsWith(month) && "job_record_id" in tx && typeof tx.job_record_id === "string" && tx.job_record_id);
+  const linkedExpenses = monthExpenses.filter((expense) => expense.job_record_id);
+  const material = jobs.filter((row) => String(row.payload.date || row.created_at).startsWith(month))
+    .reduce((total, row) => total + (Number(row.payload.material_cost) || 0), 0);
+  const amounts = (list: readonly (readonly [string, number])[]): [string, string][] => list.slice(0, 5).map(([name, amount]) => [name, formatTL(amount)]);
+  return {
+    today: { text: "Bugünkü net tahsilat eksi gider: " + formatTL(income - dailyExpenses) + ".", table: { label: "Bugün", rows: amounts([["Tahsilat", income], ["Gider", dailyExpenses]]) } },
+    expenses: byCategory[0] ? { text: "Bu ay en yüksek gider: " + byCategory[0][0] + " · " + formatTL(byCategory[0][1]) + ".", table: { label: "Giderler", rows: amounts(byCategory) } } : { text: "Bu ay gider kaydı yok." },
+    due: due.length ? { text: "Önümüzdeki 7 gün içinde vadesi yaklaşan alacak: " + formatTL(due.reduce((total, [, amount]) => total + amount, 0)) + ".", table: { label: "Vadesi yaklaşan", rows: amounts(due) } } : { text: "Önümüzdeki 7 günde vadesi yaklaşan alacak yok." },
+    debt: debts.length ? { text: "En yüksek borcu olan müşteriler aşağıda.", table: { label: "Müşteri bakiyesi", rows: amounts(debts) } } : { text: "Açık müşteri bakiyesi yok." },
+    profit: { text: "Bu ay kayıtlı net iş kârı: " + formatTL(sum(linkedPayments) - material - sum(linkedExpenses)) + ". İşe bağlanmamış tahsilatlar dahil değildir.", table: { label: "İş kârlılığı", rows: amounts([["Bağlı tahsilat", sum(linkedPayments)], ["Malzeme", material], ["Bağlı gider", sum(linkedExpenses)]]) } },
+  };
 }

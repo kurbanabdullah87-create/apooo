@@ -41,8 +41,8 @@ function MonthlyReport() {
   const bankAccounts = useBankAccounts(bankOwner, bankVault.unlocked);
   const bankMovements = useBankMovements(bankOwner, bankVault.unlocked ? "all" : null, bankVault.unlocked);
   const data = useMemo(() => {
-    const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => true));
-    const canUseJobLinks = Boolean(me.data?.canUseFeature("gider_is_baglantisi"));
+    const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, () => true);
+    const canUseJobLinks = Boolean(true);
     const txs = (transactions.data ?? []).filter((row) => monthKey(row.occurred_on) === month);
     const exps = (expenses.data ?? []).filter((row) => monthKey(row.occurred_on) === month);
     const jobRows = (jobs.data ?? []).filter((row) => String(row.payload.date ?? "").startsWith(month));

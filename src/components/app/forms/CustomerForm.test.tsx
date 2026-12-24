@@ -7,7 +7,6 @@ const mutate = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/data", () => ({ useUpsert: () => ({ isPending: false, mutate }) }));
 vi.mock("@/hooks/use-me", () => ({ useMe: () => ({ data: { canUseFeature: () => true } }) }));
 vi.mock("@/lib/language", () => ({ useLanguage: () => ({ t: (value: string) => value }) }));
-vi.mock("@/components/app/PlanUpgradeCTA", () => ({ PlanUpgradeCTA: () => null }));
 vi.mock("./FormDrawer", () => ({
   FormDrawer: ({
     children,

@@ -12,7 +12,7 @@ import { canUseExpenseCategory, EXPENSE_LABELS, formatDate, formatTL, todayISO }
 import { pageHead, useRecords, useSaveRecord } from "@/lib/work";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
-import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
+
 import type { ExpenseCategory } from "@/lib/finance";
 
 export const Route = createFileRoute("/_authenticated/giderler")({
@@ -35,7 +35,7 @@ function Expenses() {
   const canUseBudget = true;
   const canUseReceipts = true;
   const canUseJobLinks = true;
-  const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => true));
+  const canUseCategory = (category: ExpenseCategory) => canUseExpenseCategory(category, () => true);
   useEffect(() => {
     const raw = budgetRecord?.payload.monthly_budgets;
     const yearly = budgetRecord?.payload.yearly_budgets;
@@ -44,7 +44,7 @@ function Expenses() {
   }, [budgetRecord]);
 
   const rows = useMemo(() => (exps.data ?? []).filter((e) => e.occurred_on.startsWith(month)), [exps.data, month]);
-  const categories = useMemo(() => (Object.entries(EXPENSE_LABELS) as [ExpenseCategory, string][]).filter(([category]) => canUseExpenseCategory(category, me.data?.canUseFeature ?? (() => true))), [me.data]);
+  const categories = useMemo(() => (Object.entries(EXPENSE_LABELS) as [ExpenseCategory, string][]).filter(([category]) => canUseExpenseCategory(category, () => true)), [me.data]);
   const spentByCategory = useMemo(() => Object.fromEntries(categories.map(([category]) => [category, rows.filter((row) => row.category === category).reduce((sum, row) => sum + Number(row.amount), 0)])) as Record<ExpenseCategory, number>, [categories, rows]);
   const monthTotal = rows.reduce((sum, row) => sum + Number(row.amount), 0);
   const monthBudgetTotal = categories.reduce((sum, [category]) => sum + (Number(budgets[`${month}:${category}`]) || 0), 0);
@@ -52,7 +52,7 @@ function Expenses() {
   const yearBudgetTotal = Array.from({ length: 12 }, (_, index) => Number(yearTotals[`${year}-${String(index + 1).padStart(2, "0")}`] ?? 0)).reduce((sum, value) => sum + value, 0);
   const yearSpent = (exps.data ?? []).filter((row) => row.occurred_on.startsWith(year)).reduce((sum, row) => sum + Number(row.amount), 0);
   async function persistBudgets() {
-    if (!canUseBudget) return void toast.error("Gider bütçeleri Premium özelliğidir.");
+
     if (!me.data?.id) return;
     setBudgetBusy(true);
     try {
@@ -77,7 +77,7 @@ function Expenses() {
         onChange={(e) => setMonth(e.target.value)}
         className="rounded-md border bg-secondary p-2"
       />
-      {canUseBudget ? <section className="space-y-2 rounded-2xl border bg-card p-3">
+      {<section className="space-y-2 rounded-2xl border bg-card p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold">Bütçe · {month}</h2>
           <span className="num text-xs text-muted-foreground">Harcanan {formatTL(monthTotal)}{monthBudgetTotal > 0 ? ` / ${formatTL(monthBudgetTotal)}` : ""}</span>
@@ -96,7 +96,7 @@ function Expenses() {
           </div>;
         })}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2"><p className="text-xs text-muted-foreground">Limit olmayan kategoriler bütçe toplamına dahil edilmez.</p><Button type="button" size="sm" disabled={budgetBusy || !me.data?.id} onClick={() => void persistBudgets()}>{budgetBusy ? "Kaydediliyor…" : "Bütçeyi kaydet"}</Button></div>
-      </section> : <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-500/20 bg-violet-500/[.04] p-4"><div className="flex items-start gap-3"><LockKeyhole className="mt-0.5 size-5 text-violet-600"/><div><h2 className="font-semibold">Gider bütçeleri</h2><p className="mt-1 text-xs text-muted-foreground">Aylık kategori limitleri, yıllık plan ve harcama uyarılarını planlarla açabilirsin. Gider kaydı ücretsiz kullanılmaya devam eder.</p></div></div><PlanUpgradeCTA compact/></section>}
+      </section>}
       {canUseBudget && <details className="rounded-2xl border bg-card p-3"><summary className="cursor-pointer text-sm font-semibold">Yıllık plan · {year}</summary><p className="mt-1 text-xs text-muted-foreground">Aylık toplam gider limitlerini belirleyin.</p><div className="mt-2 space-y-1">{Array.from({ length: 12 }, (_, index) => { const key = `${year}-${String(index + 1).padStart(2, "0")}`; const spent = (exps.data ?? []).filter((expense) => expense.occurred_on.startsWith(key)).reduce((sum, expense) => sum + Number(expense.amount), 0); const limit = Number(yearTotals[key] ?? 0); const percent = limit > 0 ? spent / limit * 100 : 0; return <div key={key} className="grid grid-cols-[1fr_minmax(120px,1fr)_auto] items-center gap-2 border-t py-2 first:border-0"><span className="text-xs font-medium">{new Date(Number(year), index, 1).toLocaleDateString(getAppLocale(), { month: "long" })}</span><Input aria-label={`${key} toplam gider bütçesi`} type="number" inputMode="decimal" min="0" step="500" value={yearTotals[key] ?? ""} placeholder="Limit ₺" onChange={(event) => setYearTotals((current) => ({ ...current, [key]: Math.max(0, Number(event.target.value) || 0) }))}/><span className={`num text-right text-[11px] ${percent >= 100 ? "text-destructive" : percent >= 80 ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{formatTL(spent)}{limit ? ` · %${Math.round(percent)}` : ""}</span></div>; })}</div><div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t pt-2"><p className="text-xs text-muted-foreground">Yıl toplamı: {formatTL(yearSpent)}{yearBudgetTotal ? ` / ${formatTL(yearBudgetTotal)}` : ""}</p><Button type="button" size="sm" variant="outline" disabled={budgetBusy || !me.data?.id} onClick={() => void persistBudgets()}>{budgetBusy ? "Kaydediliyor…" : "Yıllık planı kaydet"}</Button></div></details>}
       {/* Kategori özeti */}
       {rows.length > 0 && (
@@ -132,7 +132,7 @@ function Expenses() {
         <SwipeRow key={e.id} onDelete={() => del(e.id)}>
           <div className="flex items-center justify-between gap-3 p-4">
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2"><p className="font-medium">{canUseCategory(e.category) ? EXPENSE_LABELS[e.category] : "Premium kategorisi"}</p>{!canUseCategory(e.category) && <PlanUpgradeCTA compact/>}</div>
+              <div className="flex flex-wrap items-center gap-2"><p className="font-medium">{EXPENSE_LABELS[e.category]}</p></div>
               <p className="text-xs text-muted-foreground">{formatDate(e.occurred_on)} · {e.description}</p>
               {e.job_record_id && canUseJobLinks && <p className="text-[11px] text-primary">İş bağlantısı · kârlılık hesabına dahil</p>}
             </div>

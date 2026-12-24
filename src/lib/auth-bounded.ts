@@ -28,7 +28,60 @@ function settleWithin<T>(promise: Promise<T>, timeoutMs: number): Promise<Settle
   });
 }
 
+const verificationInterval = 10 * 60_000;
+let lastVerified: { id: string; at: number } | undefined;
+let verificationTimer: number | undefined;
+let inFlight: { id: string; result: ReturnType<typeof supabase.auth.getUser> } | undefined;
+
+let observingAuth = false;
+function observeAuthEvents() {
+  if (observingAuth || typeof window === "undefined") return;
+  observingAuth = true;
+  supabase.auth.onAuthStateChange((event) => {
+    if (event !== "SIGNED_OUT") return;
+    lastVerified = undefined;
+    inFlight = undefined;
+    if (verificationTimer !== undefined) window.clearTimeout(verificationTimer);
+    verificationTimer = undefined;
+  });
+}
+
+function verifyUser(id: string) {
+  if (inFlight?.id === id) return inFlight.result;
+  const ticket = { id, result: supabase.auth.getUser() };
+  inFlight = ticket;
+  const finish = () => { if (inFlight === ticket) inFlight = undefined; };
+  void ticket.result.then(finish, finish);
+  return ticket.result;
+}
+
+function rememberVerification(id: string) {
+  lastVerified = { id, at: Date.now() };
+  if (typeof window === "undefined") return;
+  if (verificationTimer !== undefined) window.clearTimeout(verificationTimer);
+  verificationTimer = window.setTimeout(() => {
+    verificationTimer = undefined;
+    void revalidateUser(id).catch(() => {});
+  }, verificationInterval);
+}
+
+async function revalidateUser(id: string) {
+  if (!navigator.onLine || document.visibilityState === "hidden") return;
+  const session = await settleWithin(supabase.auth.getSession(), 1_500);
+  if (!session.settled || session.value.data.session?.user.id !== id) return;
+  const token = session.value.data.session.access_token;
+  const checked = await settleWithin(verifyUser(id), 2_500);
+  if (!checked.settled) return;
+  const current = await settleWithin(supabase.auth.getSession(), 1_500);
+  if (!current.settled || current.value.data.session?.access_token !== token) return;
+  const { error, data } = checked.value;
+  if (!error && data.user?.id === id) { rememberVerification(id); return; }
+  if (error && (!error.status || error.status === 408 || error.status === 429 || error.status >= 500)) return;
+  await supabase.auth.signOut({ scope: "local" });
+}
+
 export async function getAuthenticatedUserWithin(timeoutMs = 2_500) {
+  observeAuthEvents();
   const session = await settleWithin(supabase.auth.getSession(), Math.min(timeoutMs, 1_500));
   if (!session.settled) {
     const retried = await settleWithin(supabase.auth.getSession(), 4_000);
@@ -41,15 +94,18 @@ export async function getAuthenticatedUserWithin(timeoutMs = 2_500) {
   }
   const sessionUser = session.value.data.session?.user ?? null;
   if (!sessionUser) return null;
+  if (lastVerified?.id === sessionUser.id && Date.now() - lastVerified.at < verificationInterval) return sessionUser;
   if (typeof navigator !== "undefined" && !navigator.onLine) return sessionUser;
 
   // Supabase's local session lets the router open while a slow Auth API is
   // recovering. Protected reads/writes still require the server-verified JWT
   // and database RLS, so this is a navigation fallback rather than authority.
-  const verified = await settleWithin(supabase.auth.getUser(), timeoutMs);
+  const verified = await settleWithin(verifyUser(sessionUser.id), timeoutMs);
   if (!verified.settled) return sessionUser;
   if (verified.value.error) return null;
-  return verified.value.data.user ?? null;
+  const user = verified.value.data.user;
+  if (user?.id === sessionUser.id) rememberVerification(user.id);
+  return user ?? null;
 }
 
 function getStoredSessionUser(): User | null {

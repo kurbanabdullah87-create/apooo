@@ -1,7 +1,7 @@
 import {useWorkBreak} from "@/core/breaks";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { lazy, Suspense, memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, WalletCards, Eye, EyeOff, LockKeyhole, MessageCircle, Palette, Waves, CircleOff, Boxes, HeartPulse, BookOpen, Columns3, Truck, Map, FileText } from "lucide-react";
 import { FEATURE_NAV } from "@/lib/app-navigation";
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,8 @@ import { haptic } from "@/lib/haptic";
 import { useMe } from "@/hooks/use-me";
 import { clearClientStorage, userCacheKey } from "@/lib/security/appGuard";
 import { recordSectionUsage } from "@/lib/section-usage";
-import { GlobalSearch } from "./GlobalSearch";
-import { QuickAdd } from "./QuickAdd";
 import { useAppointmentReminders, useDebtReminders, usePlanReminders } from "@/lib/reminders";
-import { NotificationCenter } from "@/components/app/NotificationCenter";
 import { supabase } from "@/integrations/supabase/client";
-import { VoiceCommandButton } from "@/components/app/VoiceCommandButton";
 import { useRecords } from "@/lib/work";
 import { useCustomers } from "@/lib/data";
 import { toast } from "sonner";
@@ -32,6 +28,11 @@ import { useLanguage } from "@/lib/language";
 import { clear as clearIdb } from "idb-keyval";
 import { clearBankKeyCache } from "@/lib/bank";
 import { AppLoadingState } from "@/components/app/AppLoadingState";
+
+const GlobalSearch = lazy(() => import("./GlobalSearch").then((module) => ({ default: module.GlobalSearch })));
+const QuickAdd = lazy(() => import("./QuickAdd").then((module) => ({ default: module.QuickAdd })));
+const NotificationCenter = lazy(() => import("@/components/app/NotificationCenter").then((module) => ({ default: module.NotificationCenter })));
+const VoiceCommandButton = lazy(() => import("@/components/app/VoiceCommandButton").then((module) => ({ default: module.VoiceCommandButton })));
 
 const NAV = [
   { to: "/isler", label: "İşler", icon: HardHat },
@@ -57,9 +58,9 @@ const MOBILE_NAV_OPTIONS = [
 ] as const;
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
 type ToolbarPosition = "top" | "bottom" | "left" | "right";
-const DEFAULT_MOBILE_NAV: MobileNavPath[] = ["/panel", "/isler", "/cari", "/yevmiye", "/ekipman"];
+const mobileNav: MobileNavPath[] = ["/panel", "/isler", "/cari", "/banka"];
 const featureIcons = { "/atolye":Wrench, "/metraj":Calculator, "/gunluk":BookOpen, "/plan":Columns3, "/tedarikci":Truck, "/rota":Map, "/sozlesme":FileText };
-const featureMenu = FEATURE_NAV.map(item => ({...item,icon:featureIcons[item.to]}));
+const featureMenu = FEATURE_NAV.map(item => ({...item,to:item.to === "/plan" ? "/gorevler" : item.to,icon:featureIcons[item.to]}));
 const StableRouteOutlet = memo(function StableRouteOutlet() { return <Outlet />; });
 function closeShellMenu(event: MouseEvent<HTMLAnchorElement>) {
   const details = event.currentTarget.closest("details");
@@ -77,7 +78,7 @@ function ShellMenu({ label, items, children, triggerClassName = "", contentClass
     <summary aria-label={label} className={cn("list-none cursor-pointer [&::-webkit-details-marker]:hidden", triggerClassName)}>{children}</summary>
     <div role="menu" className={cn("absolute right-0 top-full z-[70] mt-2 min-w-52 overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground ", contentClassName)}>
       {items.filter(item=>!item.category).map((item) => <Link key={item.to} to={item.to} preload="intent" resetScroll role="menuitem" onClick={closeShellMenu} className="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
-        <item.icon className="size-4"/>{item.label}{item.locked && <span className="ml-auto text-[9px] font-bold text-primary">KISITLI</span>}
+        <item.icon className="size-4"/>{item.label}
       </Link>)}
       {["Para","İş","Ekip","Araçlar"].filter(category=>items.some(item=>item.category===category)).map(category=><section key={category} className="border-t px-1 py-2">
         <h3 className="px-2 pb-2 text-xs font-semibold text-muted-foreground">{t(category)}</h3>
@@ -90,20 +91,13 @@ function ShellMenu({ label, items, children, triggerClassName = "", contentClass
     </div>
   </details>;
 }
-function readMobileNav(): MobileNavPath[] {
-  try {
-    const saved = localStorage.getItem("saha-mobile-nav")?.split("|") ?? [];
-    const valid = saved.filter((path): path is MobileNavPath => MOBILE_NAV_OPTIONS.some((item) => item.to === path));
-    return valid.length === 5 ? valid : [...DEFAULT_MOBILE_NAV];
-  } catch { return [...DEFAULT_MOBILE_NAV]; }
-}
 
 const ROUTE_MODULES: Record<string, string> = {
   "/panel": "panel", "/isler": "isler", "/cari": "cari", "/yevmiye": "yevmiye",
   "/giderler": "giderler", "/ayarlar": "ayarlar", "/banka": "banka", "/borc": "borc",
   "/randevu": "randevu", "/ekipman": "ekipman", "/doviz": "doviz", "/rapor": "rapor", "/karlilik": "rapor", "/zarflar": "giderler",
   "/alim": "alim", "/puantaj": "puantaj", "/hava": "hava", "/hesaplayici": "hesaplayici", "/yapay-zeka": "yapay-zeka",
-  "/metraj":"metraj", "/gunluk":"gunluk", "/plan":"plan", "/tedarikci":"tedarikci", "/rota":"rota", "/sozlesme":"sozlesme",
+  "/metraj":"metraj", "/gunluk":"gunluk", "/gorevler":"plan", "/tedarikci":"tedarikci", "/rota":"rota", "/sozlesme":"sozlesme",
 };
 const moduleForPath = (path: string) => Object.entries(ROUTE_MODULES).find(([route]) => path === route || path.startsWith(`${route}/`))?.[1];
 
@@ -147,6 +141,17 @@ export function AppShell() {
   const appLogo = appBranding.data || defaultBrandMark;
   const businessProfile = useBusinessProfile();
   const qc = useQueryClient();
+  const [idleOverlays, setIdleOverlays] = useState(false);
+  useEffect(() => {
+    if (minimalShell) return;
+    const ready = () => setIdleOverlays(true);
+    if ("requestIdleCallback" in window) {
+      const request = window.requestIdleCallback(ready, { timeout: 800 });
+      return () => window.cancelIdleCallback(request);
+    }
+    const timer = globalThis.setTimeout(ready, 800);
+    return () => globalThis.clearTimeout(timer);
+  }, [minimalShell]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [pull, setPull] = useState(0);
@@ -200,7 +205,7 @@ export function AppShell() {
     return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); };
   }, []);
   useEffect(() => {
-    const openQuickAdd = () => { setQuickMenuOpen(true); };
+    const openQuickAdd = () => { setAddOpen(true); };
     window.addEventListener("saha-open-quick-add", openQuickAdd);
     return () => window.removeEventListener("saha-open-quick-add", openQuickAdd);
   }, []);
@@ -217,12 +222,10 @@ export function AppShell() {
   // starves the main thread when a drawer or input is opened.
   const jobs = useRecords("job", !minimalShell && ["/panel", "/isler", "/yevmiye"].some((prefix) => path.startsWith(prefix)));
   const settings = useRecords("settings", !minimalShell && path === "/ayarlar");
-  const [mobileNav, setMobileNav] = useState<MobileNavPath[]>(readMobileNav);
   const [toolbarPosition, setToolbarPosition] = useState<ToolbarPosition>(() => {
     try { const value = localStorage.getItem("saha-toolbar-position"); return value === "bottom" || value === "left" || value === "right" ? value : "top"; } catch { return "top"; }
   });
   const [mobileQuickAdd, setMobileQuickAdd] = useState(() => { try { return localStorage.getItem("saha-mobile-quick-add") !== "false"; } catch { return true; } });
-  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [quickAddKind, setQuickAddKind] = useState<"customer" | "tx" | "expense" | null>(null);
   const handleQuickAddOpenChange = useCallback((open: boolean) => {
     setAddOpen(open);
@@ -241,14 +244,6 @@ export function AppShell() {
   useEffect(() => {
     if (minimalShell) return;
     const preference = settings.data?.find((row) => row.payload.key === "navigation-preferences")?.payload;
-    if (typeof preference?.mobile_nav === "string") {
-      const valid = preference.mobile_nav.split("|").filter((path): path is MobileNavPath => MOBILE_NAV_OPTIONS.some((item) => item.to === path));
-      if (valid.length === 5) {
-        const serialized = valid.join("|");
-        setMobileNav((current) => current.join("|") === serialized ? current : valid);
-        try { localStorage.setItem("saha-mobile-nav", serialized); } catch { /* Device cache is optional. */ }
-      }
-    }
     if (typeof preference?.quick_add_visible === "boolean") {
       setMobileQuickAdd(preference.quick_add_visible);
       try { localStorage.setItem("saha-mobile-quick-add", String(preference.quick_add_visible)); } catch { /* Device cache is optional. */ }
@@ -275,7 +270,7 @@ export function AppShell() {
     try {
       const root = document.documentElement;
       const storedTheme = localStorage.getItem("app_theme") ?? localStorage.getItem("saha-app-mode");
-      root.dataset.appTheme = storedTheme && ["atolye", "atolye-acik", "obsidian", "emerald", "soft-light"].includes(storedTheme) ? storedTheme : "atolye";
+      root.dataset.appTheme = storedTheme && ["atolye", "atolye-acik", "obsidian", "emerald", "soft-light"].includes(storedTheme) ? storedTheme : "obsidian";
       root.dataset.appMode = root.dataset.appTheme === "soft-light" || root.dataset.appTheme === "atolye-acik" ? "light" : "dark";
       root.classList.toggle("dark", root.dataset.appMode === "dark");
       initializeMotion();
@@ -291,8 +286,8 @@ export function AppShell() {
   const canUsePath = (target: string) => canUseModule(target);
   const openAppointments = useCallback(() => { router.history.push("/randevu"); }, [router]);
   const openDebts = useCallback(() => { router.history.push("/borc"); }, [router]);
-  useAppointmentReminders(!minimalShell && isUsta && me.data?.canUseFeature("randevu") === true, openAppointments);
-  useDebtReminders(!minimalShell && isUsta && me.data?.canUseFeature("taksitler") === true, openDebts);
+  useAppointmentReminders(!minimalShell && isUsta && true === true, openAppointments);
+  useDebtReminders(!minimalShell && isUsta && true === true, openDebts);
   usePlanReminders(!minimalShell && isUsta);
   useEffect(() => {
     if (minimalShell) return;
@@ -327,7 +322,7 @@ export function AppShell() {
   useEffect(() => {
     const onNavigate = (event: Event) => {
       const to = (event as CustomEvent<unknown>).detail;
-      if (typeof to === "string" && to.startsWith("/") && !to.startsWith("//")) router.history.push(to);
+      if (typeof to === "string" && to.startsWith("/") && !to.startsWith("//")) router.history.push(to === "/plan" ? "/gorevler" : to);
     };
     const onPanel = () => router.history.push("/panel");
     const onSearch = (event: Event) => { setSearchSeed(String((event as CustomEvent<string>).detail ?? "").trim()); setSearchOpen(true); };
@@ -452,7 +447,7 @@ export function AppShell() {
             const locked = !canUsePath(item.to);
             return <Link key={item.to} to={item.to} preload="intent" resetScroll onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}>
               <item.icon className="size-[18px] shrink-0" />
-              <span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}
+              <span className="flex-1">{t(item.label)}</span>
               {item.to === "/isler" && openToday.length > 0 && <span className="min-w-5 rounded-full bg-primary/15 px-1.5 text-center text-[10px] font-bold leading-5 text-primary">{openToday.length}</span>}
             </Link>;
           })}
@@ -477,7 +472,7 @@ export function AppShell() {
           ].filter((item) => canUseModule(item.to)).map((item) => {
             const active = navigationPath.startsWith(item.to);
             const locked = !canUsePath(item.to);
-            return <Link key={item.to} to={item.to} preload="intent" resetScroll onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}><item.icon className="size-[18px] shrink-0"/><span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}</Link>;
+            return <Link key={item.to} to={item.to} preload="intent" resetScroll onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}><item.icon className="size-[18px] shrink-0"/><span className="flex-1">{t(item.label)}</span></Link>;
           })}
         </nav>
         {isUsta && <Button onClick={() => { haptic(); setAddOpen(true); }} className="mt-3 h-12 w-full rounded-2xl "><Plus/>{t("Hızlı işlem ekle")}</Button>}
@@ -501,7 +496,7 @@ export function AppShell() {
         >
           <Search className="size-4" /><span className="truncate">{t("Ara: müşteri, iş, tutar…")}</span><kbd className="ml-auto hidden rounded-md border border-white/10 bg-black/10 px-1.5 py-0.5 text-[10px] font-medium lg:inline-block">Ctrl K</kbd>
         </Button><div className={cn("flex items-center gap-1", toolbarPosition === "top" && "ml-auto flex-wrap", toolbarPosition === "bottom" && "fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[55] -translate-x-1/2 rounded-2xl border bg-background/95 p-1.5 lg:bottom-4", toolbarPosition === "left" && "fixed left-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 ", toolbarPosition === "right" && "fixed right-2 top-1/2 z-[55] max-h-[80dvh] -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border bg-background/95 p-1.5 ")}>
-        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && !minimalShell && !without("VoiceCommandButton") && <VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/ >}{isUsta && !minimalShell && !without("NotificationCenter") && <NotificationCenter/>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button>
+        {activeJob && <ActiveJobClock startedAt={String(activeJob.payload.started_at)} />}{isUsta && !minimalShell && !without("VoiceCommandButton") && idleOverlays && <Suspense fallback={null}><VoiceCommandButton onSearch={(query) => { setSearchSeed(query); setSearchOpen(true); }}/ ></Suspense>}{isUsta && !minimalShell && idleOverlays && !without("NotificationCenter") && <Suspense fallback={null}><NotificationCenter /></Suspense>}<Button type="button" variant="ghost" size="icon" title={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-label={privacyMode ? "Gizlilik modunu kapat" : "Gizlilik modunu aç"} aria-pressed={privacyMode} onClick={() => setPrivacyMode((current) => !current)}>{privacyMode ? <EyeOff className="size-4"/> : <Eye className="size-4"/>}</Button>
         {!minimalShell && (!isOnline || queuedWrites !== null) && (
           <span role="status" className={cn(
             "inline-flex shrink-0 items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold",
@@ -604,26 +599,14 @@ export function AppShell() {
       {showScrollTop && <Button type="button" variant="secondary" size="icon" aria-label={t("Yukarı çık")} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} className="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] right-4 z-30 size-11 rounded-full border bg-background/90 transition duration-200 hover:-translate-y-0.5"><ArrowUp className="size-4"/></Button>}
 
       {isUsta && mobileQuickAdd && path !== "/ayarlar" && <div className="speed-dial fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 lg:bottom-5">
-        {quickMenuOpen && <><button type="button" aria-label="Hızlı menüyü kapat" className="speed-dial-backdrop fixed inset-0 -z-10" onClick={() => setQuickMenuOpen(false)}/><div className="speed-dial-actions absolute bottom-[4.4rem] right-0 flex w-52 flex-col gap-2">
-          <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); window.dispatchEvent(new Event("saha-request-job-form")); }} className="speed-dial-item"><HardHat className="size-4"/>Yeni iş başlat</button>
-          <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("customer"); setAddOpen(true); }} className="speed-dial-item"><UserPlus className="size-4"/>Yeni müşteri</button>
-          <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("tx"); setAddOpen(true); }} className="speed-dial-item"><HandCoins className="size-4"/>Tahsilat ekle</button>
-          <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("expense"); setAddOpen(true); }} className="speed-dial-item"><Receipt className="size-4"/>Gider kaydet</button>
-        </div></>}
-        <Button aria-label={path.startsWith("/cari") ? "Yeni müşteri ekle" : quickMenuOpen ? "Hızlı işlemleri kapat" : "Hızlı işlemler"} aria-haspopup="dialog" aria-expanded={path.startsWith("/cari") ? addOpen : quickMenuOpen} onClick={() => {
-          haptic.light();
-          if (path.startsWith("/cari")) {
-            setQuickAddKind("customer");
-            setAddOpen(true);
-            return;
-          }
-          setQuickMenuOpen((open) => !open);
-        }} className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground transition-transform duration-300 active:scale-95"><Plus className={`size-6 transition-transform duration-300 ${quickMenuOpen ? "rotate-45" : ""}`} /></Button>
+        <Button aria-label="Hızlı ekle" aria-haspopup="dialog" aria-expanded={addOpen} onClick={() => { haptic.light(); setQuickAddKind(null); setAddOpen(true); }} className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+          <Plus className="size-6"/>
+        </Button>
       </div>}
 
       <nav className={cn("mobile-glass-dock safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 transition-transform duration-200 lg:hidden", keyboardOpen && "translate-y-full pointer-events-none")} style={{ "--dock-active-index": `${Math.max(0, mobileNav.filter((target) => canUseModule(target)).findIndex((target) => navigationPath.startsWith(target))) * (100 / 6)}%` } as React.CSSProperties}>
         <span className="dock-active-indicator" aria-hidden="true" />
-        <div className="mx-auto grid max-w-xl grid-cols-6">
+        <div className="mx-auto grid max-w-xl grid-cols-5">
           {mobileNav.filter((target) => canUseModule(target)).map((target) => {
             const n = MOBILE_NAV_OPTIONS.find((item) => item.to === target)!;
             const active = navigationPath.startsWith(n.to);
@@ -638,23 +621,33 @@ export function AppShell() {
                 onPointerUp={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
                 onPointerCancel={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
                 onPointerLeave={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
-                className={cn("glass-nav-item relative flex min-w-0 flex-col items-center gap-1 py-3 text-[11px] font-medium", active ? "is-active text-primary" : "text-muted-foreground")}
+                className={cn("glass-nav-item relative flex min-h-12 min-w-0 flex-col items-center gap-1 py-3 text-[11px] font-medium", active ? "is-active text-primary" : "text-muted-foreground")}
               >
-                {longPressedPath === target && <span className="pointer-events-none absolute -top-8 z-50 whitespace-nowrap rounded-lg border bg-popover px-2 py-1 text-[10px] font-semibold text-popover-foreground ">{t(n.label)}</span>}
+                {longPressedPath === target && <span className="pointer-events-none absolute -top-8 z-50 whitespace-nowrap rounded-lg border bg-popover px-2 py-1 text-[10px] font-semibold text-popover-foreground ">{n.to === "/banka" ? "Kasa" : t(n.label)}</span>}
                 <span className="relative"><n.icon className="size-5" />{locked && <span className="absolute -right-2 -top-1 rounded-full bg-primary px-1 text-[7px] font-bold text-primary-foreground">K</span>}</span>
-                {t(n.label)}
+                {n.to === "/banka" ? "Kasa" : t(n.label)}
                 {n.to === "/isler" && openToday.length > 0 && <span className="absolute right-1/4 top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[9px] leading-4 text-primary-foreground" aria-label={`${openToday.length} açık iş`}>{openToday.length}</span>}
               </Link>;
 
           })}
-          <ShellMenu label={t("Daha fazla bölüm")} triggerClassName="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none px-2 text-[11px] font-medium text-muted-foreground" contentClassName="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 top-auto z-[70] mb-2 max-h-[min(70dvh,32rem)] w-72" items={[...MOBILE_NAV_OPTIONS.filter((item) => item.to === "/yapay-zeka" || (!mobileNav.includes(item.to) && (isUsta || me.isLoading) && canUseModule(item.to))), ...(isUsta ? featureMenu.filter(item=>canUseModule(item.to)) : [])].map((item) => ({ ...item, label: t(item.label), locked: !canUsePath(item.to) }))}>
+          <ShellMenu label={t("Daha fazla bölüm")} triggerClassName="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none px-2 text-[11px] font-medium text-muted-foreground" contentClassName="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 top-auto z-[70] mb-2 max-h-[min(70dvh,32rem)] w-72" items={[
+            ...MOBILE_NAV_OPTIONS.filter((item) => item.to === "/yapay-zeka" || (!mobileNav.includes(item.to) && (isUsta || me.isLoading) && canUseModule(item.to))),
+            ...(isUsta ? [...featureMenu, { to: "/tekrarlayan", label: "Tekrarlayan işlemler", icon: CalendarClock },
+              { to: "/karlilik", label: "İş kârlılığı", icon: Coins }, { to: "/zarflar", label: "Bütçe zarfları", icon: WalletCards },
+              { to: "/stok", label: "Stok", icon: Boxes }, { to: "/teklif", label: "Teklif", icon: ClipboardList }].filter(item => canUseModule(item.to)) : []),
+          ].map((item) => ({
+            ...item, label: t(item.label), locked: !canUsePath(item.to),
+            category: ["/doviz", "/rapor", "/giderler", "/borc", "/karlilik", "/zarflar", "/tekrarlayan"].includes(item.to) ? "Para"
+              : ["/randevu", "/alim", "/stok", "/teklif", "/gorevler", "/gunluk"].includes(item.to) ? "İş"
+              : ["/yevmiye", "/puantaj"].includes(item.to) ? "Ekip" : "Araçlar",
+          }))}>
             <Menu className="size-5"/>{t("Daha fazla")}
           </ShellMenu>
         </div>
       </nav>
 
-      {isUsta && !minimalShell && !without("GlobalSearch") && <GlobalSearch open={searchOpen} initialQuery={searchSeed} onOpenChange={handleSearchOpenChange} onPick={(id) => router.history.push(`/cari/${encodeURIComponent(id)}`)} />}
-      {isUsta && !minimalShell && !without("QuickAdd") && <QuickAdd open={addOpen} initialKind={quickAddKind} onOpenChange={handleQuickAddOpenChange} />}
+      {isUsta && !minimalShell && !without("GlobalSearch") && (idleOverlays || searchOpen) && <Suspense fallback={null}><GlobalSearch open={searchOpen} initialQuery={searchSeed} onOpenChange={handleSearchOpenChange} onPick={(id) => router.history.push(`/cari/${encodeURIComponent(id)}`)} /></Suspense>}
+      {isUsta && !minimalShell && !without("QuickAdd") && (idleOverlays || addOpen) && <Suspense fallback={null}><QuickAdd open={addOpen} initialKind={quickAddKind} onOpenChange={handleQuickAddOpenChange} /></Suspense>}
       {me.data && !minimalShell && !without("DeviceLock") && <DeviceLock user={me.data.id} />}
     </div>
   );
