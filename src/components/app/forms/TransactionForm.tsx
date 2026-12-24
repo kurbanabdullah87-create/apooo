@@ -23,7 +23,7 @@ export function TransactionForm({
 }) {
   const { t } = useLanguage();
   const customers = useCustomers();
-  const upsert = useUpsert("transactions");
+  const upsert = useUpsert("transactions", { insertOnly: true });
   const [kind, setKind] = useState<TxKind>(defaultKind);
   const [cid, setCid] = useState(customerId ?? "");
   const [amount, setAmount] = useState("");

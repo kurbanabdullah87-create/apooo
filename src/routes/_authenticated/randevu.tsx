@@ -46,7 +46,7 @@ function Appointments() {
   const customers = useCustomers();
   const transactions = useTransactions();
   const save = useSaveRecord("appointment");
-  const upsertCustomer = useUpsert("customers");
+  const upsertCustomer = useUpsert("customers", { insertOnly: true });
   const saveJob = useSaveRecord("job");
   const members = useMembers();
   const equipment = useRecords("equipment");
