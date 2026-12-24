@@ -26,6 +26,9 @@ import { customerBalance, customerRestriction, formatDate, formatTL, todayISO, t
 import { buildReceipt, shareOrDownload } from "@/lib/receipt";
 import { pageHead, useRecords, useSaveRecord } from "@/lib/work";
 import { buildStatementText } from "@/lib/statement";
+import { preparePdfText } from "@/lib/pdf-font";
+import { drawPdfTable, finishPdfTables, setPdfFont } from "@/lib/pdf-table";
+import { saveFile } from "@/lib/file-transfer";
 import { openWhatsApp } from "@/lib/templates";
 import { useMe } from "@/hooks/use-me";
 export const Route = createFileRoute("/_authenticated/cari/$id")({
@@ -79,6 +82,7 @@ export function CustomerDetail() {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState(false);
   const [ledgerFilter, setLedgerFilter] = useState<"all" | "debt" | "payment">("all");
+  const [exportingStatement, setExportingStatement] = useState(false);
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
   const [compactProfile, setCompactProfile] = useState(false);
@@ -121,6 +125,45 @@ export function CustomerDetail() {
   const customerJobs = (jobRows ?? []).filter((job) => job.payload.customer_id === id && job.payload.status !== "İptal")
     .sort((a, b) => String(b.payload.date ?? b.created_at).localeCompare(String(a.payload.date ?? a.created_at)));
   const visibleRows = ledgerFilter === "all" ? rows : rows.filter((tx) => tx.kind === ledgerFilter);
+  async function downloadStatementPdf() {
+    if (!c || exportingStatement) return;
+    setExportingStatement(true);
+    try {
+      const { jsPDF } = await import("jspdf");
+      const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
+      const text = await preparePdfText(doc);
+      setPdfFont(doc, "bold");
+      doc.setFontSize(17);
+      doc.text(text(APP_NAME + " · Hesap ekstresi"), 15, 20);
+      setPdfFont(doc, "normal");
+      doc.setFontSize(11);
+      const customer: string[] = doc.splitTextToSize(text("Müşteri: " + c.name), 180);
+      doc.text(customer, 15, 30);
+      const ledger: (string | number)[][] = [...rows].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))
+        .map((row) => [
+          formatDate(row.occurred_on), row.kind === "debt" ? "Borç" : "Tahsilat / ödeme",
+          row.description ?? "", row.method ?? "", row.kind === "debt" ? Number(row.amount) : "",
+          row.kind === "payment" ? Number(row.amount) : "",
+        ]);
+      ledger.push(["", "Toplam", "", "", totalDebt, totalPaid], ["", "Kalan bakiye", "", "", balance, ""]);
+      drawPdfTable(doc, {
+        x: 15, y: 36 + customer.length * 4, text, rows: ledger,
+        columns: [
+          { header: "Tarih", width: 21 }, { header: "Tür", width: 28 },
+          { header: "Açıklama", width: 57 }, { header: "Yöntem", width: 22 },
+          { header: "Borç", width: 26, align: "right", currency: "TRY" },
+          { header: "Tahsilat", width: 26, align: "right", currency: "TRY" },
+        ],
+      });
+      finishPdfTables(doc, text);
+      await saveFile(doc.output("blob"), customerFileName + "-hesap-ekstresi.pdf");
+    } catch {
+      toast.error("Hesap ekstresi oluşturulamadı.");
+    } finally {
+      setExportingStatement(false);
+    }
+  }
+
   function downloadStatement() {
     const escapeCsv = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`;
     const csv = [
@@ -254,7 +297,13 @@ export function CustomerDetail() {
           Makbuzu indir / paylaş
         </Button>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Hesap hesap dökümü</h2><Button type="button" variant="outline" size="sm" onClick={downloadStatement} disabled={!rows.length}><DownloadCloud className="size-4"/>CSV indir</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Hesap dökümü</h2>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => void downloadStatementPdf()} disabled={txs.isLoading || txs.isError || exportingStatement}><Download className="size-4"/>Hesap ekstresi PDF</Button>
+          <Button type="button" variant="outline" size="sm" onClick={downloadStatement} disabled={!rows.length}><DownloadCloud className="size-4"/>CSV indir</Button>
+        </div>
+      </div>
       <div role="group" aria-label="Hesap dökümü hareket filtresi" className="flex gap-1 rounded-xl border bg-card p-1">{([ ["all", "Tümü"], ["debt", "Borçlar"], ["payment", "Tahsilatlar"] ] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={ledgerFilter === key} onClick={() => setLedgerFilter(key)} className={`min-h-9 flex-1 rounded-lg px-2 text-xs font-semibold transition ${ledgerFilter === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{label}</button>)}</div>
       {visibleRows.map((t, index) => (
         <div className="relative flex items-center gap-3 border-b py-3 pl-7 before:absolute before:bottom-0 before:left-2 before:top-0 before:border-l before:border-dashed before:border-muted-foreground/30" key={t.id}>

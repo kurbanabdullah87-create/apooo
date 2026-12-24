@@ -1,3 +1,4 @@
+import { drawPdfTable, finishPdfTables, formatPdfMoney, setPdfFont } from "@/lib/pdf-table";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowRight, FileDown, MessageCircle, Plus, Send, Trash2 } from "lucide-react";
@@ -138,30 +139,39 @@ function OffersPage() {
           // Keep the profile name if the logo cannot be loaded.
         }
       }
-      doc.setFontSize(20);
-      const heading: string[] = doc.splitTextToSize(pdfText(activeProfile?.name || APP_NAME), logoAdded ? 144 : 174);
+      setPdfFont(doc, "bold");
+      doc.setFontSize(18);
+      const heading: string[] = doc.splitTextToSize(pdfText(
+        activeProfile?.name ? APP_NAME + " · " + activeProfile.name : APP_NAME,
+      ), logoAdded ? 144 : 174);
       doc.text(heading, 18, 22);
-      const offset = (heading.length - 1) * 8.2;
+      let y = 22 + (heading.length - 1) * 8;
+      setPdfFont(doc, "normal");
       doc.setFontSize(14);
-      doc.text(pdfText(t("Teklif / Proforma")), 18, 34 + offset);
+      doc.text(pdfText(t("Teklif / Proforma")), 18, y += 12);
       doc.setFontSize(10);
-      doc.text(`${t("Müşteri")}: ${String(row.payload.customer_name ?? "")}`, 18, 44 + offset);
-      doc.text(`${t("Geçerlilik tarihi")}: ${String(row.payload.valid_until ?? "")}`, 18, 51 + offset);
-      doc.text(pdfText(String(row.payload.title ?? "")), 18, 61 + offset);
-      let y = 72 + offset;
-      for (const line of readLines(row)) {
-        if (y > 265) {
-          doc.addPage();
-          y = 20;
-        }
-        const text = `${line.description} · ${line.quantity} × ${formatTL(Number(line.unitPrice))}`;
-        doc.text(pdfText(text.slice(0, 110)), 18, y);
-        y += 7;
-      }
-      y += 4;
-      doc.text(`${t("Ara toplam")}: ${formatTL(Number(row.payload.subtotal ?? 0))}`, 18, y);
-      doc.text(`${t("İndirim")}: ${formatTL(Number(row.payload.discount ?? 0))}`, 18, y + 7);
-      doc.text(`${t("KDV dâhil toplam")}: ${formatTL(Number(row.payload.total ?? 0))}`, 18, y + 16);
+      doc.text(pdfText(t("Müşteri") + ": " + String(row.payload.customer_name ?? "")), 18, y += 10);
+      doc.text(pdfText(t("Geçerlilik tarihi") + ": " + String(row.payload.valid_until ?? "")), 18, y += 7);
+      const title: string[] = doc.splitTextToSize(pdfText(String(row.payload.title ?? "")), 174);
+      doc.text(title, 18, y += 8);
+      y += title.length * 4 + 4;
+      const rows = readLines(row).map((line) => [
+        line.description, String(line.quantity), formatPdfMoney(Number(line.unitPrice)),
+      ]);
+      rows.push(
+        [t("Ara toplam"), "", formatPdfMoney(Number(row.payload.subtotal ?? 0))],
+        [t("İndirim"), "", formatPdfMoney(Number(row.payload.discount ?? 0))],
+        [t("KDV dâhil toplam"), "", formatPdfMoney(Number(row.payload.total ?? 0))],
+      );
+      drawPdfTable(doc, {
+        x: 18, y, text: pdfText, rows,
+        columns: [
+          { header: t("Açıklama"), width: 104 },
+          { header: t("Miktar"), width: 25, align: "right" },
+          { header: t("Birim fiyat / tutar"), width: 45, align: "right" },
+        ],
+      });
+      finishPdfTables(doc, pdfText);
       await saveFile(doc.output("blob"), `teklif-${row.id.slice(0, 8)}.pdf`);
     } catch {
       toast.error(t("PDF oluşturulamadı."));

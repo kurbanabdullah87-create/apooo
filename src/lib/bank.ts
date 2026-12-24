@@ -8,6 +8,9 @@ import { isPositiveAmount, safeJsonParse, sanitizeText } from "@/lib/security/ap
 import { haptic } from "@/lib/haptic";
 
 export type BankDirection = "incoming" | "outgoing";
+export type BankMethod = "nakit" | "havale" | "kart" | "diğer";
+export type BankMovementSource = "tahsilat" | "gider" | "elle";
+
 export interface BankMovement {
   id: string;
   owner_id: string;
@@ -17,12 +20,17 @@ export interface BankMovement {
   date: string;
   counterparty: string;
   description: string;
-  source?: string | null;
+  source?: BankMovementSource | "manual" | "customer_payment" | "expense" | "transfer" | "legacy" | null;
+  category?: string;
+  method?: BankMethod;
+  customer_id?: string | undefined;
+  job_id?: string | undefined;
+  note?: string;
   source_transaction_id?: string;
   source_record_key?: string;
   created_at: string;
 }
-export type BankMovementInput = Pick<BankMovement, "direction" | "amount" | "date" | "counterparty" | "description"> & { account_id?: string };
+export type BankMovementInput = Pick<BankMovement, "direction" | "amount" | "date" | "counterparty" | "description" | "category" | "method" | "note" | "customer_id" | "job_id"> & { account_id?: string };
 export interface BankAccountOption {
   id: string;
   account_name: string;
@@ -539,20 +547,52 @@ export function useBankMovements(ownerId: string | null | undefined, accountId: 
   });
 }
 
+const bankWrites = new Map<string, Promise<unknown>>();
+
+function queueBankWrite<T>(ownerId: string, write: () => Promise<T>) {
+  const previous = bankWrites.get(ownerId) ?? Promise.resolve();
+  const next = previous.catch(() => {}).then(write);
+  bankWrites.set(ownerId, next);
+  const finish = () => { if (bankWrites.get(ownerId) === next) bankWrites.delete(ownerId); };
+  void next.then(finish, finish);
+  return next;
+}
+
+export function bankMovementSource(row: BankMovement): BankMovementSource {
+  if (row.source === "gider" || row.source === "expense" || row.source_record_key?.startsWith("expense:")) return "gider";
+  if (row.source === "tahsilat" || row.source === "customer_payment" || row.source_transaction_id || row.source_record_key?.startsWith("customer_payment:")) return "tahsilat";
+  return "elle";
+}
+
+export function isManualBankMovement(row: BankMovement) {
+  return bankMovementSource(row) === "elle" && row.source !== "transfer";
+}
+
+export function bankMethod(value?: string | null): BankMethod {
+  switch (value?.trim().toLocaleLowerCase("tr-TR")) {
+    case "nakit": case "cash": return "nakit";
+    case "havale": case "bank": case "transfer": case "eft": return "havale";
+    case "kart": case "card": case "credit_card": return "kart";
+    default: return "diğer";
+  }
+}
+
 export async function addInternalBankAccount(ownerId: string, name: string) {
-  const accountName = sanitizeText(name).trim().slice(0, 60);
-  if (!accountName) throw new Error("Hesap adı girin.");
-  const vault = await readVault(ownerId);
-  if (vault.accounts.some((account) => account.account_name.toLocaleLowerCase("tr-TR") === accountName.toLocaleLowerCase("tr-TR"))) throw new Error("Bu isimde bir iç hesap zaten var.");
-  vault.accounts.push({ id: crypto.randomUUID(), account_name: accountName, account_kind: "internal", currency: "TRY" });
-  await writeVault(ownerId, vault);
+  return queueBankWrite(ownerId, async () => {
+    const accountName = sanitizeText(name).trim().slice(0, 60);
+    if (!accountName) throw new Error("Hesap adı girin.");
+    const vault = await readVault(ownerId);
+    if (vault.accounts.some((account) => account.account_name.toLocaleLowerCase("tr-TR") === accountName.toLocaleLowerCase("tr-TR"))) throw new Error("Bu isimde bir iç hesap zaten var.");
+    vault.accounts.push({ id: crypto.randomUUID(), account_name: accountName, account_kind: "internal", currency: "TRY" });
+    await writeVault(ownerId, vault);
+  });
 }
 
 export function buildInternalTransferMovements(ownerId: string, from: BankAccountOption, to: BankAccountOption, amount: number, date: string, description: string, transferId: string = crypto.randomUUID(), createdAt = new Date().toISOString()): BankMovement[] {
   if (!isPositiveAmount(amount)) throw new Error("Tutar sıfırdan büyük olmalı.");
   if (!from.id || !to.id || from.id === to.id) throw new Error("Farklı iki iç hesap seçin.");
   const detail = sanitizeText(description).slice(0, 500);
-  const common = { owner_id: ownerId, amount, date, source: "transfer", source_record_key: transferId, created_at: createdAt };
+  const common = { owner_id: ownerId, amount, date, source: "transfer" as const, method: "havale" as const, category: "İç transfer", source_record_key: transferId, created_at: createdAt };
   return [
     { ...common, id: crypto.randomUUID(), account_id: from.id, direction: "outgoing", counterparty: to.account_name, description: detail ? `İç hesaba transfer · ${detail}` : "İç hesaba transfer" },
     { ...common, id: crypto.randomUUID(), account_id: to.id, direction: "incoming", counterparty: from.account_name, description: detail ? `İç hesaptan transfer · ${detail}` : "İç hesaptan transfer" },
@@ -560,16 +600,18 @@ export function buildInternalTransferMovements(ownerId: string, from: BankAccoun
 }
 
 export async function transferBankFunds(ownerId: string, fromId: string, toId: string, amount: number, date: string, description: string) {
-  if (!isPositiveAmount(amount)) throw new Error("Tutar sıfırdan büyük olmalı.");
-  if (!fromId || !toId || fromId === toId) throw new Error("Farklı iki iç hesap seçin.");
-  const vault = await readVault(ownerId);
-  const from = vault.accounts.find((account) => account.id === fromId);
-  const to = vault.accounts.find((account) => account.id === toId);
-  if (!from || !to) throw new Error("İç hesap bulunamadı.");
-  const available = vault.transactions.filter((row) => row.account_id === fromId).reduce((total, row) => total + (row.direction === "incoming" ? row.amount : -row.amount), 0);
-  if (amount > available) throw new Error("Kaynak iç hesapta yeterli bakiye yok.");
-  vault.transactions.unshift(...buildInternalTransferMovements(ownerId, from, to, amount, date, description));
-  await writeVault(ownerId, vault);
+  return queueBankWrite(ownerId, async () => {
+    if (!isPositiveAmount(amount)) throw new Error("Tutar sıfırdan büyük olmalı.");
+    if (!fromId || !toId || fromId === toId) throw new Error("Farklı iki iç hesap seçin.");
+    const vault = await readVault(ownerId);
+    const from = vault.accounts.find((account) => account.id === fromId);
+    const to = vault.accounts.find((account) => account.id === toId);
+    if (!from || !to) throw new Error("İç hesap bulunamadı.");
+    const available = vault.transactions.filter((row) => row.account_id === fromId).reduce((total, row) => total + (row.direction === "incoming" ? row.amount : -row.amount), 0);
+    if (amount > available) throw new Error("Kaynak iç hesapta yeterli bakiye yok.");
+    vault.transactions.unshift(...buildInternalTransferMovements(ownerId, from, to, amount, date, description));
+    await writeVault(ownerId, vault);
+  });
 }
 
 export type FinanceMovementForBank = {
@@ -577,11 +619,14 @@ export type FinanceMovementForBank = {
   kind: "customer_payment" | "expense";
   direction: BankDirection;
   counterparty: string;
-  customer_id?: string;
+  customer_id?: string | undefined;
+  job_id?: string | undefined;
+  category?: string;
+  created_at?: string | undefined;
   amount: number;
   date: string;
-  method?: string | null;
-  description?: string | null;
+  method?: string | null | undefined;
+  description?: string | null | undefined;
 };
 
 /** Mirrors finance records into a separate encrypted app ledger, never into a real bank account. */
@@ -594,32 +639,50 @@ async function writeFinanceMovementsToBankVault(ownerId: string, entries: Financ
     ledger = { id: crypto.randomUUID(), account_name: "Uygulama Kasası", account_kind: "ledger" };
     vault.accounts.push(ledger);
   }
-  const linkedIds = new Set(vault.transactions.flatMap((row) => [row.source_transaction_id, row.source_record_key].filter((id): id is string => Boolean(id))));
+  const linkedRows = new Map<string, BankMovement>();
+  for (const row of vault.transactions) {
+    if (row.source_record_key) linkedRows.set(row.source_record_key, row);
+    if (row.source_transaction_id) linkedRows.set("customer_payment:" + row.source_transaction_id, row);
+  }
   let linked = 0;
   let changed = createdLedger;
   const normalize = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr-TR");
   for (const entry of entries) {
     const recordKey = `${entry.kind}:${entry.id}`;
-    if (linkedIds.has(recordKey) || !(Number(entry.amount) > 0)) continue;
-    const match = entry.kind === "customer_payment"
-      ? vault.transactions.find((row) => row.direction === entry.direction && row.date.slice(0, 10) === entry.date && Math.abs(row.amount - entry.amount) < 0.01 && normalize(row.counterparty) === normalize(entry.counterparty) && !row.source_transaction_id && !row.source_record_key)
-      : undefined;
-    if (match) {
-      match.source_transaction_id = entry.id;
-      match.source_record_key = recordKey;
+    if (!(Number(entry.amount) > 0)) continue;
+    const existing = linkedRows.get(recordKey);
+    const detail = entry.description?.trim();
+    const reason = entry.kind === "expense" ? "Gider kaydı" : "Cari tahsilat";
+    const source = entry.kind === "expense" ? "gider" : "tahsilat";
+    const metadata = {
+      source,
+      category: entry.category || reason,
+      method: bankMethod(entry.method),
+      customer_id: entry.customer_id,
+      job_id: entry.job_id,
+      note: detail || "",
+    } satisfies Partial<BankMovement>;
+    if (existing) {
+      if (Object.entries(metadata).every(([key, value]) => existing[key as keyof BankMovement] === value)) continue;
+      Object.assign(existing, metadata);
     } else {
-      const detail = entry.description?.trim();
-      const reason = entry.kind === "expense" ? "Gider kaydı" : "Cari tahsilat";
-      vault.transactions.unshift({
-        id: crypto.randomUUID(), owner_id: ownerId, account_id: ledger.id, direction: entry.direction, amount: entry.amount,
-        date: entry.date, counterparty: entry.counterparty,
-        description: [reason, entry.method, detail].filter(Boolean).join(" · "),
-        source: entry.kind, source_record_key: recordKey,
+      const match = entry.kind === "customer_payment"
+        ? vault.transactions.find((row) => isManualBankMovement(row) && row.direction === entry.direction && row.date.slice(0, 10) === entry.date && Math.abs(row.amount - entry.amount) < 0.01 && normalize(row.counterparty) === normalize(entry.counterparty) && !row.source_record_key)
+        : undefined;
+      const links = {
+        source_record_key: recordKey,
         ...(entry.kind === "customer_payment" ? { source_transaction_id: entry.id } : {}),
-        created_at: new Date().toISOString(),
-      });
+      };
+      const row: BankMovement = match ?? {
+        id: crypto.randomUUID(), owner_id: ownerId, account_id: ledger.id, direction: entry.direction,
+        amount: entry.amount, date: entry.date, counterparty: entry.counterparty,
+        description: [reason, entry.method, detail].filter(Boolean).join(" · "),
+        created_at: entry.created_at || new Date().toISOString(),
+      };
+      Object.assign(row, links, metadata);
+      if (!match) vault.transactions.unshift(row);
+      linkedRows.set(recordKey, row);
     }
-    linkedIds.add(recordKey);
     linked += 1;
     changed = true;
   }
@@ -627,16 +690,25 @@ async function writeFinanceMovementsToBankVault(ownerId: string, entries: Financ
   return linked;
 }
 
-const financeSyncQueues = new Map<string, Promise<number>>();
 export function syncFinanceMovementsToBankVault(ownerId: string, entries: FinanceMovementForBank[]) {
-  const previous = financeSyncQueues.get(ownerId) ?? Promise.resolve(0);
-  const next = previous.catch(() => 0).then(() => writeFinanceMovementsToBankVault(ownerId, entries));
-  financeSyncQueues.set(ownerId, next);
-  void next.then(
-    () => { if (financeSyncQueues.get(ownerId) === next) financeSyncQueues.delete(ownerId); },
-    () => { if (financeSyncQueues.get(ownerId) === next) financeSyncQueues.delete(ownerId); },
-  );
-  return next;
+  return queueBankWrite(ownerId, () => writeFinanceMovementsToBankVault(ownerId, entries));
+}
+
+function manualMovementFields(input: BankMovementInput) {
+  if (!isPositiveAmount(input.amount)) throw new Error("Tutar sıfırdan büyük olmalı.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !Number.isFinite(Date.parse(input.date))) throw new Error("Geçerli bir hareket tarihi girin.");
+  return {
+    direction: input.direction,
+    amount: input.amount,
+    date: input.date,
+    counterparty: sanitizeText(input.counterparty).slice(0, 120),
+    description: sanitizeText(input.description).slice(0, 500),
+    category: sanitizeText(input.category ?? "").slice(0, 80),
+    method: bankMethod(input.method),
+    note: sanitizeText(input.note ?? "").slice(0, 500),
+    customer_id: input.customer_id,
+    job_id: input.job_id,
+  };
 }
 
 export function useAddBankMovement(ownerId: string | null | undefined, accountId: string | null | undefined) {
@@ -644,16 +716,37 @@ export function useAddBankMovement(ownerId: string | null | undefined, accountId
   return useMutation({
     mutationFn: async (input: BankMovementInput) => {
       if (!ownerId) throw new Error("Oturum gerekli");
-      if (!isPositiveAmount(input.amount)) throw new Error("Tutar sıfırdan büyük olmalı.");
-      const vault = await readVault(ownerId);
-      const selectedAccountId = input.account_id ?? accountId;
-      const account = selectedAccountId ? vault.accounts.find((candidate) => candidate.id === selectedAccountId) : vault.accounts[0];
-      if (!account) throw new Error("Önce bir iç hesap oluşturun.");
-      vault.transactions.unshift({ id: crypto.randomUUID(), owner_id: ownerId, account_id: account.id, direction: input.direction, amount: input.amount, date: input.date, counterparty: sanitizeText(input.counterparty).slice(0, 120), description: sanitizeText(input.description).slice(0, 500), source: "manual", created_at: new Date().toISOString() });
-      await writeVault(ownerId, vault);
+      const fields = manualMovementFields(input);
+      return queueBankWrite(ownerId, async () => {
+        const vault = await readVault(ownerId);
+        const selectedAccountId = input.account_id ?? accountId;
+        const account = selectedAccountId ? vault.accounts.find((candidate) => candidate.id === selectedAccountId) : vault.accounts[0];
+        if (!account) throw new Error("Önce bir iç hesap oluşturun.");
+        vault.transactions.unshift({ ...fields, id: crypto.randomUUID(), owner_id: ownerId, account_id: account.id, source: "elle", created_at: new Date().toISOString() });
+        await writeVault(ownerId, vault);
+      });
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["bank-movements", ownerId] }); toast.success("Hareket bu cihazdaki şifreli kasaya kaydedildi"); },
     onError: (error: Error) => toast.error(error.message || "Hareket kaydedilemedi"),
+  });
+}
+
+export function useUpdateBankMovement(ownerId: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, input }: { id: string; input: BankMovementInput }) => {
+      if (!ownerId) throw new Error("Oturum gerekli");
+      const fields = manualMovementFields(input);
+      return queueBankWrite(ownerId, async () => {
+        const vault = await readVault(ownerId);
+        const row = vault.transactions.find((item) => item.id === id);
+        if (!row || !isManualBankMovement(row)) throw new Error("Yalnızca elle girilen hareketler düzenlenebilir.");
+        Object.assign(row, fields);
+        await writeVault(ownerId, vault);
+      });
+    },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["bank-movements", ownerId] }); toast.success("Hareket güncellendi."); },
+    onError: (error: Error) => toast.error(error.message || "Hareket güncellenemedi."),
   });
 }
 
@@ -662,11 +755,13 @@ export function useDeleteBankMovement(ownerId: string | null | undefined) {
   return useMutation({
     mutationFn: async (id: string) => {
       if (!ownerId) throw new Error("Oturum gerekli");
-      const vault = await readVault(ownerId);
-      const next = vault.transactions.filter((row) => row.id !== id);
-      if (next.length === vault.transactions.length) throw new Error("Hareket bulunamadı.");
-      vault.transactions = next;
-      await writeVault(ownerId, vault);
+      return queueBankWrite(ownerId, async () => {
+        const vault = await readVault(ownerId);
+        const row = vault.transactions.find((item) => item.id === id);
+        if (!row || !isManualBankMovement(row)) throw new Error("Yalnızca elle girilen hareketler silinebilir.");
+        vault.transactions = vault.transactions.filter((item) => item.id !== id);
+        await writeVault(ownerId, vault);
+      });
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["bank-movements", ownerId] }); toast.success("Hareket şifreli kasadan silindi"); },
     onError: (error: Error) => toast.error(error.message || "Hareket silinemedi"),

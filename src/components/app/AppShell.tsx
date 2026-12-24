@@ -76,12 +76,12 @@ function ShellMenu({ label, items, children, triggerClassName = "", contentClass
   return <details className="relative">
     <summary aria-label={label} className={cn("list-none cursor-pointer [&::-webkit-details-marker]:hidden", triggerClassName)}>{children}</summary>
     <div role="menu" className={cn("absolute right-0 top-full z-[70] mt-2 min-w-52 overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-xl", contentClassName)}>
-      {items.filter(item=>!item.category).map((item) => <Link key={item.to} to={item.to} preload="intent" role="menuitem" onClick={closeShellMenu} className="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
+      {items.filter(item=>!item.category).map((item) => <Link key={item.to} to={item.to} preload="intent" resetScroll role="menuitem" onClick={closeShellMenu} className="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
         <item.icon className="size-4"/>{item.label}{item.locked && <span className="ml-auto text-[9px] font-bold text-primary">KISITLI</span>}
       </Link>)}
       {["Para","İş","Ekip","Araçlar"].filter(category=>items.some(item=>item.category===category)).map(category=><section key={category} className="border-t px-1 py-2">
         <h3 className="px-2 pb-2 text-xs font-semibold text-muted-foreground">{t(category)}</h3>
-        <div className="grid grid-cols-2 gap-1">{items.filter(item=>item.category===category).map(item=><Link key={item.to} to={item.to} preload="intent" role="menuitem" onClick={closeShellMenu}
+        <div className="grid grid-cols-2 gap-1">{items.filter(item=>item.category===category).map(item=><Link key={item.to} to={item.to} preload="intent" resetScroll role="menuitem" onClick={closeShellMenu}
           className="flex min-h-16 flex-col items-start gap-1 rounded-lg px-2 py-2 text-xs hover:bg-accent focus:bg-accent">
           <item.icon className="size-4 text-primary"/><span className="font-semibold">{item.label}</span>
           {item.description&&<span className="text-[10px] text-muted-foreground">{t(item.description)}</span>}
@@ -136,7 +136,8 @@ export function AppShell() {
   const withoutComponents = typeof window === "undefined" ? [] : (new URLSearchParams(window.location.search).get("without") ?? "").split(",");
   const without = (component: string) => withoutComponents.includes(component);
   const minimalShell = without("MinimalShell");
-  const path = useRouterState({ select: (s) => s.location.pathname });
+  const path = useRouterState({ select: (s) => s.resolvedLocation?.pathname ?? s.location.pathname });
+  const navigationPath = useRouterState({ select: (s) => s.location.pathname });
   const isPagePending = useRouterState({
     select: (s) => s.isLoading && s.location.href !== s.resolvedLocation?.href,
   });
@@ -446,9 +447,9 @@ export function AppShell() {
         <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/75">Çalışma alanı</p>
         <nav className="flex-1 space-y-1 overflow-y-auto" aria-label="Sayfalar">
           {NAV.filter((item) => item.to === "/yapay-zeka" || canUseModule(item.to)).map((item) => {
-            const active = path.startsWith(item.to);
+            const active = navigationPath.startsWith(item.to);
             const locked = !canUsePath(item.to);
-            return <Link key={item.to} to={item.to} preload="intent" onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}>
+            return <Link key={item.to} to={item.to} preload="intent" resetScroll onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}>
               <item.icon className="size-[18px] shrink-0" />
               <span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}
               {item.to === "/isler" && openToday.length > 0 && <span className="min-w-5 rounded-full bg-primary/15 px-1.5 text-center text-[10px] font-bold leading-5 text-primary">{openToday.length}</span>}
@@ -471,9 +472,9 @@ export function AppShell() {
             { to: "/hava", label: "Hava durumu", icon: Cloud },
             { to: "/ayarlar", label: "Ayarlar", icon: Settings },
           ].filter((item) => canUseModule(item.to)).map((item) => {
-            const active = path.startsWith(item.to);
+            const active = navigationPath.startsWith(item.to);
             const locked = !canUsePath(item.to);
-            return <Link key={item.to} to={item.to} preload="intent" onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}><item.icon className="size-[18px] shrink-0"/><span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}</Link>;
+            return <Link key={item.to} to={item.to} preload="intent" resetScroll onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.055] hover:text-foreground")}><item.icon className="size-[18px] shrink-0"/><span className="flex-1">{t(item.label)}</span>{locked && <span className="rounded-full border border-primary/20 px-2 py-0.5 text-[9px] font-bold text-primary">KISITLI</span>}</Link>;
           })}
         </nav>
         {isUsta && <Button onClick={() => { haptic(); setAddOpen(true); }} className="mt-3 h-12 w-full rounded-2xl shadow-lg shadow-primary/15"><Plus/>{t("Hızlı işlem ekle")}</Button>}
@@ -533,9 +534,9 @@ export function AppShell() {
         {isUsta && businessProfile.profileError && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100" role="status"><Building2 className="size-4 shrink-0"/><span className="min-w-0 flex-1">{businessProfile.profileError}</span>{businessProfile.profiles.length === 0 && <Button asChild size="sm" variant="secondary"><Link to="/ayarlar" preload={false}>Ayarları aç</Link></Button>}<Button type="button" size="sm" variant="ghost" onClick={() => void businessProfile.refreshProfiles()}>Yenile</Button></div>}
         {isUsta && businessProfile.isUsta && businessProfile.activeProfile && <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.045] px-3 py-2"><Building2 className="size-4 shrink-0 text-primary"/><label htmlFor="active-business-profile" className="sr-only">Etkin usta profili</label><select id="active-business-profile" value={businessProfile.activeProfileId ?? ""} onChange={(event) => businessProfile.switchProfile(event.target.value)} className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-foreground outline-none" aria-label="Etkin usta profili">{businessProfile.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? " · Varsayılan" : ""}{profile.is_archived ? " · Arşivli (yalnızca geçmiş)" : ""}</option>)}</select><span className="hidden text-[10px] text-muted-foreground sm:inline">Kayıt ve rapor kapsamı</span></div>}
         <nav className="mt-3 hidden items-center gap-1 overflow-x-auto border-t border-white/10 pt-2 lg:flex" aria-label={t("Ana gezinme")}>{NAV.filter((item) => item.to === "/yapay-zeka" || canUseModule(item.to)).map((item) => {
-          const active = path.startsWith(item.to);
+          const active = navigationPath.startsWith(item.to);
           const locked = !canUsePath(item.to);
-            return <Link key={item.to} to={item.to} preload="intent" onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}><item.icon className="size-4"/>{t(item.label)}{locked && <span className="text-[9px] font-bold text-primary">K</span>}</Link>;
+            return <Link key={item.to} to={item.to} preload="intent" resetScroll onClick={() => haptic(8)} aria-current={active ? "page" : undefined} className={cn("glass-nav-item flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium", active ? "is-active text-primary" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground")}><item.icon className="size-4"/>{t(item.label)}{locked && <span className="text-[9px] font-bold text-primary">K</span>}</Link>;
         })}</nav>
       </header>
 
@@ -615,17 +616,17 @@ export function AppShell() {
         }} className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform duration-300 active:scale-95"><Plus className={`size-6 transition-transform duration-300 ${quickMenuOpen ? "rotate-45" : ""}`} /></Button>
       </div>}
 
-      <nav className={cn("mobile-glass-dock safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 shadow-2xl backdrop-blur-xl transition-transform duration-200 lg:hidden", keyboardOpen && "translate-y-full pointer-events-none")} style={{ "--dock-active-index": `${Math.max(0, mobileNav.filter((target) => canUseModule(target)).findIndex((target) => path.startsWith(target))) * (100 / 6)}%` } as React.CSSProperties}>
+      <nav className={cn("mobile-glass-dock safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 shadow-2xl backdrop-blur-xl transition-transform duration-200 lg:hidden", keyboardOpen && "translate-y-full pointer-events-none")} style={{ "--dock-active-index": `${Math.max(0, mobileNav.filter((target) => canUseModule(target)).findIndex((target) => navigationPath.startsWith(target))) * (100 / 6)}%` } as React.CSSProperties}>
         <span className="dock-active-indicator" aria-hidden="true" />
         <div className="mx-auto grid max-w-xl grid-cols-6">
           {mobileNav.filter((target) => canUseModule(target)).map((target) => {
             const n = MOBILE_NAV_OPTIONS.find((item) => item.to === target)!;
-            const active = path.startsWith(n.to);
+            const active = navigationPath.startsWith(n.to);
             const locked = !canUsePath(n.to);
             return <Link
                 key={n.to}
                 to={n.to}
-                preload="intent"
+                preload="intent" resetScroll
                 onClick={() => haptic(8)}
                 aria-current={active ? "page" : undefined}
                 onPointerDown={() => { longPressTimer.current = window.setTimeout(() => { setLongPressedPath(target); haptic.light(); if (longPressHintTimer.current !== null) window.clearTimeout(longPressHintTimer.current); longPressHintTimer.current = window.setTimeout(() => setLongPressedPath(null), 1100); }, 350); }}

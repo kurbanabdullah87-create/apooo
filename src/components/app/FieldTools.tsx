@@ -1,3 +1,5 @@
+import { preparePdfText } from "@/lib/pdf-font";
+import { setPdfFont } from "@/lib/pdf-table";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { jsPDF } from "jspdf";
 import { Button } from "@/components/ui/button";
@@ -27,7 +29,16 @@ function SignatureTool() {
       onPointerMove={(event) => { if (!drawing.current) return; const [x, y] = point(event); const ctx = event.currentTarget.getContext("2d"); ctx?.lineTo(x, y); ctx?.stroke(); setInk(true); }}
       onPointerUp={() => { drawing.current = false; }} onPointerCancel={() => { drawing.current = false; }} />
     <div className="mt-2 flex flex-wrap gap-2"><Button variant="outline" onClick={() => { canvas.current?.getContext("2d")?.clearRect(0, 0, 900, 320); setInk(false); }}>Temizle</Button>
-      <Button disabled={!ink} onClick={() => { if (!canvas.current) return; const pdf = new jsPDF(); pdf.text("Imza", 15, 18); pdf.addImage(canvas.current.toDataURL("image/png"), "PNG", 15, 25, 180, 64); pdf.save("imza.pdf"); }}>PDF indir</Button></div>
+      <Button disabled={!ink} onClick={async () => {
+        if (!canvas.current) return;
+        const signature = canvas.current.toDataURL("image/png");
+        const pdf = new jsPDF();
+        const pdfText = await preparePdfText(pdf);
+        setPdfFont(pdf, "normal");
+        pdf.text(pdfText("İmza"), 15, 18);
+        pdf.addImage(signature, "PNG", 15, 25, 180, 64);
+        pdf.save("imza.pdf");
+      }}>PDF indir</Button></div>
   </details>;
 }
 

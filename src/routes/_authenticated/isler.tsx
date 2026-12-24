@@ -1,3 +1,5 @@
+import { preparePdfText } from "@/lib/pdf-font";
+import { setPdfFont } from "@/lib/pdf-table";
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute } from "@tanstack/react-router";
 import { CustomerCardExport } from "@/components/app/CustomerCardExport";
@@ -51,6 +53,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { buildSafeCsv } from "@/lib/csv";
 
 export const Route = createFileRoute("/_authenticated/isler")({
+  validateSearch: (search: Record<string, unknown>): { job?: string } =>
+    typeof search.job === "string" && /^[a-z0-9-]{1,80}$/i.test(search.job) ? { job: search.job } : {},
   head: () => pageHead("İşler", "İş planı, çalışma süreleri ve saha kayıtları."),
   component: Jobs,
 });
@@ -102,6 +106,19 @@ function Jobs() {
   const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
   const [showProgress, setShowProgress] = useState(true);
   const [expanded, setExpanded] = useState<string>();
+  const { job: linkedJobId } = Route.useSearch();
+  const linkedJob = linkedJobId ? jobs.data?.find((row) => row.id === linkedJobId && !row.payload.trashed_at) : undefined;
+  const targetJobId = linkedJob?.id;
+  useEffect(() => {
+    if (!targetJobId) return;
+    setViewMode("list");
+    setExpanded(targetJobId);
+  }, [targetJobId]);
+  useEffect(() => {
+    if (!targetJobId || viewMode !== "list" || expanded !== targetJobId) return;
+    const frame = window.requestAnimationFrame(() => document.getElementById("job-" + targetJobId)?.scrollIntoView({ block: "start" }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [targetJobId, viewMode, expanded]);
   const [now, setNow] = useState(Date.now());
   const [billing, setBilling] = useState(false);
   const [weather, setWeather] = useState("");
@@ -377,29 +394,20 @@ function Jobs() {
         Promise.resolve(customerById.get(String(job.payload.customer_id ?? ""))),
       ]);
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
-      const loadFont = async (path: string) => {
-        const bytes = new Uint8Array(await (await fetch(path)).arrayBuffer());
-        let binary = "";
-        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-        return btoa(binary);
-      };
-      doc.addFileToVFS("DejaVuSans.ttf", await loadFont("/fonts/DejaVuSans.ttf"));
-      doc.addFileToVFS("DejaVuSans-Bold.ttf", await loadFont("/fonts/DejaVuSans-Bold.ttf"));
-      doc.addFont("DejaVuSans.ttf", "DejaVu", "normal");
-      doc.addFont("DejaVuSans-Bold.ttf", "DejaVu", "bold");
+      const pdfText = await preparePdfText(doc);
       const isQuote = job.payload.status === "Teklif";
       const margin = 18;
       let y = 22;
       doc.setFillColor(15, 31, 54); doc.rect(0, 0, 210, 42, "F");
-      doc.setFont("DejaVu", "bold"); doc.setFontSize(19); doc.setTextColor(255, 255, 255); doc.text(`${APP_NAME.toLocaleUpperCase("tr-TR")} · ${isQuote ? "FİYAT TEKLİFİ" : "İŞ RAPORU"}`, margin, y);
-      y += 10; doc.setFont("DejaVu", "normal"); doc.setFontSize(9); doc.setTextColor(205, 219, 235); doc.text(`Rapor tarihi: ${new Date().toLocaleString(getAppLocale())}`, margin, y);
+      setPdfFont(doc, "bold"); doc.setFontSize(19); doc.setTextColor(255, 255, 255); doc.text(pdfText(`${APP_NAME.toLocaleUpperCase("tr-TR")} · ${isQuote ? "FİYAT TEKLİFİ" : "İŞ RAPORU"}`), margin, y);
+      y += 10; setPdfFont(doc, "normal"); doc.setFontSize(9); doc.setTextColor(205, 219, 235); doc.text(pdfText(`Rapor tarihi: ${new Date().toLocaleString(getAppLocale())}`), margin, y);
       y = 56;
-      const section = (title: string) => { doc.setFont("DejaVu", "bold"); doc.setFontSize(11); doc.setTextColor(15, 31, 54); doc.text(title, margin, y); y += 3; doc.setDrawColor(220, 227, 236); doc.line(margin, y, 192, y); y += 8; };
+      const section = (title: string) => { setPdfFont(doc, "bold"); doc.setFontSize(11); doc.setTextColor(15, 31, 54); doc.text(pdfText(title), margin, y); y += 3; doc.setDrawColor(220, 227, 236); doc.line(margin, y, 192, y); y += 8; };
       const field = (label: string, value: unknown) => {
         const val = String(value ?? "—").trim() || "—";
-        doc.setFont("DejaVu", "bold"); doc.setFontSize(8.5); doc.setTextColor(88, 101, 119); doc.text(label, margin, y);
-        doc.setFont("DejaVu", "normal"); doc.setTextColor(25, 35, 48);
-        const lines = doc.splitTextToSize(val, 125) as string[];
+        setPdfFont(doc, "bold"); doc.setFontSize(8.5); doc.setTextColor(88, 101, 119); doc.text(pdfText(label), margin, y);
+        setPdfFont(doc, "normal"); doc.setTextColor(25, 35, 48);
+        const lines = doc.splitTextToSize(pdfText(val), 125) as string[];
         doc.text(lines, 63, y); y += Math.max(7, lines.length * 4.5);
       };
       section(isQuote ? "TEKLİF DETAYLARI" : "İŞ BİLGİLERİ");
@@ -416,8 +424,8 @@ function Jobs() {
       if (isQuote) field("Teklif tutarı", formatTL(Number(job.payload.price ?? 0) || Number(job.payload.planned_hours ?? 0) * Number(job.payload.hourly_rate ?? 0)));
       field("Malzeme maliyeti", formatTL(Number(job.payload.material_cost ?? 0)));
       if (job.payload["estimated_profit_margin"] != null) field("Tahmini kâr marjı", `%${Number(job.payload["estimated_profit_margin"]).toFixed(1)}`);
-      doc.setFont("DejaVu", "normal"); doc.setFontSize(7.5); doc.setTextColor(115, 126, 141);
-      doc.text(isQuote ? "Bu belge fiyat teklifidir; iş onayı veya fatura yerine geçmez." : "Bu rapor uygulamadaki iş kaydına dayanır; fatura veya resmi belge yerine geçmez.", margin, 282, { maxWidth: 175 });
+      setPdfFont(doc, "normal"); doc.setFontSize(7.5); doc.setTextColor(115, 126, 141);
+      doc.text(pdfText(isQuote ? "Bu belge fiyat teklifidir; iş onayı veya fatura yerine geçmez." : "Bu rapor uygulamadaki iş kaydına dayanır; fatura veya resmi belge yerine geçmez."), margin, 282, { maxWidth: 175 });
       const filename = `${isQuote ? "yevmiye-finans-fiyat-teklifi" : "yevmiye-finans-is-raporu"}-${String(job.payload.date ?? todayISO())}.pdf`;
       const blob = doc.output("blob");
       if (share && typeof File !== "undefined") {
@@ -496,7 +504,10 @@ function Jobs() {
       .map((value) => String(value ?? "").toLocaleLowerCase("tr-TR"));
     return searchable.some((value) => value.includes(normalizedQuery));
   }).sort((a, b) => jobPriorityScore(b.payload) - jobPriorityScore(a.payload) || String(a.payload.time ?? "").localeCompare(String(b.payload.time ?? ""))), [visibleDateRows, customerById, equipmentById, memberById, customerFilter, minimumAmount, searchClock, normalizedQuery]);
-  const rows = useMemo(() => queryRows.filter((job) => filter === "Tümü" || String(job.payload.status ?? "Bekliyor") === filter), [queryRows, filter]);
+  const rows = useMemo(() => {
+    const filtered = queryRows.filter((job) => filter === "Tümü" || String(job.payload.status ?? "Bekliyor") === filter);
+    return linkedJob && !filtered.some((job) => job.id === linkedJob.id) ? [linkedJob, ...filtered] : filtered;
+  }, [queryRows, filter, linkedJob]);
   const displayRows = viewMode === "kanban" ? queryRows : rows;
   const activeFilterCount = Number(Boolean(normalizedQuery)) + Number(filter !== "Tümü") + Number(Boolean(dateRange)) + Number(Boolean(customerFilter)) + Number(Boolean(minimumAmount));
   const capacityRows = useMemo(() => (jobs.data ?? []).filter((job) => job.payload.date === date && job.payload.status !== "Tamamlandı" && job.payload.status !== "İptal"), [jobs.data, date]);
@@ -667,7 +678,7 @@ function Jobs() {
                 onEdit: () => edit(j),
                 onDefer: () => { void change(j, { ...p, date: dateOffset(1) }).then(() => toast.success("Yarına ertelendi.")).catch(() => toast.error("Ertelenemedi.")); },
               } : {})}>
-            <article className="isler-card-transition space-y-3 rounded-lg border bg-card p-4">
+            <article id={"job-" + j.id} className="isler-card-transition scroll-mt-28 space-y-3 rounded-lg border bg-card p-4">
               <div className="flex justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="font-semibold break-words">

@@ -1,3 +1,4 @@
+import { preparePdfText } from "@/lib/pdf-font";
 import { useEffect, useRef, useState } from "react";
 import SignaturePad from "signature_pad";
 import { Camera, Mic, Square, Pen, Trash2, Save, ScanLine, Download } from "lucide-react";
@@ -139,6 +140,7 @@ export function MediaTools({
       const image = new Image(); image.src = dataUrl;
       await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("Belge açılamadı.")); });
       const { jsPDF } = await import("jspdf"); const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
+      await preparePdfText(pdf);
       const ratio = Math.min(186 / image.naturalWidth, 273 / image.naturalHeight); const width = image.naturalWidth * ratio; const height = image.naturalHeight * ratio;
       pdf.addImage(dataUrl, "JPEG", (210 - width) / 2, (297 - height) / 2, width, height, undefined, "FAST");
       pdf.save(`saha-belge-taramasi-${new Date().toLocaleDateString("sv-SE")}.pdf`);

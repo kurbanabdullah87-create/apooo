@@ -1,3 +1,5 @@
+import { preparePdfText } from "@/lib/pdf-font";
+import { drawPdfTable, finishPdfTables, formatPdfMoney, setPdfFont } from "@/lib/pdf-table";
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -162,61 +164,49 @@ function Payroll() {
     try {
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
-      const fontData = async (path: string) => {
-        const bytes = new Uint8Array(await (await fetch(path)).arrayBuffer());
-        let binary = ""; for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-        return btoa(binary);
-      };
-      doc.addFileToVFS("DejaVuSans.ttf", await fontData("/fonts/DejaVuSans.ttf"));
-      doc.addFileToVFS("DejaVuSans-Bold.ttf", await fontData("/fonts/DejaVuSans-Bold.ttf"));
-      doc.addFont("DejaVuSans.ttf", "DejaVu", "normal"); doc.addFont("DejaVuSans-Bold.ttf", "DejaVu", "bold");
+      const pdfText = await preparePdfText(doc);
       const margin = 15; let y = 18;
       const header = () => {
-        doc.setFillColor(15, 31, 54); doc.rect(0, 0, 210, 45, "F");
-        doc.setTextColor(255, 255, 255); doc.setFont("DejaVu", "bold"); doc.setFontSize(20); doc.text(`${APP_NAME.toLocaleUpperCase("tr-TR")} · YEVMİYE RAPORU`, margin, 20);
+        doc.setFillColor(15, 31, 54); doc.rect(0, 0, 210, 51, "F");
+        doc.setTextColor(255, 255, 255); setPdfFont(doc, "bold"); doc.setFontSize(20); doc.text(pdfText(`${APP_NAME.toLocaleUpperCase("tr-TR")} · YEVMİYE RAPORU`), margin, 20);
         const employeeName = members.find((m) => m.id === ownerId)?.username ?? "Çalışan";
-        doc.setFont("DejaVu", "normal"); doc.setFontSize(8.5); doc.text(`${monthTitle(month)}  ·  Çalışan: ${employeeName}`, margin, 29);
-        doc.text(`Usta / işveren: ${selectedMasterName}`, margin, 35);
-        doc.setTextColor(173, 190, 211); doc.setFontSize(7.5); doc.text(`Oluşturulma: ${new Date().toLocaleString(getAppLocale())}`, margin, 41);
-        y = 56;
+        setPdfFont(doc, "normal"); doc.setFontSize(8.5); doc.text(pdfText(`${monthTitle(month)}  ·  Çalışan: ${employeeName}`), margin, 29);
+        doc.text(pdfText(`Usta / işveren: ${selectedMasterName}`), margin, 35);
+        doc.setTextColor(173, 190, 211); doc.setFontSize(7.5); doc.text(pdfText(`Oluşturulma: ${new Date().toLocaleString(getAppLocale())}`), margin, 47);
+        doc.text(pdfText("İş profili: " + (businessProfile.activeProfile?.name ?? "Profil belirtilmemiş")), margin, 41);
+        y = 62;
       };
-      const ensure = (height: number) => { if (y + height > 280) { doc.addPage(); y = 18; } };
       header();
-      doc.setFont("DejaVu", "bold"); doc.setFontSize(12); doc.setTextColor(15, 31, 54); doc.text("AYLIK ÖZET", margin, y); y += 7;
+      setPdfFont(doc, "bold"); doc.setFontSize(12); doc.setTextColor(15, 31, 54); doc.text(pdfText("AYLIK ÖZET"), margin, y); y += 7;
       const cards = [["Hak edilen · TRY", earned], ["Avans · TRY", advanced], ["Ödenen · TRY", paid], ["Kalan · TRY", outstanding]];
       const cardWidth = 43.5;
       cards.forEach(([label, value], i) => {
         const x = margin + i * (cardWidth + 2);
         doc.setFillColor(i === 3 ? 232 : 243, i === 3 ? 246 : 246, i === 3 ? 238 : 250); doc.roundedRect(x, y, cardWidth, 22, 2, 2, "F");
-        doc.setFont("DejaVu", "normal"); doc.setFontSize(8); doc.setTextColor(92, 106, 125); doc.text(String(label), x + 3, y + 7);
-        doc.setFont("DejaVu", "bold"); doc.setFontSize(10); doc.setTextColor(15, 31, 54); doc.text(amountText(Number(value), "TRY"), x + 3, y + 16);
+        setPdfFont(doc, "normal"); doc.setFontSize(8); doc.setTextColor(92, 106, 125); doc.text(pdfText(String(label)), x + 3, y + 7);
+        setPdfFont(doc, "bold"); doc.setFontSize(10); doc.setTextColor(15, 31, 54); doc.text(pdfText(amountText(Number(value), "TRY")), x + 3, y + 16);
       }); y += 31;
       for (const currency of monthCurrencies) {
-        doc.setFont("DejaVu", "normal"); doc.setFontSize(9); doc.setTextColor(82, 96, 114);
-        doc.text(`${currency}: Hak edilen ${amountText(earnedByCurrency[currency] ?? 0, currency)}  ·  Avans ${amountText(advancesByCurrency[currency] ?? 0, currency)}  ·  Ödenen ${amountText(paymentsByCurrency[currency] ?? 0, currency)}`, margin, y); y += 6;
+        setPdfFont(doc, "normal"); doc.setFontSize(9); doc.setTextColor(82, 96, 114);
+        doc.text(pdfText(`${currency}: Hak edilen ${amountText(earnedByCurrency[currency] ?? 0, currency)}  ·  Avans ${amountText(advancesByCurrency[currency] ?? 0, currency)}  ·  Ödenen ${amountText(paymentsByCurrency[currency] ?? 0, currency)}`), margin, y); y += 6;
       }
-      y += 4; doc.setFont("DejaVu", "bold"); doc.setFontSize(12); doc.setTextColor(15, 31, 54); doc.text("GÜNLÜK ÇALIŞMA VE HAREKETLER", margin, y); y += 8;
-      const cols = [margin, 43, 87, 116, 146, 176];
-      const drawTableHead = () => { doc.setFillColor(31, 55, 83); doc.rect(margin, y - 5, 180, 9, "F"); doc.setFont("DejaVu", "bold"); doc.setFontSize(7.5); doc.setTextColor(255, 255, 255);
-        ["TARİH", "İŞYERİ / TÜR", "DURUM", "MESAİ", "TUTAR", "PARA"].forEach((t, i) => doc.text(t, (cols[i] ?? margin) + 1, y)); y += 7; };
-      drawTableHead();
       const reportRows = [
         ...rows.map((r) => ({ date: String(r.payload.date ?? ""), name: String(r.payload.workplace_name ?? r.payload.site ?? "İşyeri"), status: String(r.payload.status ?? "Çalışma"), overtime: n(r.payload.overtime_hours) ? `${n(r.payload.overtime_hours)} sa` : "—", amount: payrollEntryAmount(r.payload), currency: String(r.payload.currency ?? "TRY"), kind: "payroll" })),
         ...monthAdvances.map((r) => ({ date: String(r.payload.date ?? ""), name: "Avans", status: "Avans", overtime: "—", amount: -n(r.payload.amount), currency: String(r.payload.currency ?? "TRY"), kind: "advance" })),
         ...monthPayments.map((r) => ({ date: String(r.payload.date ?? ""), name: "Ödeme", status: "Ödeme", overtime: "—", amount: -n(r.payload.amount), currency: String(r.payload.currency ?? "TRY"), kind: "payment" })),
       ].sort((a, b) => a.date.localeCompare(b.date));
-      for (const [index, row] of reportRows.entries()) {
-        ensure(9); if (y === 18) drawTableHead();
-        if (index % 2 === 0) { doc.setFillColor(246, 248, 251); doc.rect(margin, y - 5, 180, 9, "F"); }
-        doc.setFont("DejaVu", "normal"); doc.setFontSize(7.4); doc.setTextColor(42, 52, 67);
-        const vals = [formatDate(row.date), row.name.slice(0, 20), row.status, row.overtime, amountText(row.amount, row.currency), row.currency];
-        vals.forEach((value, i) => doc.text(String(value), (cols[i] ?? margin) + 1, y, { maxWidth: i === 1 ? 42 : i === 4 ? 30 : 25 })); y += 9;
-      }
-      if (!reportRows.length) { doc.setFont("DejaVu", "normal"); doc.setFontSize(9); doc.text("Bu ay için kayıt bulunmuyor.", margin, y); y += 10; }
-      const pageCount = doc.getNumberOfPages();
-      for (let page = 1; page <= pageCount; page++) { doc.setPage(page); const pageHeight = doc.internal.pageSize.getHeight();
-        doc.setDrawColor(222, 228, 236); doc.line(margin, pageHeight - 14, 195, pageHeight - 14); doc.setFont("DejaVu", "normal"); doc.setFontSize(8); doc.setTextColor(115, 126, 141);
-        doc.text("Bu rapor uygulamadaki kayıtlara dayanır; resmi bordro belgesi değildir.", margin, pageHeight - 8); doc.text(`${page} / ${pageCount}`, 195, pageHeight - 8, { align: "right" }); }
+      drawPdfTable(doc, {
+        x: margin, y: y + 4, title: "Günlük çalışma ve hareketler", text: pdfText,
+        columns: [
+          { header: "Tarih", width: 27 }, { header: "İşyeri / Tür", width: 46 },
+          { header: "Durum", width: 30 }, { header: "Mesai", width: 22, align: "right" },
+          { header: "Tutar", width: 36, align: "right" }, { header: "Para", width: 19 },
+        ],
+        rows: reportRows.length ? reportRows.map((row) => [
+          formatDate(row.date), row.name, row.status, row.overtime, formatPdfMoney(row.amount, row.currency), row.currency,
+        ]) : [["Bu ay için kayıt bulunmuyor.", "", "", "", "", ""]],
+      });
+      finishPdfTables(doc, pdfText, "Bu rapor uygulamadaki kayıtlara dayanır; resmi bordro belgesi değildir.");
       doc.save(`yevmiye-finans-yevmiye-${month}.pdf`); toast.success("Aylık yevmiye PDF'i hazır.");
     } catch (error) { console.error(error); toast.error("PDF oluşturulamadı. Yeniden deneyin."); }
   }
