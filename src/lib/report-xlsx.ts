@@ -1,3 +1,4 @@
+import { protectMixedCurrencyTotals } from "./report-template";
 import type { ReportSpec } from "./report-template";
 
 const enc = new TextEncoder();
@@ -101,6 +102,7 @@ function zip(files: Record<string, string>): Blob {
 }
 
 export function buildReportXlsx(report: ReportSpec): Blob {
+  report = protectMixedCurrencyTotals(report);
   const summary: Grid = new Map(), detail: Grid = new Map(), analysis: Grid = new Map();
   const sm: string[] = [], dm: string[] = [], am: string[] = [];
   const count = report.rows.length, end = Math.max(6, count + 5), lastCol = Math.max(0, report.columns.length - 1);

@@ -28,7 +28,31 @@ function display(value: Value, kind: ReportColumn["kind"], locale: string) {
   return String(value);
 }
 
+export function protectMixedCurrencyTotals(report: ReportSpec): ReportSpec {
+  const currencyIndex = report.columns.findIndex(column =>
+    /^(para birimi|döviz|currency|currency code)$/i.test(column.label.trim()));
+  if (currencyIndex < 0) return report;
+  const currencies = new Set(report.rows.map(row => String(row[currencyIndex] ?? "").trim().toUpperCase()).filter(Boolean));
+  if (currencies.size < 2) return report;
+  return {
+    ...report,
+    columns: report.columns.map(column => {
+      if (column.kind !== "money") return column;
+      const { aggregate, ...safeColumn } = column;
+      return safeColumn;
+    }),
+    summary: report.summary.map(item => {
+      if (item.kind !== "money") return item;
+      const { detailColumn, ...safeItem } = item;
+      return { ...safeItem, value: "—" };
+    }),
+    ...(report.totals ? { totals: report.totals.map((value, index) =>
+      report.columns[index]?.kind === "money" ? "—" : value) } : {}),
+  };
+}
+
 export function drawReportPdf(doc: jsPDF, report: ReportSpec, text: (value: string) => string) {
+  report = protectMixedCurrencyTotals(report);
   const locale = report.locale ?? "tr-TR";
   let y = drawDocumentHeading(doc, { business: report.business, title: report.title, number: report.number,
     date: report.date, period: report.period }, text);
@@ -132,6 +156,7 @@ function metadata(report: ReportSpec) {
     .filter((item): item is [string, string] => Boolean(item[1]));
 }
 export function renderReportHtml(report: ReportSpec) {
+  report = protectMixedCurrencyTotals(report);
   const e = escapeMarkup, locale = report.locale ?? "tr-TR";
   const numeric = (col: ReportColumn) => col.kind === "number" || col.kind === "money" ? ' class="number"' : "";
   const row = (values: Value[]) => "<tr>" + report.columns.map((col, i) =>
@@ -152,6 +177,7 @@ export function renderReportHtml(report: ReportSpec) {
 }
 
 export function renderReportCsv(report: ReportSpec) {
+  report = protectMixedCurrencyTotals(report);
   const locale = report.locale ?? "tr-TR";
   const rows: string[][] = [[report.title], ...metadata(report).map(([k, v]) => [k, v]),
     ...(report.subject ? [[report.subject.label, report.subject.name, report.subject.detail ?? ""]] : []),
@@ -163,6 +189,7 @@ export function renderReportCsv(report: ReportSpec) {
 }
 
 export function renderReportSpreadsheet(report: ReportSpec) {
+  report = protectMixedCurrencyTotals(report);
   const e = escapeMarkup;
   const cell = (value: Value, style = "Text", kind?: ReportColumn["kind"]) => {
     if (typeof value === "number" && Number.isFinite(value) && (kind === "number" || kind === "money"))
