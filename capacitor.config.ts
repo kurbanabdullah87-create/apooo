@@ -1,5 +1,5 @@
 import type { CapacitorConfig } from "@capacitor/cli";
-import { APP_NAME } from "./src/config/app";
+const APP_NAME = "Yevmiyelerim";
 
 const config: CapacitorConfig = {
   appId: "com.sahav2.app",
@@ -21,9 +21,6 @@ const config: CapacitorConfig = {
       overlaysWebView: false,
       backgroundColor: "#070b14",
       style: "LIGHT",
-    },
-    NativePurchases: {
-      autoFinishTransactions: false,
     },
   },
 };

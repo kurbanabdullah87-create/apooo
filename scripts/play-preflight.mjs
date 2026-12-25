@@ -9,7 +9,7 @@ const errors = [];
 const code = gradle.match(/\bversionCode\s+(\d+)/)?.[1];
 const name = gradle.match(/\bversionName\s+"([^"]+)"/)?.[1];
 if (!code || !name || !checklist.includes(`versionCode: ${code}\n`) || !checklist.includes(`versionName: ${name}\n`)) errors.push('Checklist version differs from Android build');
-const expected = ['android.permission.BLUETOOTH','android.permission.BLUETOOTH_CONNECT','android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','android.permission.VIBRATE','com.android.vending.BILLING','android.permission.CAMERA','android.permission.RECORD_AUDIO','android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION'].sort();
+const expected = ['android.permission.BLUETOOTH','android.permission.BLUETOOTH_CONNECT','android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','android.permission.VIBRATE','android.permission.CAMERA','android.permission.RECORD_AUDIO','android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION'].sort();
 const actual = [...manifest.matchAll(/<uses-permission\s+android:name="([^"]+)"/g)].map((m) => m[1]).sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) errors.push('Manifest permission list changed; review checklist');
 for (const path of ['src/routes/hesap-sil.tsx','src/routes/gizlilik.tsx']) {

@@ -22,6 +22,20 @@ Deno.serve(async (request) => {
   const { data: { user }, error: authError } = await userClient.auth.getUser(jwt);
   if (authError || !user) return reply(request, { error: "unauthorized" }, 401);
   const admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const signingKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(serviceRoleKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", signingKey, new TextEncoder().encode("delete-account:" + user.id)));
+  const bucket = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const limit = await admin.rpc("consume_api_rate_limit", { _bucket_key: bucket, _max_attempts: 3, _window_seconds: 3600 });
+  if (limit.error) return reply(request, { error: "rate_limit_unavailable" }, 503);
+  if (limit.data !== true) return reply(request, { error: "rate_limited" }, 429);
+
+  const preparation = await admin.rpc("prepare_account_deletion", { _user_id: user.id, _dry_run: true });
+  if (preparation.error) return reply(request, { error: "account_deletion_failed" }, 503);
+  if (preparation.data === "shared_workspace") return reply(request, { error: "shared_workspace" }, 409);
+  if (preparation.data !== "ready") return reply(request, { error: "account_not_found" }, 404);
+  const profile = await admin.from("profiles").select("team_id").eq("id", user.id).maybeSingle();
+  if (profile.error || !profile.data) return reply(request, { error: "account_deletion_failed" }, 503);
+  const personalWorkspace = profile.data.team_id === user.id;
   const ownedRecordPrefixes: string[] = [];
   try {
     for (let offset = 0; ; offset += 500) {
@@ -55,7 +69,7 @@ Deno.serve(async (request) => {
     };
     try {
       await walk(user.id);
-      if (bucket.name === "saha-media") for (const prefix of ownedRecordPrefixes) await walk(prefix);
+      if (personalWorkspace && bucket.name === "saha-media") for (const prefix of ownedRecordPrefixes) await walk(prefix);
       for (let index = 0; index < paths.length; index += 100) {
         const { error: removeError } = await admin.storage.from(bucket.name).remove(paths.slice(index, index + 100));
         if (removeError) throw removeError;
@@ -65,6 +79,8 @@ Deno.serve(async (request) => {
       return reply(request, { error: "account_deletion_failed" }, 500);
     }
   }
+  const cleanup = await admin.rpc("prepare_account_deletion", { _user_id: user.id, _dry_run: false });
+  if (cleanup.error || cleanup.data !== "ready") return reply(request, { error: "account_deletion_failed" }, 500);
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) {
     console.error("Account deletion failed", error.name);
