@@ -130,12 +130,12 @@ export function TransactionForm({
           </div>
           <div className="space-y-2">
             <Label>KDV</Label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label="KDV">
               {[0, 10, 20].map((v) => (
                 <button
                   type="button"
                   key={v}
-                  onClick={() => setVat(v)}
+                  onClick={() => setVat(v)} aria-pressed={vat === v}
                   className={cn("rounded-xl border py-2.5 text-sm font-medium", vat === v ? "border-primary bg-accent text-primary" : "bg-secondary")}
                 >
                   {v === 0 ? "Yok" : `%${v}`}
@@ -163,12 +163,12 @@ export function TransactionForm({
       ) : (
         <div className="space-y-2">
           <Label>{t("Ödeme şekli")}</Label>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("Ödeme şekli")}>
             {["Nakit", "Havale", "Kart"].map((v) => (
               <button
                 type="button"
                 key={v}
-                onClick={() => setMethod(v)}
+                onClick={() => setMethod(v)} aria-pressed={method === v}
                 className={cn("rounded-xl border py-2.5 text-sm font-medium", method === v ? "border-primary bg-accent text-primary" : "bg-secondary")}
               >
                 {t(v)}

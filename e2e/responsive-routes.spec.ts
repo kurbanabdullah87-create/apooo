@@ -66,6 +66,10 @@ test("payment form exposes named fields on a short phone", async ({page}) => {
   await page.getByRole("button",{name:"Tahsilat al"}).first().click();
   await expect(page.getByRole("textbox",{name:"Alınan tutar"})).toBeVisible();
   await expect(page.getByLabel("Tarih",{exact:true})).toBeVisible();
+  await page.getByText("Daha fazla alan").click();
+  const transfer=page.getByRole("group",{name:"Ödeme şekli"}).getByRole("button",{name:"Havale"});
+  await transfer.click();
+  await expect(transfer).toHaveAttribute("aria-pressed","true");
   const save=page.getByRole("button",{name:"Kaydet"}).last();
   await expect(save).toBeVisible();
 });
