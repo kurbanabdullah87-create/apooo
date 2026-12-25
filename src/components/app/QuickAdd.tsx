@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HardHat, Receipt, HandCoins, CalendarDays, UserPlus } from "lucide-react";
 import { navigateApp } from "@/lib/app-navigation";
 import { CustomerForm } from "./forms/CustomerForm";
@@ -18,6 +18,7 @@ export function QuickAdd({
   initialKind?: Kind;
 }) {
   const [kind, setKind] = useState<Kind>(null);
+  useEffect(() => { if (!open) setKind(null); }, [open]);
   const activeKind = open ? initialKind ?? kind : null;
   const items = [
     { k: "tx" as const, label: "Tahsilat / Gelir", icon: HandCoins },
