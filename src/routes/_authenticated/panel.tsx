@@ -70,11 +70,8 @@ function Panel() {
   const customerRows = customers.data;
   const saveJob = useSaveRecord("job");
   const me = useMe();
-  const appointments = useRecords("appointment", Boolean(me.data?.isUsta));
   const meData = me.data;
   const today = todayISO();
-  const todayAppointments = (appointments.data ?? []).filter(row =>
-    String(row.payload.date ?? "").slice(0, 10) === today && row.payload.status !== "İptal");
   const greetingHour = new Date().getHours();
   const greeting = greetingHour < 12 ? "Günaydın" : greetingHour < 18 ? "İyi günler" : "İyi akşamlar";
   const dailyTips = ["Küçük kayıtlar ay sonunda büyük fark yaratır.", "Bugünkü tahsilatları iş bitiminde kontrol et.", "Yeni işlerde malzeme ve işçilik tutarını ayrı kaydet.", "Ödeme tarihlerini müşterilerle önceden netleştir."];
@@ -376,27 +373,6 @@ function Panel() {
 
   return (
     <div className={`dashboard-enter dashboard-studio mx-auto max-w-7xl space-y-4 pb-6 sm:space-y-6 sm:pb-8 ${focusMode ? "dashboard-focus" : ""}`}>
-      <section className="space-y-4" aria-label="Bugünün işleri">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div><p className="text-sm text-muted-foreground">{new Date(today + "T12:00:00").toLocaleDateString(getAppLocale(), { weekday: "long", day: "numeric", month: "long" })}</p>
-            <h1 className="text-2xl font-semibold">Bugün</h1></div>
-          {me.data?.isUsta && <button type="button" className="app-button rounded-xl bg-primary px-4 text-primary-foreground"
-            onClick={() => window.dispatchEvent(new Event("saha-open-quick-add"))}>+ Ekle</button>}
-        </header>
-        <div className="grid gap-3 md:grid-cols-3">
-          {[
-            { title: "Bugünkü işler", to: "/isler", count: data.todayJobCount, loading: jobs.isLoading, names: data.todayJobs.map(row => row.title) },
-            { title: "Tahsil edilecekler", to: "/cari", count: data.overdue.length, loading: customers.isLoading || txs.isLoading, names: data.overdue.slice(0, 3).map(row => row.c.name) },
-            { title: "Randevular", to: "/randevu", count: todayAppointments.length, loading: appointments.isLoading, names: todayAppointments.slice(0, 3).map(row => String(row.payload.title || row.payload.customer_name || "Randevu")) },
-          ].map(card => <Link key={card.to} to={card.to} preload="intent" className="block rounded-2xl border bg-card p-4 hover:bg-accent">
-            <div className="flex items-center justify-between gap-2"><h2 className="font-semibold">{card.title}</h2><ArrowUpRight className="size-4 text-primary"/></div>
-            <p className="mt-2 text-2xl font-semibold tabular-nums">{card.loading ? "…" : card.count}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{card.loading ? "Yükleniyor…" : card.names.length ? card.names.slice(0, 3).join(" · ") : "Henüz kayıt yok. Ayrıntıları açıp yeni kayıt ekleyin."}</p>
-          </Link>)}
-        </div>
-      </section>
-      <details className="space-y-4">
-        <summary className="cursor-pointer rounded-xl border bg-card px-4 py-3 font-semibold">Diğer panel ayrıntıları</summary>
       <header className="overview-intro">
         <div className="overview-intro-content">
           <p className="overview-date"><CalendarDays size={15} aria-hidden="true"/> {new Date(`${today}T12:00:00`).toLocaleDateString(getAppLocale(), { weekday: "long", day: "numeric", month: "long" })}</p>
@@ -571,7 +547,6 @@ function Panel() {
 
       </>}
       {scannerOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><div className="w-full max-w-lg rounded-2xl border bg-card p-4"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">QR kodu tara</h2><Button variant="ghost" size="sm" onClick={() => setScannerOpen(false)}>Kapat</Button></div><CodeScanner onRead={() => { setScannerOpen(false); toast.success("QR kodu okundu."); }} onClose={() => setScannerOpen(false)}/></div></div>}
-      </details>
     </div>
   );
 }
