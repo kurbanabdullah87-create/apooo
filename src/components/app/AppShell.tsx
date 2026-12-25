@@ -10,6 +10,7 @@ import { DeviceLock } from "./DeviceLock";
 import { WelcomeGuide } from "./WelcomeGuide";
 import { ScreenHint } from "./ScreenHint";
 import { FavoriteTabs } from "./FavoriteTabs";
+import { MobileMoreMenu } from "./MobileMoreMenu";
 import { useEffect } from "react";
 import { flushQueue, pendingCount, getCacheRefreshCount, subscribeCacheRefresh } from "@/lib/offline";
 import { cn } from "@/lib/utils";
@@ -49,8 +50,8 @@ const NAV = [
 ] as const;
 
 const MOBILE_NAV_OPTIONS = [
-  { to: "/panel", label: "Panel", icon: LayoutDashboard }, { to: "/isler", label: "İşler", icon: HardHat },
-  { to: "/cari", label: "Cari", icon: Users }, { to: "/yevmiye", label: "Yevmiye", icon: CalendarDays },
+  { to: "/panel", label: "Bugün", icon: LayoutDashboard }, { to: "/isler", label: "İşler", icon: HardHat },
+  { to: "/cari", label: "Müşteriler", icon: Users }, { to: "/yevmiye", label: "Yevmiye", icon: CalendarDays },
   { to: "/ekipman", label: "Ekipman", icon: Wrench }, { to: "/doviz", label: "Döviz", icon: Coins },
   { to: "/randevu", label: "Randevular", icon: CalendarClock }, { to: "/rapor", label: "Rapor", icon: ClipboardList },
   { to: "/banka", label: "Kasa & Para Akışı", icon: Landmark }, { to: "/giderler", label: "Giderler", icon: Receipt },
@@ -62,7 +63,7 @@ const MOBILE_NAV_OPTIONS = [
 ] as const;
 type MobileNavPath = typeof MOBILE_NAV_OPTIONS[number]["to"];
 type ToolbarPosition = "top" | "bottom" | "left" | "right";
-const mobileNav: MobileNavPath[] = ["/panel", "/isler", "/cari", "/banka"];
+const mobileNav: MobileNavPath[] = ["/panel", "/isler", "/cari"];
 const featureIcons = { "/atolye":Wrench, "/metraj":Calculator, "/gunluk":BookOpen, "/plan":Columns3, "/tedarikci":Truck, "/rota":Map, "/sozlesme":FileText };
 const featureMenu = FEATURE_NAV.map(item => ({...item,to:item.to === "/plan" ? "/gorevler" : item.to,icon:featureIcons[item.to]}));
 const StableRouteOutlet = memo(function StableRouteOutlet() { return <Outlet />; });
@@ -70,17 +71,19 @@ function closeShellMenu(event: MouseEvent<HTMLAnchorElement>) {
   const details = event.currentTarget.closest("details");
   if (details) details.open = false;
 }
-function ShellMenu({ label, items, children, triggerClassName = "", contentClassName = "" }: {
+function ShellMenu({ label, items, children, triggerClassName = "", contentClassName = "", mobile = false }: {
   label: string;
   items: Array<{ to: string; label: string; icon: typeof MoreHorizontal; locked?: boolean; category?: string; description?: string }>;
   children: ReactNode;
   triggerClassName?: string;
   contentClassName?: string;
+  mobile?: boolean;
 }) {
   const { t } = useLanguage();
-  return <details className="relative">
+  return <details className={cn("relative", mobile && "order-5")}>
     <summary aria-label={label} className={cn("list-none cursor-pointer [&::-webkit-details-marker]:hidden", triggerClassName)}>{children}</summary>
     <div role="menu" className={cn("absolute right-0 top-full z-[70] mt-2 min-w-52 overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground ", contentClassName)}>
+      {mobile ? <MobileMoreMenu items={items} onVisit={closeShellMenu}/> : <>
       {items.filter(item=>!item.category).map((item) => <Link key={item.to} to={item.to} preload="intent" resetScroll role="menuitem" onClick={closeShellMenu} className="flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent focus:bg-accent">
         <item.icon className="size-4"/>{item.label}
       </Link>)}
@@ -92,6 +95,7 @@ function ShellMenu({ label, items, children, triggerClassName = "", contentClass
           {item.description&&<span className="text-[10px] text-muted-foreground">{t(item.description)}</span>}
         </Link>)}</div>
       </section>)}
+      </>}
     </div>
   </details>;
 }
@@ -505,7 +509,6 @@ export function AppShell() {
           </Button>
         </div>
         <button type="button" className="shell-mobile-tools-toggle" aria-label="Araçlar" aria-expanded={mobileToolsOpen} onClick={() => setMobileToolsOpen(v => !v)}><MoreHorizontal /></button>
-        {isUsta && mobileQuickAdd && path !== "/ayarlar" && <button type="button" className="shell-mobile-quick-add" aria-label="Hızlı ekle" onClick={() => { haptic.light(); setQuickAddKind(null); setAddOpen(true); }}><Plus /></button>}
         <div className={cn("shell-main-row flex flex-wrap items-center gap-1.5", !isOnline && "text-destructive", activeJob && "text-primary")}><Link to="/panel" className="mr-1 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/15" aria-label="Panele dön"><img src={appLogo} alt="" className="size-full object-cover" onError={(event) => { event.currentTarget.src = defaultBrandMark; }}/></Link><Button variant="ghost"
           onClick={() => setSearchOpen(true)}
           className="flex h-10 min-w-0 basis-36 flex-1 justify-start gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-white/[0.06] lg:basis-auto"
@@ -615,13 +618,13 @@ export function AppShell() {
 
       {showScrollTop && <Button type="button" variant="secondary" size="icon" aria-label={t("Yukarı çık")} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} className="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] right-4 z-30 size-11 rounded-full border bg-background/90 transition duration-200 hover:-translate-y-0.5"><ArrowUp className="size-4"/></Button>}
 
-      {isUsta && mobileQuickAdd && path !== "/ayarlar" && <div className="speed-dial fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 lg:bottom-5">
+      {isUsta && mobileQuickAdd && path !== "/ayarlar" && <div className="speed-dial fixed bottom-5 right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 hidden lg:block">
         <Button aria-label="Hızlı ekle" aria-haspopup="dialog" aria-expanded={addOpen} onClick={() => { haptic.light(); setQuickAddKind(null); setAddOpen(true); }} className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
           <Plus className="size-6"/>
         </Button>
       </div>}
 
-      <nav className={cn("mobile-glass-dock safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 transition-transform duration-200 lg:hidden", keyboardOpen && "translate-y-full pointer-events-none")} style={{ "--dock-active-index": `${Math.max(0, mobileNav.filter((target) => canUseModule(target)).findIndex((target) => navigationPath.startsWith(target))) * (100 / 6)}%` } as React.CSSProperties}>
+      <nav className={cn("mobile-glass-dock safe-bottom fixed inset-x-3 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl rounded-2xl border bg-background/90 p-1.5 transition-transform duration-200 lg:hidden", keyboardOpen && "translate-y-full pointer-events-none")} style={{ "--dock-active-index": `${(navigationPath.startsWith("/panel") ? 0 : navigationPath.startsWith("/isler") ? 1 : navigationPath.startsWith("/cari") ? 3 : 4) * 20}%` } as React.CSSProperties}>
         <span className="dock-active-indicator" aria-hidden="true" />
         <div className="mx-auto grid max-w-xl grid-cols-5">
           {mobileNav.filter((target) => canUseModule(target)).map((target) => {
@@ -638,7 +641,7 @@ export function AppShell() {
                 onPointerUp={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
                 onPointerCancel={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
                 onPointerLeave={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
-                className={cn("glass-nav-item relative flex min-h-12 min-w-0 flex-col items-center gap-1 py-3 text-[11px] font-medium", active ? "is-active text-primary" : "text-muted-foreground")}
+                className={cn("glass-nav-item relative flex min-h-12 min-w-0 flex-col items-center gap-1 py-3 text-[11px] font-medium", target === "/panel" ? "order-1" : target === "/isler" ? "order-2" : "order-4", active ? "is-active text-primary" : "text-muted-foreground")}
               >
                 {longPressedPath === target && <span className="pointer-events-none absolute -top-8 z-50 whitespace-nowrap rounded-lg border bg-popover px-2 py-1 text-[10px] font-semibold text-popover-foreground ">{n.to === "/banka" ? "Kasa" : t(n.label)}</span>}
                 <span className="relative"><n.icon className="size-5" />{locked && <span className="absolute -right-2 -top-1 rounded-full bg-primary px-1 text-[7px] font-bold text-primary-foreground">K</span>}</span>
@@ -647,18 +650,23 @@ export function AppShell() {
               </Link>;
 
           })}
-          <ShellMenu label={t("Daha fazla bölüm")} triggerClassName="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none px-2 text-[11px] font-medium text-muted-foreground" contentClassName="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 top-auto z-[70] mb-2 max-h-[min(70dvh,32rem)] w-72" items={[
+          {isUsta && <button type="button" className="order-3 flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-medium text-primary" aria-label={t("Hızlı ekle")} onClick={() => { haptic.light(); setQuickAddKind(null); setAddOpen(true); }}>
+            <span className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground"><Plus className="size-5"/></span>{t("Ekle")}
+          </button>}
+          <ShellMenu mobile label={t("Diğer")} triggerClassName="flex min-h-16 flex-col items-center justify-center gap-1 rounded-none px-2 text-[11px] font-medium text-muted-foreground" contentClassName="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 top-auto z-[70] mb-2 max-h-[min(70dvh,32rem)] w-72" items={[
             ...MOBILE_NAV_OPTIONS.filter((item) => item.to === "/yapay-zeka" || (!mobileNav.includes(item.to) && (isUsta || me.isLoading) && canUseModule(item.to))),
             ...(isUsta ? [...featureMenu, { to: "/tekrarlayan", label: "Tekrarlayan işlemler", icon: CalendarClock },
               { to: "/karlilik", label: "İş kârlılığı", icon: Coins }, { to: "/zarflar", label: "Bütçe zarfları", icon: WalletCards },
               { to: "/stok", label: "Stok", icon: Boxes }, { to: "/teklif", label: "Teklif", icon: ClipboardList }].filter(item => canUseModule(item.to)) : []),
           ].map((item) => ({
             ...item, label: t(item.label), locked: !canUsePath(item.to),
-            category: ["/doviz", "/rapor", "/giderler", "/borc", "/karlilik", "/zarflar", "/tekrarlayan"].includes(item.to) ? "Para"
-              : ["/randevu", "/alim", "/stok", "/teklif", "/gorevler", "/gunluk"].includes(item.to) ? "İş"
-              : ["/yevmiye", "/puantaj"].includes(item.to) ? "Ekip" : "Araçlar",
+            category: ["/banka", "/doviz", "/giderler", "/borc", "/karlilik", "/zarflar", "/tekrarlayan", "/yevmiye", "/puantaj"].includes(item.to) ? "Para"
+              : ["/randevu", "/gorevler", "/gunluk", "/teklif"].includes(item.to) ? "Planlama"
+              : ["/alim", "/stok", "/ekipman", "/atolye", "/metraj", "/tedarikci"].includes(item.to) ? "Malzeme"
+              : ["/rapor", "/sozlesme"].includes(item.to) ? "Raporlar"
+              : item.to === "/ayarlar" ? "Ayarlar" : "Araçlar",
           }))}>
-            <Menu className="size-5"/>{t("Daha fazla")}
+            <Menu className="size-5"/>{t("Diğer")}
           </ShellMenu>
         </div>
       </nav>
