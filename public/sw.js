@@ -1,4 +1,4 @@
-const CACHE_NAME = "saha-static-v14";
+const CACHE_NAME = "saha-static-v15";
 const OFFLINE_URL = "/offline.html";
 const ASSET_PATH = /^\/assets\/.*-[\w-]+\.(?:js|css|png|svg|woff2?)$/;
 
@@ -58,10 +58,20 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith((async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
         try {
-          const response = await fetch(request);
-          if (response.status < 500 || attempt === 1 && response.ok) return response;
+          // Navigation requests can use manual redirects. Fetching the URL
+          // avoids returning an opaque redirect to Safari's navigation handler.
+          const response = await fetch(request.url, {
+            credentials: "same-origin", cache: "no-store", redirect: "follow", signal: controller.signal,
+          });
+          if (response.status < 500) {
+            if (response.redirected) return Response.redirect(response.url, 302);
+            return response;
+          }
         } catch { /* Retry once after a network failure. */ }
+        finally { clearTimeout(timeout); }
       }
       try {
         const cached = await (await caches.open(CACHE_NAME)).match(OFFLINE_URL);

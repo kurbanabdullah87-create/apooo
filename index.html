@@ -5,9 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0c1d20" />
     <style>html,body{background:#070b14}html[data-app-theme="atolye"],html[data-app-theme="atolye"] body{background:oklch(.19 .006 70)}html[data-app-theme="atolye-acik"],html[data-app-theme="atolye-acik"] body{background:oklch(.965 .01 85)!important}html[data-app-theme="obsidian"],html[data-app-theme="obsidian"] body{background:#070b14}html[data-app-mode="light"],html[data-app-mode="light"] body{background:#f4f6f9}html[data-app-theme="emerald"],html[data-app-theme="emerald"] body{background:#071610}</style>
-    <script>
-      (() => { try { const root = document.documentElement; const savedTheme = localStorage.getItem("app_theme") || localStorage.getItem("saha-app-mode"); const theme = ["atolye", "atolye-acik", "obsidian", "emerald", "soft-light"].includes(savedTheme || "") ? savedTheme : "obsidian"; root.dataset.appTheme = theme; root.dataset.appMode = theme === "soft-light" || theme === "atolye-acik" ? "light" : "dark"; root.classList.toggle("dark", root.dataset.appMode === "dark"); } catch { /* Appearance preferences are optional when storage is disabled. */ } })();
-    </script>
+    <script src="/theme-init.js"></script>
     <script type="module">
       import { initializeMotion } from "/src/lib/motion.ts";
       initializeMotion();
