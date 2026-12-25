@@ -14,3 +14,4 @@ Excel: karışık para birimlerinde Özet/Detay SUM formülü yazılmadığı he
 Rapor güvenliği: para birimi eksik tutarların toplamı da bastırıldı; ilgili 5 test geçti.
 Güvenlik denetimi: tam npm audit 0 açık; SW yalnız sürümlü statik varlıkları ve offline sayfasını önbellekliyor; canlı RLS testi bekliyor.
 Canlı RLS: kullanıcı iki test hesabıyla doğrulamayı şimdilik erteledi; sonuç doğrulanmadı.
+Ek ekranlar: banka, randevu, ayarlar, rapor ve stok 320 px yatay taşma testi geçti; düğme erişimi ayrıca doğrulanmadı.

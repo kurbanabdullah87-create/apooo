@@ -31,3 +31,12 @@ test("narrow expense form keeps its save action reachable", async ({page}) => {
   expect(box).not.toBeNull();
   expect(box!.y+box!.height).toBeLessThanOrEqual(400);
 });
+test("other core screens fit a 320px viewport", async ({page}) => {
+  await page.setViewportSize({width:320,height:640});
+  await mockLocalSession(page);
+  for(const route of ["banka","randevu","ayarlar","rapor","stok"]){
+    await page.goto((process.env.BASE_URL || "http://127.0.0.1:4173")+"/"+route);
+    await expect(page.locator("main.app-workspace")).toBeVisible({timeout:30000});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+});
