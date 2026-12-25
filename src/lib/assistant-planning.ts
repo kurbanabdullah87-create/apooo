@@ -49,7 +49,7 @@ export function classifyCommand(input: string): AssistantScope {
 
 export function completionReport(note: string) {
   const clean = note.trim().replace(/^(?:tamamlama raporu|[iİıI]ş raporu|rapor oluştur)\s*[:,-]?\s*/i, "");
-  const sentences = clean.split(/(?<=[.!?])\s+|\n+/).map((part) => part.trim()).filter(Boolean);
+  const sentences = clean.replace(/([.!?])\s+|\n+/g, "$1\n").split(/\n+/).map((part) => part.trim()).filter(Boolean);
   return {
     completed: sentences.filter((part) => /tamamlandı|yapıldı|bitti|değiştirildi|kontrol edildi/i.test(part)),
     followUp: sentences.filter((part) => /bekliyor|gerekli|eksik|yarın|sonra/i.test(part)),

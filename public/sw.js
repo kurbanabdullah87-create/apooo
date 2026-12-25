@@ -1,8 +1,13 @@
 const CACHE_NAME = "saha-static-v18";
 const OFFLINE_URL = "/offline.html";
 const ASSET_PATH = /^\/assets\/.*-[\w-]+\.(?:js|css|png|svg|woff2?)$/;
+const IOS_WORKER_DISABLED = /iPhone|iPad|iPod/i.test(self.navigator.userAgent || "");
 
 self.addEventListener("install", (event) => {
+  if (IOS_WORKER_DISABLED) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   event.waitUntil((async () => {
     try {
       const response = await fetch(OFFLINE_URL, { cache: "no-store" });
@@ -21,6 +26,10 @@ self.addEventListener("message", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
+  if (IOS_WORKER_DISABLED) {
+    event.waitUntil(self.clients.claim().then(() => self.registration.unregister()));
+    return;
+  }
   event.waitUntil(
     caches
       .keys()
@@ -51,6 +60,7 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  if (IOS_WORKER_DISABLED) return;
   const request = event.request;
   if (request.method !== "GET") return;
 

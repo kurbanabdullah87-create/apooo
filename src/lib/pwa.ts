@@ -4,8 +4,10 @@ export async function initializeOffline() {
   if (Capacitor.isNativePlatform()) return;
   if (!("serviceWorker" in navigator)) return;
   const h = location.hostname;
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const blocked =
-    !import.meta.env.PROD ||
+    ios || !import.meta.env.PROD ||
     window.self !== window.top ||
     h.startsWith("id-preview--") ||
     h.startsWith("preview--") ||
@@ -14,7 +16,7 @@ export async function initializeOffline() {
     ) ||
     new URLSearchParams(location.search).get("sw") === "off";
   if (blocked) {
-    const registrations = await navigator.serviceWorker.getRegistrations();
+    const registrations = await navigator.serviceWorker.getRegistrations().catch(() => []);
     await Promise.all(
       registrations
         .filter((r) =>
@@ -22,7 +24,7 @@ export async function initializeOffline() {
             (w) => w && new URL(w.scriptURL).pathname === "/sw.js",
           ),
         )
-        .map((r) => r.unregister()),
+        .map((r) => r.unregister().catch(() => false)),
     );
     return;
   }

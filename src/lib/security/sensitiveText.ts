@@ -1,4 +1,7 @@
-const digitRuns = (value: string) => value.match(/(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g) ?? [];
+const digitRuns = (value: string) => Array.from(
+  value.matchAll(/(^|[^\d])((?:\d[ -]?){12,18}\d)(?!\d)/g),
+  (match) => match[2] ?? "",
+);
 
 function passesLuhn(value: string) {
   const digits = value.replace(/\D/g, "");

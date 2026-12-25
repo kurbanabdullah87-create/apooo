@@ -1,7 +1,7 @@
 import { normalizeCommand } from "./assistant-planning";
 
 export function summarizeNote(note: string) {
-  const sentences = note.trim().split(/(?<=[.!?])\s+|\n+/).filter(Boolean);
+  const sentences = note.trim().replace(/([.!?])\s+|\n+/g, "$1\n").split(/\n+/).filter(Boolean);
   const counts = new Map<string, number>();
   for (const word of normalizeCommand(note).match(/[a-z]{5,}/g) ?? []) counts.set(word, (counts.get(word) ?? 0) + 1);
   const tags = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([word]) => word);
