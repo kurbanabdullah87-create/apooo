@@ -19,3 +19,15 @@ for(const engine of [chromium,webkit]){
     } finally {await browser.close();}
   });
 }
+test("narrow expense form keeps its save action reachable", async ({page}) => {
+  await page.setViewportSize({width:320,height:400});
+  await mockLocalSession(page);
+  await page.goto((process.env.BASE_URL || "http://127.0.0.1:4173")+"/panel");
+  await page.getByRole("button",{name:"Gider ekle"}).first().click();
+  const save=page.getByRole("button",{name:"Kaydet"});
+  await expect(save).toBeVisible();
+  await save.scrollIntoViewIfNeeded();
+  const box=await save.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y+box!.height).toBeLessThanOrEqual(400);
+});

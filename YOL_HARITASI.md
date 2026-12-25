@@ -9,3 +9,4 @@
 8. Kontrol → e2e/responsive-routes.spec.ts → Chromium/WebKit 320/390/430/1440 px, panel/işler/cari/yevmiye/teklif yatay taşma kontrolü geçti; önce/sonra panel görselleri TEMP altında.
 Son kontrol: tsc, lint, 248 test, build ve preflight geçti. Build sırasında veritabanı URL ortamdan kaldırıldı.
 Canlı yayın yapılmadı; ana çalışma ağacına dokunulmadı.
+Mobil form: 320×400 gider penceresinde Kaydet erişimi hedefli Playwright testiyle doğrulandı.
