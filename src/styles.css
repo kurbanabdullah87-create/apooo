@@ -1587,6 +1587,9 @@ body :is(input, select, textarea, [role="combobox"]) { font-size: max(16px, 1em)
   .panel-money-actions button { padding: 8px; }
   .panel-customer-row button { padding: 8px; }
 }
+@media (max-width: 360px) {
+  .panel-money-actions button { gap: 4px; padding-inline: 4px; font-size: 13px; white-space: nowrap; }
+}
 
 .app-dialog-backdrop .app-dialog-panel { max-height: 100% !important; min-height: 0; }
 .app-dialog-backdrop .modal-scroll-area { flex: 1 1 auto; min-height: 0; }
