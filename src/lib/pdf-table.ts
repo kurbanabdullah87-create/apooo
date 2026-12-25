@@ -35,7 +35,7 @@ export function drawPdfTable(doc: jsPDF, options: {
     const display = typeof value === "number" && column.currency
       ? formatPdfMoney(value, column.currency)
       : professional && typeof value === "number"
-        ? new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+        ? new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(value)
         : String(value ?? "—");
     return doc.splitTextToSize(text(display), column.width - padding * 2);
   }

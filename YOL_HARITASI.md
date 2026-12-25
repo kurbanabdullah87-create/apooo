@@ -20,3 +20,4 @@ Yazı tipi: son CSS kuralının IBM Plex Sans'ı ezmesi düzeltildi; hesaplanan 
 Gider formu: tutar, tarih ve açıklama etiketleri alanlara bağlandı; mobil form testi geçti.
 Dar yükseklik: yeni iş Kaydet düğmesi 320×320 görünümde erişilebilir; gerçek iOS klavyesi test edilmedi.
 Tahsilat formu: müşteri, tutar, tarih, maliyet ve açıklama alanları adlandırıldı; mobil hedefli test geçti.
+PDF tablo: tam sayı adetleri para gibi iki ondalıkla yazma hatası düzeltildi; hedefli test geçti.
