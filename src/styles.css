@@ -1707,3 +1707,21 @@ main :is(.animated-number, .tabular-nums, [data-amount]) {
   main h1 { font-size: 1.5rem; }
   main h2 { font-size: 1.125rem; }
 }
+
+:root {
+  --app-space-1: 0.5rem;
+  --app-space-2: 1rem;
+  --app-space-3: 1.5rem;
+  --app-icon-size: 1.25rem;
+  --app-control-height: 3rem;
+}
+.app-workspace :is(button, input, select, textarea, a)[class*="focus-visible"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.app-workspace :is(.bg-card.border, .panel-action-card) {
+  padding: max(var(--app-space-2), 1rem);
+}
+.app-workspace :is(button, a).app-button { min-height: var(--app-control-height); }
+.app-workspace :is(button, a).app-button svg { width: var(--app-icon-size); height: var(--app-icon-size); }
+.app-dialog-panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
