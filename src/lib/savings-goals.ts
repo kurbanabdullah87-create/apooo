@@ -1,4 +1,4 @@
-export type SavingsMovement = { goalId: string; amountMinor: number; direction: "deposit" | "withdraw" };
+export type SavingsMovement = { goalId: string; amountMinor: number; direction: "deposit" | "withdraw"; createdAt?: string };
 
 export function parseSavingsAmount(value: string): number | null {
   const input = value.trim();
@@ -11,6 +11,22 @@ export function parseSavingsAmount(value: string): number | null {
 export function savingsBalance(goalId: string, movements: SavingsMovement[]): number {
   return movements.filter(m => m.goalId === goalId)
     .reduce((sum, m) => sum + (m.direction === "deposit" ? m.amountMinor : -m.amountMinor), 0);
+}
+
+export function reachedSavingsGoal(goalId: string, target: number, movements: SavingsMovement[]): boolean {
+  if (target <= 0) return false;
+  let balance = 0;
+  return movements.filter(m => m.goalId === goalId)
+    .sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""))
+    .some(m => {
+      balance += m.direction === "deposit" ? m.amountMinor : -m.amountMinor;
+      return balance >= target;
+    });
+}
+
+export function formatSavingsUnit(minor: number, currency: string): string {
+  if (currency === "XAU_GRAM") return new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(minor / 100) + " g altın";
+  return new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(minor / 100);
 }
 
 export function monthlyContribution(target: number, saved: number, due: string, today: string): number {

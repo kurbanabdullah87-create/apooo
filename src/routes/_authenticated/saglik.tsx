@@ -16,6 +16,7 @@ import { pageHead, useRecords, useSaveRecord } from "@/lib/work";
 import { useLanguage } from "@/lib/language";
 import { toast } from "sonner";
 import { SavingsGoals } from "@/components/app/SavingsGoals";
+import { SharedSavingsGoals } from "@/components/app/SharedSavingsGoals";
 
 export const Route = createFileRoute("/_authenticated/saglik")({
   head: () =>
@@ -139,6 +140,7 @@ function FinancialHealthPage() {
         </p>
       </header>
       <SavingsGoals />
+      <SharedSavingsGoals />
       {transactions.isLoading || expenses.isLoading || settings.isLoading ? (
         <div
           className="h-48 animate-pulse rounded-3xl bg-muted"

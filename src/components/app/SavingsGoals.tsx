@@ -1,26 +1,31 @@
-import { useState, type FormEvent } from "react";
-import { PiggyBank, Plus, Target } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Award, PiggyBank, Plus, Target } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/language";
 import { useRecords, useSaveRecord, type WorkRecord } from "@/lib/work";
-import { monthlyContribution, parseSavingsAmount, savingsBalance, savingsProgress, savingsToday, type SavingsMovement } from "@/lib/savings-goals";
+import { formatSavingsUnit, monthlyContribution, parseSavingsAmount, reachedSavingsGoal, savingsBalance, savingsProgress, savingsToday, type SavingsMovement } from "@/lib/savings-goals";
 
-const currencies = ["TRY", "USD", "EUR", "GBP"] as const;
-function money(minor: number, currency: string) {
-  return new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(minor / 100);
-}
+export const savingsUnits = ["TRY", "USD", "EUR", "GBP", "XAU_GRAM"] as const;
+const currencies = savingsUnits;
+const money = formatSavingsUnit;
 
-function GoalCard({ goal, movements }: { goal: WorkRecord; movements: SavingsMovement[] }) {
+export function GoalCard({ goal, movements, onMovement, children }: {
+  goal: Pick<WorkRecord, "id" | "payload">; movements: SavingsMovement[];
+  onMovement?: (amount: number, direction: "deposit" | "withdraw") => Promise<void>; children?: ReactNode;
+}) {
   const { t } = useLanguage();
   const save = useSaveRecord("savings_movement");
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
   const target = Number(goal.payload.target_minor);
   const currency = String(goal.payload.currency || "TRY");
   const due = String(goal.payload.target_date);
   const saved = savingsBalance(goal.id, movements);
   const progress = savingsProgress(target, saved);
   const monthly = monthlyContribution(target, saved, due, savingsToday());
+  const achieved = reachedSavingsGoal(goal.id, target, movements);
 
   async function addMovement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,10 +36,16 @@ function GoalCard({ goal, movements }: { goal: WorkRecord; movements: SavingsMov
     if (amount === null) { setError(t("Geçerli bir tutar girin.")); return; }
     if (direction === "withdraw" && amount > saved) { setError(t("Çekilen tutar birikimi aşamaz.")); return; }
     setError("");
+    if (sending) return;
+    setSending(true);
     try {
-      await save.mutateAsync({ payload: { goal_id: goal.id, amount_minor: amount, direction, date: savingsToday(), currency } });
+      if (onMovement) await onMovement(amount, direction);
+      else await save.mutateAsync({ payload: { goal_id: goal.id, amount_minor: amount, direction, date: savingsToday(), currency } });
+      if (saved < target && direction === "deposit" && saved + amount >= target)
+        toast.success(t("Tebrikler! Birikim hedefine ulaştınız."));
       form.reset();
-    } catch { /* Kayıt hatasını mevcut kayıt bildirimi gösterir. */ }
+    } catch { /* Kayıt hatası ilgili işlem tarafından gösterilir. */ }
+    finally { setSending(false); }
   }
 
   return <article className="space-y-3 rounded-2xl border bg-card p-4">
@@ -50,6 +61,7 @@ function GoalCard({ goal, movements }: { goal: WorkRecord; movements: SavingsMov
     </div>
     <p className="text-sm font-medium tabular-nums">{money(saved, currency)} / {money(target, currency)} · %{Math.round(progress)}</p>
     <p className="text-sm text-muted-foreground">{t("Aylık katkı önerisi")} · {money(monthly, currency)}</p>
+    {achieved && <p className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold text-primary"><Award className="h-4 w-4" />{t("Hedef tamamlandı rozeti")}</p>}
     <details>
       <summary className="cursor-pointer text-sm font-medium text-primary">{t("Birikim hareketi ekle")}</summary>
       <form onSubmit={addMovement} className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -63,9 +75,10 @@ function GoalCard({ goal, movements }: { goal: WorkRecord; movements: SavingsMov
           <Input name="amount" inputMode="decimal" required placeholder="0,00" />
         </label>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" disabled={save.isPending}>{t("Kaydet")}</Button>
+        <Button type="submit" disabled={save.isPending || sending}>{t("Kaydet")}</Button>
       </form>
     </details>
+    {children}
   </article>;
 }
 
@@ -75,11 +88,11 @@ export function SavingsGoals() {
   const records = useRecords("savings_movement");
   const save = useSaveRecord("savings_goal");
   const [error, setError] = useState("");
-  const movements: SavingsMovement[] = (records.data || []).flatMap(({ payload }) => {
+  const movements: SavingsMovement[] = (records.data || []).flatMap(({ payload, created_at }) => {
     const direction = payload.direction;
     const amountMinor = Number(payload.amount_minor);
     return typeof payload.goal_id === "string" && (direction === "deposit" || direction === "withdraw") && Number.isSafeInteger(amountMinor) && amountMinor > 0
-      ? [{ goalId: payload.goal_id, amountMinor, direction }] : [];
+      ? [{ goalId: payload.goal_id, amountMinor, direction, createdAt: created_at }] : [];
   });
 
   async function addGoal(event: FormEvent<HTMLFormElement>) {
@@ -113,7 +126,7 @@ export function SavingsGoals() {
         <label className="grid gap-1 text-sm">{t("Hedef tutarı")}<Input name="target" required inputMode="decimal" placeholder="0,00" /></label>
         <label className="grid gap-1 text-sm">{t("Hedef tarihi")}<Input name="due" type="date" min={savingsToday()} required /></label>
         <label className="grid gap-1 text-sm">{t("Para birimi")}
-          <select name="currency" className="h-10 rounded-md border bg-background px-3">{currencies.map(c => <option key={c}>{c}</option>)}</select>
+          <select name="currency" className="h-10 rounded-md border bg-background px-3">{currencies.map(c => <option key={c} value={c}>{c === "XAU_GRAM" ? t("Gram altın") : c}</option>)}</select>
         </label>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="submit" disabled={save.isPending}>{t("Hedefi kaydet")}</Button>

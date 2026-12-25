@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthlyContribution, parseSavingsAmount, savingsBalance, savingsProgress } from "./savings-goals";
+import { formatSavingsUnit, monthlyContribution, parseSavingsAmount, reachedSavingsGoal, savingsBalance, savingsProgress } from "./savings-goals";
 
 describe("birikim hedefleri", () => {
   it("tutarı kuruş olarak doğrular ve ilerlemeyi sınırlar", () => {
@@ -22,5 +22,16 @@ describe("kumbarada hareketler", () => {
       { goalId: "a", amountMinor: 2500, direction: "withdraw" },
       { goalId: "b", amountMinor: 9000, direction: "deposit" },
     ])).toBe(7500);
+  });
+});
+describe("hedef rozeti ve altın", () => {
+  it("hedefe ulaşıldıktan sonraki çekmede rozeti korur", () => {
+    expect(reachedSavingsGoal("a", 100, [
+      { goalId: "a", amountMinor: 60, direction: "withdraw", createdAt: "2026-02-02" },
+      { goalId: "a", amountMinor: 100, direction: "deposit", createdAt: "2026-02-01" },
+    ])).toBe(true);
+  });
+  it("altını para birimine çevirmeden gram olarak gösterir", () => {
+    expect(formatSavingsUnit(125, "XAU_GRAM")).toBe("1,25 g altın");
   });
 });
