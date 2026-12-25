@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { ExpenseBudgetWarning } from "@/components/app/ExpenseBudgetWarning";
 import { LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -162,6 +163,7 @@ export function ExpenseForm({
           onChange={(e) => setDate(e.target.value)}
         />
       </div>
+      <ExpenseBudgetWarning category={category} amount={amount} date={date} open={open} />
       <details className="entry-more rounded-xl border px-3 pb-3">
         <summary className="font-medium">Daha fazla alan</summary>
         <div className="space-y-3">

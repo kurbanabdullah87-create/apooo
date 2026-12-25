@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSavingsUnit, monthlyContribution, parseSavingsAmount, reachedSavingsGoal, savingsBalance, savingsProgress } from "./savings-goals";
+import { emergencyFundTarget, formatSavingsUnit, monthlyContribution, parseSavingsAmount, reachedSavingsGoal, roundupSavings, savingsBalance, savingsProgress } from "./savings-goals";
 
 describe("birikim hedefleri", () => {
   it("tutarı kuruş olarak doğrular ve ilerlemeyi sınırlar", () => {
@@ -33,5 +33,16 @@ describe("hedef rozeti ve altın", () => {
   });
   it("altını para birimine çevirmeden gram olarak gösterir", () => {
     expect(formatSavingsUnit(125, "XAU_GRAM")).toBe("1,25 g altın");
+  });
+});
+describe("yuvarlama ve acil fon", () => {
+  it("tam sınıra gelen harcamada ek tutar oluşturmaz", () => {
+    expect(roundupSavings(1234, 1000)).toBe(766);
+    expect(roundupSavings(2000, 1000)).toBe(0);
+  });
+  it("acil fonu üç ila altı aylık gider üzerinden hesaplar", () => {
+    expect(emergencyFundTarget(12345, 3)).toBe(37035);
+    expect(emergencyFundTarget(12345, 6)).toBe(74070);
+    expect(emergencyFundTarget(12345, 2)).toBe(0);
   });
 });

@@ -41,6 +41,16 @@ export function savingsProgress(target: number, saved: number): number {
   return target > 0 ? Math.min(100, Math.max(0, saved / target * 100)) : 0;
 }
 
+export function roundupSavings(amountMinor: number, stepMinor: number): number {
+  if (!Number.isSafeInteger(amountMinor) || !Number.isSafeInteger(stepMinor) || amountMinor < 0 || stepMinor <= 0) return 0;
+  return (stepMinor - amountMinor % stepMinor) % stepMinor;
+}
+
+export function emergencyFundTarget(monthlyMinor: number, months: number): number {
+  if (!Number.isSafeInteger(monthlyMinor) || monthlyMinor < 0 || ![3, 4, 5, 6].includes(months)) return 0;
+  return monthlyMinor * months;
+}
+
 export function savingsToday(): string {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");

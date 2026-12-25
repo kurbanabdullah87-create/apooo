@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Award, PiggyBank, Plus, Target } from "lucide-react";
 import { toast } from "sonner";
+import { SavingsRoundupSettings, useSavingsRoundups } from "@/components/app/SavingsRoundups";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/language";
@@ -87,13 +88,14 @@ export function SavingsGoals() {
   const goals = useRecords("savings_goal");
   const records = useRecords("savings_movement");
   const save = useSaveRecord("savings_goal");
+  const roundups = useSavingsRoundups();
   const [error, setError] = useState("");
-  const movements: SavingsMovement[] = (records.data || []).flatMap(({ payload, created_at }) => {
+  const movements: SavingsMovement[] = [...(records.data || []).flatMap<SavingsMovement>(({ payload, created_at }) => {
     const direction = payload.direction;
     const amountMinor = Number(payload.amount_minor);
     return typeof payload.goal_id === "string" && (direction === "deposit" || direction === "withdraw") && Number.isSafeInteger(amountMinor) && amountMinor > 0
       ? [{ goalId: payload.goal_id, amountMinor, direction, createdAt: created_at }] : [];
-  });
+  }), ...roundups.movements];
 
   async function addGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -132,6 +134,8 @@ export function SavingsGoals() {
         <Button type="submit" disabled={save.isPending}>{t("Hedefi kaydet")}</Button>
       </form>
     </details>
+    <SavingsRoundupSettings goals={goals.data || []} state={roundups} />
+    {roundups.query.isError && <p role="alert" className="text-sm text-destructive">{t("Otomatik yuvarlama kayıtları yüklenemedi; gösterilen birikim eksik olabilir.")}</p>}
     {goals.isLoading || records.isLoading ? <p className="text-sm text-muted-foreground">{t("Yükleniyor")}</p>
       : goals.isError || records.isError ? <p role="alert" className="text-sm text-destructive">{t("Birikimler yüklenemedi. Tekrar deneyin.")}</p>
       : !goals.data?.length ? <p className="text-sm text-muted-foreground">{t("İlk birikim hedefinizi ekleyin.")}</p>
