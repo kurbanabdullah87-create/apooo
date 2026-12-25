@@ -12,3 +12,4 @@ Canlı yayın yapılmadı; ana çalışma ağacına dokunulmadı.
 Mobil form: 320×400 gider penceresinde Kaydet erişimi hedefli Playwright testiyle doğrulandı.
 Excel: karışık para birimlerinde Özet/Detay SUM formülü yazılmadığı hedefli testle doğrulandı.
 Rapor güvenliği: para birimi eksik tutarların toplamı da bastırıldı; ilgili 5 test geçti.
+Güvenlik denetimi: tam npm audit 0 açık; SW yalnız sürümlü statik varlıkları ve offline sayfasını önbellekliyor; canlı RLS testi bekliyor.
