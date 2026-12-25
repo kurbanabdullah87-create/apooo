@@ -38,6 +38,15 @@ describe("report workbook", () => {
     expect(mixed.totals?.[1]).toBe("—");
     expect(mixed.summary[0]?.value).toBe("—");
   });
+  it("does not write a mixed-currency SUM formula to the workbook", async () => {
+    const files = await entries(buildReportXlsx({ ...report,
+      columns: [{ label: "Para Birimi", width: 18 }, { label: "Tutar", width: 24, kind: "money", aggregate: "sum" }],
+      rows: [["TRY", 100], ["USD", 20]], totals: ["Toplam", 120],
+      summary: [{ label: "Toplam", value: 120, kind: "money", detailColumn: 1 }],
+    }));
+    expect(files["xl/worksheets/sheet2.xml"]).not.toContain("SUM(B6:B7)");
+    expect(files["xl/worksheets/sheet1.xml"]).not.toContain("SUM(Detay!B6:B7)");
+  });
   it("exports typed cells, safe text, formulas and a chart", async () => {
     const files = await entries(buildReportXlsx(report));
     expect(files["xl/workbook.xml"]).toContain('name="Özet"');

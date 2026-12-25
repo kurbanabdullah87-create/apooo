@@ -10,3 +10,4 @@
 Son kontrol: tsc, lint, 248 test, build ve preflight geçti. Build sırasında veritabanı URL ortamdan kaldırıldı.
 Canlı yayın yapılmadı; ana çalışma ağacına dokunulmadı.
 Mobil form: 320×400 gider penceresinde Kaydet erişimi hedefli Playwright testiyle doğrulandı.
+Excel: karışık para birimlerinde Özet/Detay SUM formülü yazılmadığı hedefli testle doğrulandı.
