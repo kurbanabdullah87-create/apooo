@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,7 @@ export function TransactionForm({
   defaultKind?: TxKind;
 }) {
   const { t } = useLanguage();
+  const fieldId = useId();
   const customers = useCustomers();
   const upsert = useUpsert("transactions", { insertOnly: true });
   const [kind, setKind] = useState<TxKind>(defaultKind);
@@ -97,7 +98,7 @@ export function TransactionForm({
         <div className="space-y-2">
           <Label>{t("Müşteri")}</Label>
           <Select value={cid} onValueChange={setCid}>
-            <SelectTrigger className="h-12">
+            <SelectTrigger className="h-12" aria-label={t("Müşteri")}>
               <SelectValue placeholder={t(customers.data?.length ? "Seçin" : "Önce müşteri ekleyin")} />
             </SelectTrigger>
             <SelectContent>
@@ -111,12 +112,12 @@ export function TransactionForm({
         </div>
       )}
       <div className="space-y-2">
-        <Label>{t(kind === "debt" ? "Toplam iş ücreti (KDV dahil)" : "Alınan tutar")}</Label>
-        <Input className="num h-14 text-2xl" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Label htmlFor={`${fieldId}-amount`}>{t(kind === "debt" ? "Toplam iş ücreti (KDV dahil)" : "Alınan tutar")}</Label>
+        <Input id={`${fieldId}-amount`} className="num h-14 text-2xl" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </div>
       <div className="space-y-2">
-        <Label>{t("Tarih")}</Label>
-        <Input className="h-12" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <Label htmlFor={`${fieldId}-date`}>{t("Tarih")}</Label>
+        <Input id={`${fieldId}-date`} className="h-12" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </div>
       <details className="entry-more rounded-xl border px-3 pb-3">
         <summary className="font-medium">Daha fazla alan</summary>
@@ -124,8 +125,8 @@ export function TransactionForm({
       {kind === "debt" ? (
         <>
           <div className="space-y-2">
-            <Label>{t("Malzeme maliyeti")}</Label>
-            <Input className="num h-12" inputMode="decimal" value={material} onChange={(e) => setMaterial(e.target.value)} />
+            <Label htmlFor={`${fieldId}-material`}>{t("Malzeme maliyeti")}</Label>
+            <Input id={`${fieldId}-material`} className="num h-12" inputMode="decimal" value={material} onChange={(e) => setMaterial(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label>KDV</Label>
@@ -177,8 +178,8 @@ export function TransactionForm({
         </div>
       )}
       <div className="space-y-2">
-        <Label>{t(kind === "debt" ? "Yapılan iş" : "Açıklama")}</Label>
-        <Input className="h-12" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <Label htmlFor={`${fieldId}-description`}>{t(kind === "debt" ? "Yapılan iş" : "Açıklama")}</Label>
+        <Input id={`${fieldId}-description`} className="h-12" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
         </div>
       </details>

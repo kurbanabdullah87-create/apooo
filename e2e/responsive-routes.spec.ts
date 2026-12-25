@@ -59,3 +59,13 @@ test("shared typography uses the available Turkish font", async ({page}) => {
   await expect(page.locator("main.app-workspace")).toBeVisible();
   expect(await page.locator("body").evaluate(node=>getComputedStyle(node).fontFamily)).toContain("IBM Plex Sans");
 });
+test("payment form exposes named fields on a short phone", async ({page}) => {
+  await page.setViewportSize({width:320,height:400});
+  await mockLocalSession(page);
+  await page.goto((process.env.BASE_URL || "http://127.0.0.1:4173")+"/panel");
+  await page.getByRole("button",{name:"Tahsilat al"}).first().click();
+  await expect(page.getByRole("textbox",{name:"Alınan tutar"})).toBeVisible();
+  await expect(page.getByLabel("Tarih",{exact:true})).toBeVisible();
+  const save=page.getByRole("button",{name:"Kaydet"}).last();
+  await expect(save).toBeVisible();
+});
