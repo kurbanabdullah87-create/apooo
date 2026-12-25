@@ -43,7 +43,7 @@ test("other core screens fit a 320px viewport", async ({page}) => {
   }
 });
 test("new job form keeps save reachable on a short phone", async ({page}) => {
-  await page.setViewportSize({width:320,height:400});
+  await page.setViewportSize({width:320,height:320});
   await mockLocalSession(page);
   await page.goto((process.env.BASE_URL || "http://127.0.0.1:4173")+"/isler?action=new");
   const save=page.getByRole("button",{name:"Kaydet"}).last();
@@ -51,7 +51,7 @@ test("new job form keeps save reachable on a short phone", async ({page}) => {
   await save.scrollIntoViewIfNeeded();
   const box=await save.boundingBox();
   expect(box).not.toBeNull();
-  expect(box!.y+box!.height).toBeLessThanOrEqual(400);
+  expect(box!.y+box!.height).toBeLessThanOrEqual(320);
 });
 test("shared typography uses the available Turkish font", async ({page}) => {
   await mockLocalSession(page);

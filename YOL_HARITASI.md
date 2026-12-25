@@ -18,3 +18,4 @@ Ek ekranlar: banka, randevu, ayarlar, rapor ve stok 320 px yatay taşma testi ge
 Yeni iş: 320×400 pencerede Kaydet erişimi hedefli Playwright testiyle doğrulandı.
 Yazı tipi: son CSS kuralının IBM Plex Sans'ı ezmesi düzeltildi; hesaplanan font hedefli tarayıcı testinde doğrulandı.
 Gider formu: tutar, tarih ve açıklama etiketleri alanlara bağlandı; mobil form testi geçti.
+Dar yükseklik: yeni iş Kaydet düğmesi 320×320 görünümde erişilebilir; gerçek iOS klavyesi test edilmedi.
