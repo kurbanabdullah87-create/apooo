@@ -24,6 +24,8 @@ test("narrow expense form keeps its save action reachable", async ({page}) => {
   await mockLocalSession(page);
   await page.goto((process.env.BASE_URL || "http://127.0.0.1:4173")+"/panel");
   await page.getByRole("button",{name:"Gider ekle"}).first().click();
+  await expect(page.getByRole("spinbutton",{name:"Tutar (TL)"})).toBeVisible();
+  await expect(page.getByLabel("Tarih",{exact:true})).toBeVisible();
   const save=page.getByRole("button",{name:"Kaydet"});
   await expect(save).toBeVisible();
   await save.scrollIntoViewIfNeeded();

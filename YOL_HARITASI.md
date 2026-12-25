@@ -17,3 +17,4 @@ Canlı RLS: kullanıcı iki test hesabıyla doğrulamayı şimdilik erteledi; so
 Ek ekranlar: banka, randevu, ayarlar, rapor ve stok 320 px yatay taşma testi geçti; düğme erişimi ayrıca doğrulanmadı.
 Yeni iş: 320×400 pencerede Kaydet erişimi hedefli Playwright testiyle doğrulandı.
 Yazı tipi: son CSS kuralının IBM Plex Sans'ı ezmesi düzeltildi; hesaplanan font hedefli tarayıcı testinde doğrulandı.
+Gider formu: tutar, tarih ve açıklama etiketleri alanlara bağlandı; mobil form testi geçti.

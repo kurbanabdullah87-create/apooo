@@ -130,8 +130,9 @@ export function ExpenseForm({
         ))}
       </div>
       <div className="space-y-2">
-        <Label>{t("Tutar (TL)")}</Label>
+        <Label htmlFor="expense-amount">{t("Tutar (TL)")}</Label>
         <Input
+          id="expense-amount"
           className="num h-14 text-2xl"
           type="number"
           min="0.01"
@@ -151,8 +152,9 @@ export function ExpenseForm({
         <ReceiptPhotoField recordId={expenseId} value={receiptPath} onChange={setReceiptPath} />
       )}
       <div className="space-y-2">
-        <Label>{t("Tarih")}</Label>
+        <Label htmlFor="expense-date">{t("Tarih")}</Label>
         <Input
+          id="expense-date"
           className="h-12"
           type="date"
           value={date}
@@ -163,8 +165,9 @@ export function ExpenseForm({
         <summary className="font-medium">Daha fazla alan</summary>
         <div className="space-y-3">
       <div className="space-y-2">
-        <Label>{t("Açıklama")}</Label>
+        <Label htmlFor="expense-description">{t("Açıklama")}</Label>
         <Input
+          id="expense-description"
           className="h-12"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
