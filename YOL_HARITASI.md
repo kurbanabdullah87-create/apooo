@@ -21,3 +21,4 @@ Gider formu: tutar, tarih ve açıklama etiketleri alanlara bağlandı; mobil fo
 Dar yükseklik: yeni iş Kaydet düğmesi 320×320 görünümde erişilebilir; gerçek iOS klavyesi test edilmedi.
 Tahsilat formu: müşteri, tutar, tarih, maliyet ve açıklama alanları adlandırıldı; mobil hedefli test geçti.
 PDF tablo: tam sayı adetleri para gibi iki ondalıkla yazma hatası düzeltildi; hedefli test geçti.
+PDF çok satır: 200 uzun Türkçe satırda sayfa bölme ve başlık tekrarı test edildi; görsel inceleme ayrıca kaldı.
