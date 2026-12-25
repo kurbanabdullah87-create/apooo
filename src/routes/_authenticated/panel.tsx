@@ -236,7 +236,7 @@ function Panel() {
     const overdue = (customers.data ?? [])
       .map((c) => {
         const customerTransactions = transactionsByCustomer.get(c.id) ?? [];
-        return { c, overdue: true ? overdueAmount(customerTransactions, new Date(), c.payment_due_days ?? 15) : 0 };
+        return { c, overdue: overdueAmount(customerTransactions, new Date(), c.payment_due_days ?? 15) };
       })
       .filter((x) => x.overdue > 0)
       .sort((a, b) => b.overdue - a.overdue);
@@ -357,7 +357,7 @@ function Panel() {
 
   function startNearbyJob(customer: CustomerRow) {
     const related = (txs.data ?? []).filter((tx) => tx.customer_id === customer.id);
-    const risk = true ? customerRestriction(customer, related) : null;
+    const risk = customerRestriction(customer, related);
     if (risk?.blocked) { toast.error("Cari kilidi aktif; önce tahsilat alın."); void navigate({ to: "/cari/$id", params: { id: customer.id } }); return; }
     saveJob.mutate({ owner_id: me.data?.id, payload: { title: "Hızlı saha işi", customer_id: customer.id, address: customer.address ?? "", date: today, status: "Devam Ediyor", seconds: 0, started_at: new Date().toISOString(), no_machine: true, equipment_id: null, vat_rate: 0 } }, { onSuccess: () => void navigate({ to: "/isler" }) });
   }

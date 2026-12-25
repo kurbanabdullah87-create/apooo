@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { HardHat, Receipt, HandCoins, CalendarDays } from "lucide-react";
+import { HardHat, Receipt, HandCoins, CalendarDays, UserPlus } from "lucide-react";
 import { navigateApp } from "@/lib/app-navigation";
 import { CustomerForm } from "./forms/CustomerForm";
 import { ExpenseForm } from "./forms/ExpenseForm";
@@ -22,6 +22,7 @@ export function QuickAdd({
   const items = [
     { k: "tx" as const, label: "Tahsilat / Gelir", icon: HandCoins },
     { k: "expense" as const, label: "Gider", icon: Receipt },
+    { k: "customer" as const, label: "Yeni müşteri", icon: UserPlus },
   ];
   return (
     <>

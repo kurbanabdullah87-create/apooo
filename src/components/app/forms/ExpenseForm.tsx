@@ -83,8 +83,6 @@ export function ExpenseForm({
           : undefined
       }
       onSubmit={async () => {
-        if (!true)
-          return void toast.error(t("Gider kaydı bu hesapta yönetici tarafından kapalı."));
         const rawAmount = amount.trim();
         if (!/^\d+(?:[,.]\d{1,2})?$/.test(rawAmount)) {
           toast.error(t("Pozitif bir tutar girin; bilimsel gösterim kullanmayın."));

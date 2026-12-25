@@ -123,6 +123,7 @@ export function drawReportPdf(doc: jsPDF, report: ReportSpec, text: (value: stri
 }
 
 function escapeMarkup(value: unknown) {
+// eslint-disable-next-line no-control-regex
   return String(value ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 }
 function metadata(report: ReportSpec) {

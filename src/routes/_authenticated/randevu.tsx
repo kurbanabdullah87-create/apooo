@@ -267,7 +267,7 @@ function Appointments() {
     if (!customer) { toast.error("Cari kaydı bulunamadı; randevu kaydedilmedi."); return; }
     const appointment = { ...edit, payload: { ...p, customer_id: customer.id, phone: String(p.phone || customer.phone || "") } };
     const customerTxs = (transactions.data ?? []).filter((tx) => tx.customer_id === customer.id);
-    const credit = true ? customerRestriction(customer, customerTxs) : null;
+    const credit = customerRestriction(customer, customerTxs);
     if (credit?.blocked && !String(p.override_reason ?? "").trim()) return void toast.error("Cari kilitli. Tahsilat alın veya yönetici istisna gerekçesini yazın.");
     save.mutate(appointment, { onSuccess: () => setEdit(null) });
   }

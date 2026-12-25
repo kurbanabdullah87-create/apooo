@@ -300,8 +300,8 @@ export function AppShell() {
   const canUsePath = (target: string) => canUseModule(target);
   const openAppointments = useCallback(() => { router.history.push("/randevu"); }, [router]);
   const openDebts = useCallback(() => { router.history.push("/borc"); }, [router]);
-  useAppointmentReminders(!minimalShell && isUsta && true === true, openAppointments);
-  useDebtReminders(!minimalShell && isUsta && true === true, openDebts);
+  useAppointmentReminders(!minimalShell && isUsta, openAppointments);
+  useDebtReminders(!minimalShell && isUsta, openDebts);
   usePlanReminders(!minimalShell && isUsta);
   useEffect(() => {
     if (minimalShell) return;

@@ -1357,7 +1357,7 @@ html[data-aurora="true"][data-motion="full"][data-motion-heavy="true"][data-powe
 .overview-actions a:hover { border-color: #a3dfc4; background-color: rgb(255 255 255 / .14); }
 .overview-actions a:first-child:hover { background-color: #d1f8df; }
 .overview-actions a:focus-visible { outline: 2px solid #b6efcf; outline-offset: 3px; }
-.overview-art { position: absolute; z-index: 0; right: 0; bottom: 0; width: 43%; height: 100%; opacity: .85; pointer-events: none; mask-image: linear-gradient(to right, transparent, #000 25%); }
+.overview-art { position: absolute; z-index: 0; right: 0; bottom: 0; width: 43%; height: 100%; opacity: .85; pointer-events: none;}
 .overview-trace { stroke-dasharray: 1; stroke-dashoffset: 0; }
 .dashboard-studio section[aria-label="Günlük özet"] { border-radius: 1.3rem; }
 .dashboard-studio section[aria-label="Günlük özet"] > a { border: 1px solid var(--border); background: color-mix(in srgb, var(--card) 88%, var(--muted)); }
@@ -1388,7 +1388,6 @@ html.no-animations .overview-intro-content, html.no-animations .overview-trace {
   color: #91d9b8;
   opacity: .16;
   pointer-events: none;
-  mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 70%, transparent);
 }
 .auth-shell .auth-card {
   border-color: #30473b !important;

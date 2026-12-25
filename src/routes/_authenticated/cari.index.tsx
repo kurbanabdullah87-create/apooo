@@ -64,7 +64,7 @@ export function CariList() {
         const silentDays = Math.max(0, Math.floor((Date.now() - new Date(`${lastActivity}T12:00:00`).getTime()) / 86_400_000));
         const lifetimeCollected = ct.filter((tx) => tx.kind === "payment").reduce((sum, tx) => sum + Number(tx.amount), 0);
         const segment = silentDays >= 90 ? "Kayıp riski" : silentDays >= 60 ? "Geri kazanım" : ct.length >= 3 && lifetimeCollected > 0 ? "Sadık" : "Yeni / gelişen";
-        return { c, balance: customerBalance(ct), overdue: true ? overdueAmount(ct, new Date(), c.payment_due_days ?? 15) : 0, silentDays, segment };
+        return { c, balance: customerBalance(ct), overdue: overdueAmount(ct, new Date(), c.payment_due_days ?? 15), silentDays, segment };
       });
     }, [customers.data, transactionRows, me.data, q]);
   const filteredRows = useMemo(() => rows
