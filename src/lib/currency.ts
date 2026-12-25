@@ -60,12 +60,13 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export async function fetchPairRate(base: CurrencyCode, quote: CurrencyCode, signal?: AbortSignal) {
+export async function fetchPairRate(base: CurrencyCode, quote: CurrencyCode, signal?: AbortSignal, force = false) {
+  if (!/^[A-Z]{3}$/.test(base) || !/^[A-Z]{3}$/.test(quote)) throw new Error("Geçersiz para birimi.");
   if (signal?.aborted) throw new DOMException("İstek iptal edildi", "AbortError");
   if (base === quote) return { base, quote, rate: 1, date: new Date().toISOString(), fetchedAt: new Date().toISOString(), refreshIntervalSeconds: 86_400, source: "Aynı para birimi", dataType: "sabit 1:1", live: false } satisfies PairRate;
   const key = `latest.${base}.${quote}`;
   try {
-    const live = await getLiveCurrencyRates();
+    const live = await getLiveCurrencyRates(force);
     if (signal?.aborted) throw new DOMException("İstek iptal edildi", "AbortError");
     const baseRate = live.rates[base];
     const quoteRate = live.rates[quote];
@@ -77,7 +78,7 @@ export async function fetchPairRate(base: CurrencyCode, quote: CurrencyCode, sig
       refreshIntervalSeconds: live.updateIntervalSeconds,
       source: "Frankfurter",
       dataType: "günlük referans harmanı",
-      live: !live.isStale && !live.warning,
+      live: false,
       stale: live.isStale, ...(live.warning ? { warning: live.warning } : {}),
       availableCurrencies: Object.keys(live.rates),
     };

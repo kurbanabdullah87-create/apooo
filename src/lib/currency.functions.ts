@@ -39,18 +39,20 @@ function save(value: ProviderRates): ProviderRates {
   return value;
 }
 
-export async function getLiveCurrencyRates(): Promise<ProviderRates> {
+export async function getLiveCurrencyRates(force = false): Promise<ProviderRates> {
   const saved = readSaved();
-  if (saved && Date.now() - saved.savedAt < CACHE_TTL) return saved.value;
+  if (!force && saved && Date.now() - saved.savedAt < CACHE_TTL) return saved.value;
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     if (saved) return { ...saved.value, isStale: true, warning: "Çevrimdışısınız; son kaydedilen kur gösteriliyor." };
     throw new Error("Kur verisi için internet bağlantısı gerekiyor.");
   }
   if (pending) return pending;
   pending = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch("https://api.frankfurter.dev/v2/rates?base=USD&quotes=TRY,EUR,GBP,CHF", {
-        headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000), cache: "no-store",
+        headers: { Accept: "application/json" }, signal: controller.signal, cache: "no-store",
       });
       if (!response.ok) throw new Error(`Günlük kur kaynağı yanıt vermedi (${response.status}).`);
       const rows = rateRowsSchema.parse(await response.json());
@@ -62,7 +64,7 @@ export async function getLiveCurrencyRates(): Promise<ProviderRates> {
     } catch (error) {
       if (saved) return { ...saved.value, isStale: true, warning: "Kur servisine ulaşılamadı; son kaydedilen kur gösteriliyor." };
       throw error;
-    } finally { pending = undefined; }
+    } finally { clearTimeout(timeout); pending = undefined; }
   })();
   return pending;
 }

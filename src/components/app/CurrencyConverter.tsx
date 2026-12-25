@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDownUp, CircleHelp, Loader2, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CURRENCY_OPTIONS, currencyLabel, fetchPairHistory, fetchPairRate, formatCurrency, supportedCurrencyOptions, type CurrencyCode, type PairRate, type RatePoint } from "@/lib/currency";
+import { CURRENCY_OPTIONS, currencyLabel, fetchPairHistory, fetchPairRate, formatCurrency, supportedCurrencyOptions, type CurrencyCode, type RatePoint } from "@/lib/currency";
 
 const RANGES = [
   { label: "1G", days: 1 },
@@ -20,31 +20,6 @@ function parseAmount(value: string) {
 
 function inputAmount(value: number) {
   return Number.isFinite(value) ? String(Math.round(value * 1e8) / 1e8) : "0";
-}
-
-const FRANKFURTER_CACHE_TTL = 15 * 60_000;
-type FrankfurterRate = { rate: number; date: string; savedAt: number };
-function readFrankfurterRate(code: "USD" | "EUR"): FrankfurterRate | null {
-  try {
-    const value = JSON.parse(localStorage.getItem(`frankfurter:${code}:TRY`) || "null") as FrankfurterRate | null;
-    return value && Number.isFinite(value.rate) && value.rate > 0 ? value : null;
-  } catch { return null; }
-}
-async function fetchFrankfurterRates(signal: AbortSignal) {
-  const entries = await Promise.all(([
-    ["USD", "https://api.frankfurter.app/latest?from=USD&to=TRY"],
-    ["EUR", "https://api.frankfurter.app/latest?from=EUR&to=TRY"],
-  ] as const).map(async ([code, url]) => {
-    const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
-    if (!response.ok) throw new Error(`Frankfurter HTTP ${response.status}`);
-    const payload = await response.json() as { date?: string; rates?: { TRY?: number } };
-    const rate = Number(payload.rates?.TRY);
-    if (!Number.isFinite(rate) || rate <= 0 || !payload.date) throw new Error("Frankfurter rate is invalid");
-    const value = { rate, date: payload.date, savedAt: Date.now() };
-    try { localStorage.setItem(`frankfurter:${code}:TRY`, JSON.stringify(value)); } catch { /* Memory result remains usable. */ }
-    return [code, value] as const;
-  }));
-  return Object.fromEntries(entries) as Record<"USD" | "EUR", FrankfurterRate>;
 }
 
 export function CurrencyConverter() {
@@ -91,36 +66,15 @@ export function CurrencyConverter() {
     const controller = new AbortController();
     let active = true;
     const load = async () => {
-      const directFrankfurter = quote === "TRY" && (base === "USD" || base === "EUR");
-      const cachedPair = directFrankfurter ? readFrankfurterRate(base) : null;
-      const cacheFresh = Boolean(cachedPair && Date.now() - cachedPair.savedAt <= FRANKFURTER_CACHE_TTL);
-      if (cachedPair) {
-        setRate(cachedPair.rate);
-        setRateDate(cachedPair.date);
-        setRateFetchedAt(new Date(cachedPair.savedAt).toISOString());
-        setRateSource("Frankfurter");
-        setRateDataType("mid-market referans");
-        setRateLive(Date.now() - cachedPair.savedAt <= FRANKFURTER_CACHE_TTL);
-      }
-      setLoading(!cachedPair);
+      setLoading(true);
       setError("");
+      void fetchPairHistory(base, quote, selectedRange.days, controller.signal)
+        .then(points => { if (active) setPoints(points); })
+        .catch(() => { /* A missing chart must not block the current rate. */ });
       try {
         const rateStartedAt = performance.now();
-        const rateRequest: Promise<{ value: PairRate; latency: number }> = (directFrankfurter && cacheFresh && cachedPair
-          ? Promise.resolve({ base, quote, rate: cachedPair.rate, date: cachedPair.date, fetchedAt: new Date(cachedPair.savedAt).toISOString(), source: "Frankfurter", dataType: "mid-market referans", live: true, stale: false, refreshIntervalSeconds: 900 } satisfies PairRate)
-          : directFrankfurter
-          ? fetchFrankfurterRates(controller.signal).then((values) => {
-            const value = values[base];
-            return { base, quote, rate: value.rate, date: value.date, fetchedAt: new Date(value.savedAt).toISOString(), source: "Frankfurter", dataType: "mid-market referans", live: true, stale: false, refreshIntervalSeconds: 900 } satisfies PairRate;
-          })
-          : fetchPairRate(base, quote, controller.signal)).then((value) => ({ value, latency: Math.max(0, Math.round(performance.now() - rateStartedAt)) }));
-        const [currentResult, historyResult] = await Promise.allSettled([
-          rateRequest,
-          fetchPairHistory(base, quote, selectedRange.days, controller.signal),
-        ]);
+        const pair = await fetchPairRate(base, quote, controller.signal, refreshKey > 0);
         if (!active) return;
-        if (currentResult.status === "fulfilled") {
-          const pair = currentResult.value.value;
           setRate(pair.rate);
           setRateDate(pair.date);
           setRateFetchedAt(pair.fetchedAt);
@@ -131,27 +85,13 @@ export function CurrencyConverter() {
           const ageMs = Date.now() - Date.parse(pair.date);
           const fresh = isDailyReference ? !pair.stale : Number.isFinite(ageMs) && ageMs <= pair.refreshIntervalSeconds * 1000 + 5 * 60_000;
           setRateLive(Boolean(pair.live) && !pair.stale && fresh);
-          setLatencyMs(currentResult.value.latency);
+          setLatencyMs(Math.max(0, Math.round(performance.now() - rateStartedAt)));
           setError(pair.warning ?? (!fresh ? "Kur sağlayıcısının son veri zamanı beklenen yenileme aralığını aştı." : ""));
           if (pair.availableCurrencies) setCurrencyOptions(supportedCurrencyOptions(pair.availableCurrencies));
-        } else {
-          const fallback = directFrankfurter ? readFrankfurterRate(base) : null;
-          setRateLive(false);
-          if (fallback) {
-            setRate(fallback.rate);
-            setRateDate(fallback.date);
-            setRateFetchedAt(new Date(fallback.savedAt).toISOString());
-            setRateSource("Frankfurter · önbellek");
-            setRateDataType("mid-market referans");
-            setError("");
-          } else {
-            setError("Kur verisi şu anda alınamıyor. Bağlantıyı kontrol edin; kayıtlı son değer varsa ekranda gösterilir.");
-          }
-        }
-        setPoints(historyResult.status === "fulfilled" ? historyResult.value : []);
-      } catch {
+      } catch (error) {
         if (!active || controller.signal.aborted) return;
-        setError("Kur bilgisi şu anda alınamıyor. Lütfen bağlantıyı kontrol edip yeniden deneyin.");
+        setRateLive(false);
+        setError(error instanceof Error ? error.message : "Kur bilgisi şu anda alınamıyor.");
       } finally {
         if (active) setLoading(false);
       }
