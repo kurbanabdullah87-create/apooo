@@ -9,10 +9,13 @@ export function planBulkPayroll(owners: string[], from: string, to: string, work
   if (!Number.isFinite(wage) || wage <= 0) throw new Error("İşyeri ücretini kontrol edin.");
   const hourly = workplace.payload.pay_type === "hourly";
   const result: Array<{ owner_id: string; payload: Payload }> = [];
+  const uniqueOwners = [...new Set(owners)];
+  const existingKeys = new Set(existing.filter(row => row.payload.workplace_id === workplace.id)
+    .map(row => JSON.stringify([row.owner_id, row.payload.date])));
   for (let time = start; time <= end; time += 86400000) {
     const date = new Date(time).toISOString().slice(0, 10);
-    for (const owner_id of new Set(owners)) {
-      if (existing.some((row) => row.owner_id === owner_id && row.payload.date === date && row.payload.workplace_id === workplace.id)) continue;
+    for (const owner_id of uniqueOwners) {
+      if (existingKeys.has(JSON.stringify([owner_id, date]))) continue;
       result.push({ owner_id, payload: {
         date, days: 1, status: "Tam gün", multiplier: 1, rate: hourly ? wage * hours : wage,
         hourly_rate: hourly ? wage : wage / hours, standard_hours: hours,
