@@ -1673,7 +1673,7 @@ body:has(.app-dialog-backdrop) [data-radix-popper-content-wrapper] { z-index: 11
 
 /* Shared typography and surface hierarchy */
 :root {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font-sans);
 }
 body {

@@ -51,3 +51,9 @@ test("new job form keeps save reachable on a short phone", async ({page}) => {
   expect(box).not.toBeNull();
   expect(box!.y+box!.height).toBeLessThanOrEqual(400);
 });
+test("shared typography uses the available Turkish font", async ({page}) => {
+  await mockLocalSession(page);
+  await page.goto((process.env.BASE_URL || "http://127.0.0.1:4173")+"/panel");
+  await expect(page.locator("main.app-workspace")).toBeVisible();
+  expect(await page.locator("body").evaluate(node=>getComputedStyle(node).fontFamily)).toContain("IBM Plex Sans");
+});

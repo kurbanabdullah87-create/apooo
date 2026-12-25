@@ -16,3 +16,4 @@ Güvenlik denetimi: tam npm audit 0 açık; SW yalnız sürümlü statik varlık
 Canlı RLS: kullanıcı iki test hesabıyla doğrulamayı şimdilik erteledi; sonuç doğrulanmadı.
 Ek ekranlar: banka, randevu, ayarlar, rapor ve stok 320 px yatay taşma testi geçti; düğme erişimi ayrıca doğrulanmadı.
 Yeni iş: 320×400 pencerede Kaydet erişimi hedefli Playwright testiyle doğrulandı.
+Yazı tipi: son CSS kuralının IBM Plex Sans'ı ezmesi düzeltildi; hesaplanan font hedefli tarayıcı testinde doğrulandı.
