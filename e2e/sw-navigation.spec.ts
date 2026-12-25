@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { runInNewContext } from "node:vm";
 
 let server: Server;
 let origin: string;
@@ -39,3 +40,28 @@ test("etkin worker ile çevrimiçi yönlendirmeyi tarayıcı tamamlar", async ({
   await expect(page).toHaveURL(origin + "/panel");
   await expect(page.getByText("Sayfa")).toBeVisible();
 });
+
+for (const reachable of [true, false]) {
+  test(`yanlış çevrimdışı bildirimi, ağ erişimi: ${reachable}`, async () => {
+    const listeners: Record<string, (event: unknown) => void> = {};
+    const self = {
+      navigator: { onLine: false },
+      location: { origin: "https://example.test" },
+      addEventListener: (name: string, handler: (event: unknown) => void) => { listeners[name] = handler; },
+    };
+    runInNewContext(readFileSync("public/sw.js", "utf8"), {
+      self, URL, Response, Headers, AbortController, setTimeout, clearTimeout,
+      fetch: async () => {
+        if (!reachable) throw new Error("offline");
+        return new Response("Uygulama");
+      },
+      caches: { open: async () => ({ match: async () => new Response("Çevrimdışı") }) },
+    });
+    let result: Promise<Response> | undefined;
+    listeners.fetch({
+      request: { method: "GET", mode: "navigate", url: "https://example.test/" },
+      respondWith: (response: Promise<Response>) => { result = response; },
+    });
+    expect(await (await result)?.text()).toBe(reachable ? "Uygulama" : "Çevrimdışı");
+  });
+}
