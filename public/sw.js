@@ -1,4 +1,4 @@
-const CACHE_NAME = "saha-static-v16";
+const CACHE_NAME = "saha-static-v17";
 const OFFLINE_URL = "/offline.html";
 const ASSET_PATH = /^\/assets\/.*-[\w-]+\.(?:js|css|png|svg|woff2?)$/;
 
@@ -58,26 +58,15 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
+    // Let the browser handle online navigations and redirects natively.
+    // Synthesized navigation fetches can fail in WebKit on iOS.
+    if (self.navigator.onLine !== false) return;
     event.respondWith((async () => {
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 8000);
-        try {
-          // Navigation requests can use manual redirects. Fetching the URL
-          // avoids returning an opaque redirect to Safari's navigation handler.
-          const response = await fetch(request.url, {
-            credentials: "same-origin", cache: "no-store", redirect: "follow", signal: controller.signal,
-          });
-          if (response.status < 500) {
-            if (response.redirected) return Response.redirect(response.url, 302);
-            return response;
-          }
-        } catch { /* Retry once after a network failure. */ }
-        finally { clearTimeout(timeout); }
-      }
       try {
         const cached = await (await caches.open(CACHE_NAME)).match(OFFLINE_URL);
-        if (cached) return cached;
+        if (cached) return new Response(await cached.text(), {
+          status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+        });
       } catch { /* Storage may be unavailable in Safari. */ }
       return new Response('<!doctype html><html lang="tr"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Çevrimdışı</title><body><h1>Bağlantı kurulamadı</h1><a href="">Tekrar dene</a></body></html>', {
         status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
