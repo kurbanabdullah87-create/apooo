@@ -9,6 +9,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
+import { useThemeSchedule } from "@/components/app/ThemeSchedule";
 import { ArrowLeft, Compass, House } from "lucide-react";
 
 import appCss from "../styles.css?url";
@@ -203,6 +204,7 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
+  useThemeSchedule();
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const withoutComponents = typeof window === "undefined" ? [] : (new URLSearchParams(window.location.search).get("without") ?? "").split(",");

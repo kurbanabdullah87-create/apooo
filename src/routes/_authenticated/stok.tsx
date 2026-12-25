@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { StockExcelTools } from "@/components/app/StockExcelTools";
 import { useMemo, useState, type FormEvent } from "react";
 import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, Plus, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -113,6 +114,18 @@ function StockPage() {
       },
     });
   };
+  const suggestedShopping = items.filter(item => isCriticalStock(item, movements) &&
+    !shoppingRows.some(r => r.payload.source === "inventory" && r.payload.inventory_item_id === item.id && r.payload.status === "Bekliyor"));
+  const addCriticalShopping = async () => {
+    for (const item of suggestedShopping) {
+      const quantity = Math.max(1, Number(item.payload.critical_stock ?? 1) - stockBalance(item, movements));
+      try {
+        await saveShopping.mutateAsync({payload:{source:"inventory",inventory_item_id:item.id,
+          title:String(item.payload.name ?? ""),quantity,unit:String(item.payload.unit ?? "adet"),
+          estimated_cost:quantity*Number(item.payload.cost ?? 0),status:"Bekliyor",date:todayISO()}});
+      } catch { break; }
+    }
+  };
 
   const addProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -169,6 +182,14 @@ function StockPage() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 pb-24">
+      <StockExcelTools items={items} />
+      {!!suggestedShopping.length && <details className="rounded-2xl border bg-card p-3">
+        <summary className="cursor-pointer font-semibold">Otomatik alış önerileri · {suggestedShopping.length}</summary>
+        <ul className="my-3 space-y-1 text-sm">{suggestedShopping.map(item => <li key={item.id}>
+          {String(item.payload.name)} · {Math.max(1, Number(item.payload.critical_stock ?? 1)-stockBalance(item,movements))} {String(item.payload.unit ?? "adet")}
+        </li>)}</ul>
+        <Button disabled={saveShopping.isPending} onClick={() => void addCriticalShopping()}>Önerileri alış listesine ekle</Button>
+      </details>}
       <StockCount items={items} movements={movements} save={(payload) => saveMovement.mutateAsync({ payload })} />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>

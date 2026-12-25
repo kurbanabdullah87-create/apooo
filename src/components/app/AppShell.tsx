@@ -1,4 +1,5 @@
 import { useMobileTableLabels } from "@/lib/mobile-table-labels";
+import { useAutomaticBackup } from "@/components/app/BackupSettings";
 import {useWorkBreak} from "@/core/breaks";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -141,6 +142,7 @@ export function AppShell() {
     select: (s) => s.isLoading && s.location.href !== s.resolvedLocation?.href,
   });
   const me = useMe();
+  useAutomaticBackup(me.data?.id);
   useWorkBreak(me.data?.id);
   const appBranding = useAppBranding();
   const appLogo = appBranding.data || defaultBrandMark;

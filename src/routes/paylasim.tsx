@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { backend, tokenSchema, cardSchema } from "@/core/sharing";
 import { formatTL } from "@/lib/finance";
 import { toast } from "sonner";
+import { PublicOffer } from "@/components/app/OfferApproval";
 export const Route = createFileRoute("/paylasim")({
   ssr: false,
-  component: PublicCard,
+  component: SharedPage,
   head: () => ({
     meta: [
       { name: "robots", content: "noindex,nofollow" },
@@ -15,9 +16,19 @@ export const Route = createFileRoute("/paylasim")({
     ],
   }),
 });
+function SharedPage() {
+  const [hash, setHash] = useState(() => window.location.hash.slice(1));
+  useEffect(() => {
+    const update = () => setHash(window.location.hash.slice(1));
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  return hash.startsWith("offer-") ? <PublicOffer token={hash.slice(6)} /> : <PublicCard />;
+}
 function PublicCard() {
   const [key, set] = useState(() => window.location.hash.slice(1)),
     [busy, wait] = useState(false);
+  const [feedback, setFeedback] = useState("");
   useEffect(() => {
     const update = () => set(window.location.hash.slice(1));
     window.addEventListener("hashchange", update);
@@ -40,7 +51,7 @@ function PublicCard() {
   async function rate(stars: number) {
     wait(true);
     try {
-      const { data, error } = await backend.rpc("workshop_rate", { link: key, stars });
+      const { data, error } = await backend.rpc("workshop_feedback", { link: key, stars, message: feedback });
       if (error || data !== true) throw Error();
     } catch {
       toast.error("Yanıt kaydedilemedi");
@@ -71,6 +82,8 @@ function PublicCard() {
             ) : (
               <>
                 <p>Memnuniyetinizi 1 ile 5 arasında puanlayın. Bir kez yanıt verebilirsiniz.</p>
+                <textarea className="w-full rounded-xl border bg-background p-3" value={feedback} maxLength={2000}
+                  onChange={event => setFeedback(event.target.value)} placeholder="Geri bildiriminiz (isteğe bağlı)" aria-label="Geri bildirim" />
                 <div className="flex flex-wrap gap-2">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <Button

@@ -1,4 +1,6 @@
 import { APP_VERSION } from "@/config/app";
+import { BackupSettings } from "@/components/app/BackupSettings";
+import { ThemeScheduleSettings } from "@/components/app/ThemeSchedule";
 import { SettingsFinder } from "@/components/app/SettingsFinder";
 import { LocalDataStatus } from "@/components/app/LocalDataStatus";
 import { getAppLocale } from "@/lib/locale";
@@ -152,6 +154,8 @@ function Settings() {
       <ThemeSettings value={theme} onChange={(accent) => { setTheme(accent); if (appMode === "atolye" || appMode === "atolye-acik") setAppMode(appMode === "atolye-acik" ? "soft-light" : "obsidian"); }} mode={appMode} onModeChange={setAppMode} animationMode={animationMode} onAnimationModeChange={(mode) => { setAnimationMode(mode); setMotion(mode); toast.success(`Hareket: ${mode === "full" ? "Tam" : mode === "subtle" ? "Sade" : "Kapalı"}`); }} />
       <details className="rounded-2xl border bg-card p-4"><summary className="cursor-pointer font-semibold">Oturum tanı kaydı ({authTrace.length})</summary><ol className="mt-3 max-h-64 space-y-1 overflow-auto font-mono text-xs">{[...authTrace].reverse().map((row, index) => <li key={`${row.time}-${row.event}-${index}`}>{new Date(row.time).toLocaleString("tr-TR")} · {row.event} · kullanıcı {row.user ? "var" : "yok"}</li>)}</ol>{authTrace.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Henüz oturum olayı kaydedilmedi.</p>}</details>
       <AppearancePreferences theme={appMode} onThemeChange={setAppMode} />
+      <ThemeScheduleSettings />
+      <BackupSettings />
       <section aria-live="polite" className="motion-preview rounded-2xl border bg-card p-4">
         <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Canlı hareket önizlemesi</h2><span className="text-xs text-muted-foreground">{animationMode === "full" ? "Tam" : animationMode === "subtle" ? "Sade" : "Kapalı"}</span></div>
         <div className={`motion-preview-stage motion-preview-${animationMode} flex min-h-20 items-center gap-3 rounded-xl border bg-background p-3`}><span className="motion-preview-orb size-8 shrink-0 rounded-full bg-primary"/><div className="motion-preview-card h-10 flex-1 rounded-lg border bg-card"/><span className="text-xs text-muted-foreground">Modu değiştirerek farkı görün</span></div>

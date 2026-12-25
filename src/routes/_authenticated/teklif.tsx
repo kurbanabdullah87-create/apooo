@@ -1,6 +1,7 @@
 import { drawDocumentHeading, loadPdfLogo } from "@/lib/pdf-layout";
 import { drawPdfTable, finishPdfTables, formatPdfMoney, setPdfFont } from "@/lib/pdf-table";
 import { createFileRoute } from "@tanstack/react-router";
+import { OfferShareControls } from "@/components/app/OfferApproval";
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowRight, FileDown, MessageCircle, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -449,6 +450,7 @@ function OffersPage() {
                   {formatTL(Number(row.payload.total ?? 0))}
                 </p>
                 <div className="flex flex-wrap gap-2">
+                  <OfferShareControls offerId={row.id} apply={approved => changeStatus(row, approved ? "Onaylandı" : "Reddedildi")} />
                   <Button
                     type="button"
                     size="sm"

@@ -25,7 +25,7 @@ export function ShareManager({ survey, en }: { survey: boolean; en: boolean }) {
     queryFn: async () => {
       const { data, error } = await backend
         .from("workshop_shares")
-        .select("id,token,title,rating,expires_at,revoked")
+        .select("id,token,title,rating,feedback,expires_at,revoked")
         .eq("profile_id", profile!)
         .eq("kind", kind)
         .order("created_at", { ascending: false });
@@ -191,6 +191,7 @@ export function ShareManager({ survey, en }: { survey: boolean; en: boolean }) {
             <summary>
               {s.title} · {new Date(s.expires_at).toLocaleDateString()}{" "}
               {s.rating ? "★ " + s.rating : ""}
+              {s.feedback && <span className="block text-sm">{s.feedback}</span>}
             </summary>
             <Qr text={linkTo(s.token)} />
             <Button

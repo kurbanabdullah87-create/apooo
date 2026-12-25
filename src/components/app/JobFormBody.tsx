@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { jobFields, type Member } from "@/lib/job-fields";
 import { jobTemplates } from "@/lib/job-templates";
+import { suggestedJobPrice } from "@/lib/extended-operations";
 import {
   findMachineConflicts,
   machineChosen,
@@ -165,6 +166,7 @@ export function JobFormBody({
   const me = useMe();
   const txs = useTransactions(chosen && Boolean(form.customer_id) && Boolean(true));
   const payrollRows = useRecords("payroll", Boolean(selfId));
+  const materialTemplates = useRecords("extra_item", chosen && !selfId);
   const expenseRows = useExpenses(Boolean(selfId));
   const eqId = String(form.equipment_id ?? "");
   const planned = Math.max(0, Number(form.planned_hours ?? 0)) * 3600;
@@ -189,6 +191,11 @@ export function JobFormBody({
   const otherExpenseCost = linkedExpenses > 0 ? linkedExpenses : Number(form.estimated_expense_cost ?? 0);
   const totalCost = Number(form.material_cost ?? 0) + laborCost + otherExpenseCost;
   const margin = jobPrice > 0 ? ((jobPrice - totalCost) / jobPrice) * 100 : null;
+  const titleKey = String(form.title ?? "").trim().toLocaleLowerCase("tr-TR");
+  const suggestion = suggestedJobPrice(jobs.filter(j=>j.payload.status==="Tamamlandı" && titleKey.length>2 &&
+    String(j.payload.title??"").trim().toLocaleLowerCase("tr-TR")===titleKey).map(j=>({
+      price:Number(j.payload.price??0), cost:Number(j.payload.material_cost??0)+Number(j.payload.estimated_labor_cost??0)+Number(j.payload.estimated_expense_cost??0)
+    })),totalCost);
   return (
     <>
       <MachineGate equipment={equipment} form={form} onChange={onChange} />
@@ -233,6 +240,20 @@ export function JobFormBody({
             <p className="text-xs text-muted-foreground">Başlık, tahmini süre ve kontrol listesi doldurulur; malzemeler iş notuna eklenir. Kaydetmeden önce düzenleyin.</p>
           </div>}
           <RecordFields fields={jobFields(customers, members)} value={form} onChange={onChange} />
+          {!selfId && <div className="space-y-2 rounded-xl border p-3">
+            <Label htmlFor="material-cost-template">Malzeme maliyet şablonu</Label>
+            <select id="material-cost-template" value="" className="h-11 w-full rounded-md border bg-background px-3 text-sm" onChange={e=>{
+              const r=materialTemplates.data?.find(x=>x.id===e.target.value);
+              if(!r || r.payload.currency!=="TRY") return;
+              const cost=Number(r.payload.quantity||0)*Number(r.payload.price||0);
+              onChange({...form,material_cost:cost,notes:String(form.notes||"")+"\n"+String(r.payload.item)+" · "+String(r.payload.quantity)+" "+String(r.payload.unit)});
+            }}><option value="">Şablon seçin (TL)</option>
+              {(materialTemplates.data??[]).filter(r=>r.payload.feature==="material"&&r.payload.currency==="TRY").map(r=><option key={r.id} value={r.id}>{String(r.payload.name)}</option>)}
+            </select>
+            {suggestion!==null && <button type="button" className="text-sm text-primary" onClick={()=>onChange({...form,price:suggestion})}>
+              Benzer tamamlanmış işlere göre önerilen fiyatı uygula · {new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY"}).format(suggestion)}
+            </button>}
+          </div>}
           <div className="space-y-2 rounded-xl border bg-muted/20 p-2">
             <p className="text-xs text-muted-foreground">İş tarihi kısayolları</p>
             <DateQuickChoices onChange={(date) => onChange({ ...form, date })} />

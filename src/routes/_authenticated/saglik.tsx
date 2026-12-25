@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
+import { FinancialTools } from "@/components/app/FinancialTools";
+import { OperationsToolkit } from "@/components/app/OperationsToolkit";
 import { Activity, ArrowUpRight, HeartPulse, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -140,6 +142,8 @@ function FinancialHealthPage() {
           {t("90 günlük kayıtlarından hesaplanan, açıklanabilir bir özet.")}
         </p>
       </header>
+      <OperationsToolkit group="finance" />
+      <FinancialTools />
       <SavingsGoals />
       <SharedSavingsGoals />
       <EmergencyFundCalculator />

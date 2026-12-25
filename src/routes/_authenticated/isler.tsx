@@ -10,9 +10,11 @@ import { GeofenceTimer } from "@/components/app/GeofenceTimer";
 import { WeatherPlanner } from "@/components/app/WeatherPlanner";
 import { DailyClose } from "@/components/app/LocalDataStatus";
 import { RecurringJob } from "@/components/app/RecurringJob";
+import { useRecurringJobs } from "@/lib/use-recurring-jobs";
 import { PauseReasonPanel } from "@/components/app/PauseReasonPanel";
 import { pausePayload, pauseSummary, resumePayload } from "@/lib/pause-log";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { OperationsToolkit } from "@/components/app/OperationsToolkit";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Play, Pause, Check, Copy, ChevronDown, Clock, Download, Search, X, CalendarCheck, Activity, Phone, MessageCircle, Share2, FileText, ClipboardCheck, LayoutGrid, LayoutList, MapPin, Star, Archive, ArchiveRestore, Bookmark, Tags } from "lucide-react";
 import { toast } from "sonner";
@@ -96,6 +98,7 @@ function Jobs() {
   const settings = useRecords("settings");
   const saveSettings = useSaveRecord("settings");
   const me = useMe();
+  useRecurringJobs(jobs.data, me.data?.id);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(40);
@@ -555,6 +558,7 @@ function Jobs() {
 
   return (
     <div className="space-y-4">
+      <OperationsToolkit group="work" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">İşler</h1>
         {me.data?.isUsta && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => edit(undefined, { status: "Teklif" })}><FileText className="size-4"/>Teklif hazırla</Button><Button type="button" variant="outline" disabled={!jobs.data?.some((j) => !j.payload.archived && !j.payload.trashed_at)} onClick={() => {

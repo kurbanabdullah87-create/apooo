@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { CustomerProfitSummary } from "@/components/app/CustomerProfitSummary";
 import { useState } from "react";
 import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
 import { formatTL, monthKey, todayISO } from "@/lib/finance";
@@ -50,6 +51,7 @@ function ProfitabilityPage() {
   const percent = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
 
   return <main className="mx-auto max-w-5xl space-y-4 pb-8">
+    <CustomerProfitSummary month={month} />
     <header className="flex flex-wrap items-end justify-between gap-3">
       <h1 className="text-3xl font-bold">İş kârlılığı</h1>
       <div className="flex flex-wrap items-end gap-2">

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { OperationsToolkit } from "@/components/app/OperationsToolkit";
 import { useEffect, useMemo, useState } from "react";
 import { DebouncedSearchInput } from "@/components/ui/debounced-search-input";
 import { ChevronRight, UserPlus, Search, TrendingUp, TrendingDown } from "lucide-react";
@@ -75,6 +76,7 @@ export function CariList() {
 
   return (
     <div className="space-y-4">
+      <OperationsToolkit group="customer" />
       {/* Özet kartlar */}
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl border border-amber-500/20 bg-card p-3 shadow-sm ">

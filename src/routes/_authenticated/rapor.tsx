@@ -182,7 +182,7 @@ function MonthlyReport() {
   const shift = (amount: number) => { const date = new Date(`${month}-01T12:00:00`); date.setMonth(date.getMonth() + amount); setMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`); };
   const loading = transactions.isLoading || expenses.isLoading || customers.isLoading || jobs.isLoading || payroll.isLoading || attendance.isLoading || equipment.isLoading;
 
-  async function exportPdf() {
+  async function exportPdf(share = false) {
     try {
       const { jsPDF } = await import("jspdf"); const doc = new jsPDF({ unit: "mm", format: "a4" }); let y = 20;
       const pdfText = await preparePdfText(doc);
@@ -221,7 +221,12 @@ function MonthlyReport() {
       section("Gider kategorileri"); if (!data.expenseCategories.length) line("Gider", "Yok"); else data.expenseCategories.forEach((row) => line(row.name, formatPdfMoney(row.value)));
       flushSection();
       finishPdfTables(doc, pdfText, "Uygulama kayıtlarından oluşturulmuştur.");
-      doc.save(`yevmiye-finans-aylik-rapor-${month}.pdf`); toast.success("Aylık PDF raporu indirildi.");
+      const name = `yevmiye-finans-aylik-rapor-${month}.pdf`;
+      if (share) {
+        const blob = doc.output("blob"), file = new File([blob], name, {type:"application/pdf"});
+        if (navigator.canShare?.({files:[file]})) await navigator.share({files:[file],title:"Aylık muhasebe raporu"});
+        else await saveFile(blob,name,true);
+      } else { doc.save(name); toast.success("Aylık PDF raporu indirildi."); }
     } catch { toast.error("PDF oluşturulamadı."); }
   }
   async function exportCsv(format: "csv" | "xlsx" = "csv") {
@@ -271,7 +276,7 @@ function MonthlyReport() {
 </section>
       <section className="rounded-2xl border bg-card p-4"><h2 className="mb-3 font-semibold">Gider kategorileri</h2>{data.expenseCategories.length?data.expenseCategories.map((row)=><ReportLine key={row.name} label={row.name} value={formatTL(row.value)}/>):<p className="text-sm text-muted-foreground">Bu ay gider yok.</p>}</section>
       <section className="rounded-2xl border bg-card p-4"><h2 className="font-semibold">KDV matrah özeti</h2><p className="mb-2 text-xs text-muted-foreground">Bu dönemki cari borç kayıtlarında saklanan oranlardan hesaplanır; resmi beyanname veya tahsil edilen KDV değildir.</p>{data.vatSummary.length ? <div className="space-y-1">{data.vatSummary.map((row)=><div key={row.rate} className="grid grid-cols-2 gap-x-4 rounded-lg border-b py-2 text-xs sm:grid-cols-4"><strong>KDV %{row.rate} · {row.count} kayıt</strong><span>Matrah {formatTL(row.base)}</span><span>KDV {formatTL(row.vat)}</span><span>Toplam {formatTL(row.gross)}</span></div>)}</div> : <p className="text-sm text-muted-foreground">Bu ay oranı girilmiş cari borç kaydı yok.</p>}</section>
-      <div className="flex flex-wrap gap-2"><Button onClick={() => void exportPdf()}><Download/>PDF raporu indir</Button><Button variant="outline" onClick={() => void exportCsv("xlsx")}><FileSpreadsheet/>Excel indir</Button><Button variant="outline" onClick={() => void exportCsv()}><FileSpreadsheet/>Excel uyumlu CSV</Button></div><p className="text-[11px] text-muted-foreground">Rapor, hesabınızın erişebildiği kayıtlardan üretilir; Excel uyumlu CSV dosyası kullanır ve resmi muhasebe/vergi beyannamesi değildir.</p>
+<div className="flex flex-wrap gap-2"><Button onClick={() => void exportPdf()}><Download/>PDF raporu indir</Button><Button variant="outline" onClick={() => void exportPdf(true)}>Muhasebeciye paylaş</Button><Button variant="outline" onClick={() => void exportCsv("xlsx")}><FileSpreadsheet/>Excel indir</Button><Button variant="outline" onClick={() => void exportCsv()}><FileSpreadsheet/>Excel uyumlu CSV</Button></div><p className="text-[11px] text-muted-foreground">Rapor, hesabınızın erişebildiği kayıtlardan üretilir; Excel uyumlu CSV dosyası kullanır ve resmi muhasebe/vergi beyannamesi değildir.</p>
     </>}</div>;
 }
 function ReportLine({ label, value }: { label: string; value: React.ReactNode }) { return <div className="flex items-center justify-between gap-3 border-b py-2 last:border-0"><span className="text-muted-foreground">{label}</span><strong className="num text-right">{value}</strong></div>; }

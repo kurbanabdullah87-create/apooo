@@ -18,6 +18,7 @@ export const listSchema = z.array(
     token: tokenSchema,
     title: z.string(),
     rating: z.number().nullable(),
+    feedback: z.string().nullable(),
     expires_at: z.string(),
     revoked: z.boolean(),
   }),

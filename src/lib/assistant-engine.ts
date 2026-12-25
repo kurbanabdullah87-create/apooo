@@ -31,6 +31,12 @@ export function replyFor(scope: Scope, question: string, data: {
   const q = normalize(question);
   const action = (label: string, route: string, event?: string): { action: AssistantAction } => ({ action: { label, route, ...(event ? { event } : {}) } });
   const jobs = data.jobs.map(({ payload }) => payload).filter(p=>!p.archived);
+  if (/bu ay.*(?:biriktirebil|tasarruf edebil)/.test(q)) {
+    if (!data.transactions || !data.expenses) return {text:"Finans kayıtları yüklenemedi. Tekrar deneyin."};
+    const income=data.transactions.filter(r=>r.kind==="payment" && r.occurred_on.startsWith(monthPrefix)).reduce((n,r)=>n+r.amount,0);
+    const expense=data.expenses.filter(r=>r.occurred_on.startsWith(monthPrefix)).reduce((n,r)=>n+r.amount,0);
+    return {text:"Bu ay kayıtlı tahsilat "+formatTL(income)+", gider "+formatTL(expense)+". Birikime ayrılabilecek kayıtlı fark "+formatTL(Math.max(0,income-expense))+". Ödenmemiş borçlar ve gelecekteki giderler dahil değildir."};
+  }
   if (/ariza risk|bakim riski/.test(q)) {
     const scores=data.equipment.flatMap(r=>{
       const status=maintenanceStatus(r.payload);

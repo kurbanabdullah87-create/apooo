@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useMe } from "@/hooks/use-me";
-import { useCustomers, useTransactions } from "@/lib/data";
+import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
 import { formatTL, overdueAmount, todayISO } from "@/lib/finance";
 import { elapsedSeconds, maintenanceStatus, useRecords } from "@/lib/work";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,6 +22,9 @@ export function NotificationCenter() {
   // large business datasets only when the user actually opens notifications.
   const customers = useCustomers(open);
   const transactions = useTransactions(open);
+  const expenses = useExpenses(open);
+  const extras = useRecords("extra_item", open);
+  const tasks = useRecords("plan_task", open);
   const equipment = useRecords("equipment", open);
   const jobs = useRecords("job", open);
   const appointments = useRecords("appointment", open);
@@ -135,8 +138,25 @@ export function NotificationCenter() {
         detail: "İş süresinin doğru kaydedildiğini kontrol edin.", open: () => { setOpen(false); void navigate({ to: "/isler" }); },
       });
     }
+    const weekStart = new Date(today + "T12:00:00");
+    weekStart.setDate(weekStart.getDate() - (weekStart.getDay()+6)%7);
+    const from = [weekStart.getFullYear(),String(weekStart.getMonth()+1).padStart(2,"0"),String(weekStart.getDate()).padStart(2,"0")].join("-");
+    if (transactions.data && expenses.data) {
+      const income = txs.filter(r=>r.kind==="payment" && r.occurred_on>=from && r.occurred_on<=today).reduce((n,r)=>n+r.amount,0);
+      const out = expenses.data.filter(r=>r.occurred_on>=from && r.occurred_on<=today).reduce((n,r)=>n+r.amount,0);
+      result.push({id:"weekly-finance:"+from,title:"Haftalık finans özeti",kind:"money",detail:"Tahsilat "+formatTL(income)+" · Gider "+formatTL(out)+" · Net "+formatTL(income-out),open:()=>{setOpen(false);void navigate({to:"/saglik"});}});
+    }
+    for (const r of extras.data ?? []) {
+      const p=r.payload;
+      if ((p.feature==="cheque" && p.status==="open" || p.feature==="loan" && p.status==="out") && String(p.due||"")<=debtWindowEnd)
+        result.push({id:"extra-due:"+r.id,title:"Vade / iade · "+String(p.name),kind:"debt",detail:String(p.due),open:()=>{setOpen(false);void navigate({to:p.feature==="loan"?"/ekipman":"/saglik"});}});
+      if(p.feature==="birthday" && String(p.date||"").slice(5)===today.slice(5))
+        result.push({id:"special-day:"+r.id+":"+today,title:"Özel gün · "+String(p.name),kind:"money",detail:"Mesaj şablonunu müşteri ekranından açın.",open:()=>{setOpen(false);void navigate({to:"/cari"});}});
+    }
+    for(const r of tasks.data ?? []) if(r.payload.status!=="Bitti" && r.payload.due && String(r.payload.due)<=debtWindowEnd)
+      result.push({id:"task-due:"+r.id+":"+r.payload.due,title:"Hatırlatma · "+String(r.payload.title),kind:"timer",detail:String(r.payload.due),open:()=>{setOpen(false);void navigate({to:"/gorevler"});}});
     return result.sort((a, b) => a.title.localeCompare(b.title, "tr-TR")).slice(0, 100);
-  }, [appointments.data, creditPlans.data, customers.data, debtInstallments.data, debtPromises.data, debtRows.data, equipment.data, jobs.data, me.data, navigate, transactions.data]);
+  }, [appointments.data, creditPlans.data, customers.data, debtInstallments.data, debtPromises.data, debtRows.data, equipment.data, expenses.data, extras.data, jobs.data, me.data, navigate, tasks.data, today, transactions.data, debtWindowEnd]);
 
   const unread = notices.filter((item) => !dismissed.includes(item.id));
   const markAllRead = () => {

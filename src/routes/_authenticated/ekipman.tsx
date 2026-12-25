@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FuelLog } from "@/components/app/FuelLog";
 import { useEffect, useRef, useState } from "react";
+import { OperationsToolkit } from "@/components/app/OperationsToolkit";
 import { Plus, Play, Pause, Wrench, ScanLine, Check, ArrowRightLeft, AlertTriangle, Clock, Package, PackagePlus, PackageMinus, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -189,6 +190,7 @@ function Equipment() {
 
   return (
     <div className="space-y-4">
+      <OperationsToolkit group="equipment" />
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">Ekipman</h1>
         <div className="flex gap-2">

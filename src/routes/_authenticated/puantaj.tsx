@@ -3,6 +3,8 @@ import { downloadReportWorkbook } from "@/lib/report-export";
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { StaffLeaveRequests } from "@/components/app/StaffLeaveRequests";
+import { OperationsToolkit } from "@/components/app/OperationsToolkit";
 import { saveFile } from "@/lib/file-transfer";
 import { CalendarDays, Clock3, Download, MapPin, Play, Square, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -125,6 +127,8 @@ function Attendance() {
     return { id: member.id, name: member.username, completed: completed.length, avgHours, punctuality, score, recent, previous, hours: ownRows.filter((row) => row.owner_id === member.id && String(row.payload.date ?? "").startsWith(month)).reduce((sum, row) => sum + shiftDuration(row, now) / 3_600_000, 0) };
   }), [members, jobs.data, ownRows, month, now]);
   return <div className="mx-auto max-w-4xl space-y-5 pb-8">
+    <StaffLeaveRequests />
+    <OperationsToolkit group="staff" />
     <header className="rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 p-5 text-white sm:p-7">
       <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-sky-300"><Clock3 className="size-4"/>{APP_NAME.toLocaleUpperCase("tr-TR")} · VARDİYA TAKİBİ</p>
       <h1 className="mt-2 text-2xl font-bold">Puantaj ve çalışma saatleri</h1>
