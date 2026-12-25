@@ -47,6 +47,12 @@ describe("report workbook", () => {
     expect(files["xl/worksheets/sheet2.xml"]).not.toContain("SUM(B6:B7)");
     expect(files["xl/worksheets/sheet1.xml"]).not.toContain("SUM(Detay!B6:B7)");
   });
+  it("does not assume a currency for an unlabelled amount", () => {
+    const columns: ReportSpec["columns"] = [{ label: "Para Birimi", width: 18 }, { label: "Tutar", width: 24, kind: "money", aggregate: "sum" }];
+    const safe = protectMixedCurrencyTotals({ ...report, columns, rows: [["TRY", 100], ["", 20]], totals: ["Toplam", 120] });
+    expect(safe.totals?.[1]).toBe("—");
+    expect(safe.columns[1]?.aggregate).toBeUndefined();
+  });
   it("exports typed cells, safe text, formulas and a chart", async () => {
     const files = await entries(buildReportXlsx(report));
     expect(files["xl/workbook.xml"]).toContain('name="Özet"');

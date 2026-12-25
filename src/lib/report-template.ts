@@ -32,8 +32,10 @@ export function protectMixedCurrencyTotals(report: ReportSpec): ReportSpec {
   const currencyIndex = report.columns.findIndex(column =>
     /^(para birimi|döviz|currency|currency code)$/i.test(column.label.trim()));
   if (currencyIndex < 0) return report;
-  const currencies = new Set(report.rows.map(row => String(row[currencyIndex] ?? "").trim().toUpperCase()).filter(Boolean));
-  if (currencies.size < 2) return report;
+  const currencies = new Set(report.rows
+    .filter(row => report.columns.some((column, index) => column.kind === "money" && typeof row[index] === "number" && row[index] !== 0))
+    .map(row => String(row[currencyIndex] ?? "").trim().toUpperCase()));
+  if (currencies.size < 2 && !currencies.has("")) return report;
   return {
     ...report,
     columns: report.columns.map(column => {

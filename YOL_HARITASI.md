@@ -11,3 +11,4 @@ Son kontrol: tsc, lint, 248 test, build ve preflight geçti. Build sırasında v
 Canlı yayın yapılmadı; ana çalışma ağacına dokunulmadı.
 Mobil form: 320×400 gider penceresinde Kaydet erişimi hedefli Playwright testiyle doğrulandı.
 Excel: karışık para birimlerinde Özet/Detay SUM formülü yazılmadığı hedefli testle doğrulandı.
+Rapor güvenliği: para birimi eksik tutarların toplamı da bastırıldı; ilgili 5 test geçti.
