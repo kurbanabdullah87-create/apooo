@@ -11,7 +11,7 @@ test("local panel startup and jobs navigation timings", async ({ browser, baseUR
     await mockLocalSession(page);
     const start = Date.now();
     await page.goto("/panel");
-    await expect(page.locator(".overview-intro")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Bugün", exact: true })).toBeVisible();
     const startup = Date.now() - start;
     const tabStart = Date.now();
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("saha-navigate", { detail: "/isler" })));
