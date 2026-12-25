@@ -323,6 +323,45 @@ export async function createEncryptedBankBackup(ownerId: string) {
   return new Blob([JSON.stringify(backup)], { type: "application/json" });
 }
 
+// The enclosing account backup is encrypted separately. Never export vault keys.
+export async function readBankForAccountBackup(ownerId: string, passphrase = "") {
+  const saved = await get<EncryptedVault>(vaultKey(ownerId));
+  if (!saved) return null;
+  if (keyCache.has(ownerId)) return readVault(ownerId);
+  const protectedVault = await get<boolean>(vaultPasswordEnabledKey(ownerId));
+  if (protectedVault !== false && !passphrase) throw new Error("Kasa yedeği için kasa parolasını girin.");
+  return decryptVault(ownerId, passphrase || await getVaultDeviceKey(ownerId), saved, false);
+}
+
+export async function mergeBankFromAccountBackup(ownerId: string, data: BankVault, passphrase = "") {
+  if (!data || !Array.isArray(data.accounts) || !Array.isArray(data.transactions)) throw new Error("Geçersiz kasa yedeği.");
+  const wasUnlocked = keyCache.has(ownerId);
+  try {
+  const exists = await get<EncryptedVault>(vaultKey(ownerId));
+  if (!exists) {
+    const secret = passphrase || await getVaultDeviceKey(ownerId);
+    await set(vaultKey(ownerId), await encryptVault(ownerId, secret, { accounts: [], transactions: [] }));
+    await set(vaultPasswordEnabledKey(ownerId), Boolean(passphrase));
+  }
+  if (exists && !keyCache.has(ownerId)) {
+    const protectedVault = await get<boolean>(vaultPasswordEnabledKey(ownerId));
+    if (protectedVault !== false && !passphrase) throw new Error("Kasa parolasını girin.");
+    await decryptVault(ownerId, passphrase || await getVaultDeviceKey(ownerId), exists);
+  }
+  const current = await readVault(ownerId);
+  const merge = <T extends { id: string }>(old: T[], incoming: T[]) => {
+    const ids = new Set(old.map(x => x.id));
+    return [...old, ...incoming.filter(x => x && typeof x.id === "string" && !ids.has(x.id) && !!ids.add(x.id))];
+  };
+  const accounts = merge(current.accounts, data.accounts);
+  const accountIds = new Set(accounts.map(x => x.id));
+  const transactions = merge(current.transactions, data.transactions.filter(x => accountIds.has(x.account_id)));
+  const documents = merge(current.documents ?? [], Array.isArray(data.documents) ? data.documents : []);
+  await writeVault(ownerId, { accounts, transactions, documents });
+  return { accounts: accounts.length - current.accounts.length, movements: transactions.length - current.transactions.length };
+  } finally { if (!wasUnlocked) keyCache.delete(ownerId); }
+}
+
 function parseEncryptedBankBackup(value: unknown): EncryptedVaultBackup {
   if (!value || typeof value !== "object") throw new Error("Yedek dosyası biçimi geçersiz.");
   const backup = value as Partial<EncryptedVaultBackup>;

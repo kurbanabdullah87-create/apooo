@@ -37,16 +37,19 @@ export function AssistantPhotoTools() {
   async function readText() {
     const ctor = (window as Window & { TextDetector?: new () => Detector }).TextDetector;
     const image = document.getElementById("assistant-photo-image") as HTMLImageElement | null;
-    if (!ctor || !image) {
-      setNotice("Bu tarayıcıda metin tanıma desteklenmiyor. Metni aşağıya elle girebilirsiniz.");
-      return;
-    }
+    if (!image || !image.complete || !image.naturalWidth) { setNotice("Fotoğraf henüz yüklenmedi."); return; }
     scan(true);
     try {
-      setOcr((await new ctor().detect(image)).map((item) => item.rawValue).join("\n"));
+      let text = "";
+      if (ctor) {
+        try { text = (await new ctor().detect(image)).map((item) => item.rawValue).join("\n"); }
+        catch { /* Use the local recognizer. */ }
+      }
+      if (!text.trim()) text = await (await import("@/lib/receipt-ocr")).recognizeReceipt(image);
+      setOcr(text);
       setNotice("");
     } catch {
-      setNotice("Metin okunamadı. Elle giriş yapabilirsiniz.");
+      setNotice("Metin okunamadı. Fotoğrafı yeniden seçin veya metni elle girin.");
     } finally {
       scan(false);
     }

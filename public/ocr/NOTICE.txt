@@ -1,0 +1,9 @@
+Tesseract.js and Tesseract.js Core
+Copyright their respective contributors. Apache License 2.0.
+https://github.com/naptha/tesseract.js
+https://github.com/naptha/tesseract.js-core
+
+Turkish and English best integer language data from @tesseract.js-data.
+https://github.com/naptha/tessdata
+https://github.com/tesseract-ocr/tessdata_best
+Apache License 2.0. Language data is loaded only on receipt recognition.
