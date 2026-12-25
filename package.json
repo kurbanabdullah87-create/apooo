@@ -4,6 +4,8 @@
   "sideEffects": false,
   "type": "module",
   "scripts": {
+    "start": "vite",
+    "help": "node -e \"console.log('Yevmiyelerim | npm start: uygulamayi ac | npm run dev: gelistirme | npm test: test')\"",
     "dev": "vite dev",
     "prebuild": "node scripts/migrate-db.mjs",
     "build": "vite build",

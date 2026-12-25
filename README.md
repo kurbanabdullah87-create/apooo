@@ -1,3 +1,11 @@
+# Hızlı Başlangıç
+
+1. Node.js ve npm kurulu olsun.
+2. Depoda `npm install` çalıştırın.
+3. Proje kökünde `.env.local` dosyasına `VITE_SUPABASE_URL` ve `VITE_SUPABASE_PUBLISHABLE_KEY` değerlerini kendi Supabase projenizden ekleyin.
+4. `npm start` çalıştırıp terminaldeki adresi açın.
+5. Giriş yapıp Bugün ekranından iş veya müşteri ekleyin. Komutlar için `npm run help` kullanın.
+
 # Flawless Execution
 
 hatasız bi şekilde bunu yap
