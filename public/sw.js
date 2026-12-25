@@ -1,4 +1,4 @@
-const CACHE_NAME = "saha-static-v15";
+const CACHE_NAME = "saha-static-v16";
 const OFFLINE_URL = "/offline.html";
 const ASSET_PATH = /^\/assets\/.*-[\w-]+\.(?:js|css|png|svg|woff2?)$/;
 
@@ -7,7 +7,9 @@ self.addEventListener("install", (event) => {
     try {
       const response = await fetch(OFFLINE_URL, { cache: "no-store" });
       if (response.ok && !response.redirected && response.headers.get("content-type")?.includes("text/html")) {
-        await (await caches.open(CACHE_NAME)).put(OFFLINE_URL, response);
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(OFFLINE_URL, response);
+        try { await cache.add("/offline.js"); } catch { /* The retry link works without JavaScript. */ }
       }
     } catch { /* Navigation still has a built-in offline response. */ }
     await self.skipWaiting();
@@ -83,7 +85,7 @@ self.addEventListener("fetch", (event) => {
     })());
     return;
   }
-  if (!ASSET_PATH.test(url.pathname)) return;
+  if (!ASSET_PATH.test(url.pathname) && url.pathname !== "/offline.js") return;
 
   event.respondWith(
     (async () => {
