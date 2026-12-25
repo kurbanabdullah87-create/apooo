@@ -22,3 +22,4 @@ Dar yükseklik: yeni iş Kaydet düğmesi 320×320 görünümde erişilebilir; g
 Tahsilat formu: müşteri, tutar, tarih, maliyet ve açıklama alanları adlandırıldı; mobil hedefli test geçti.
 PDF tablo: tam sayı adetleri para gibi iki ondalıkla yazma hatası düzeltildi; hedefli test geçti.
 PDF çok satır: 200 uzun Türkçe satırda sayfa bölme ve başlık tekrarı test edildi; görsel inceleme ayrıca kaldı.
+Gider formu: alan kimlikleri form örneğine özgü yapıldı; hedefli mobil test geçti.
