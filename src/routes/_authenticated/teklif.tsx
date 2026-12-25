@@ -139,18 +139,20 @@ function OffersPage() {
       doc.text(title,18,y); y += title.length*5+4;
       const rows = readLines(row).map((line) => [
         line.description, String(line.quantity), formatPdfMoney(Number(line.unitPrice)),
+        formatPdfMoney(Math.round(Number(line.quantity) * Number(line.unitPrice) * 100) / 100),
       ]);
       rows.push(
-        [t("Ara toplam"), "", formatPdfMoney(Number(row.payload.subtotal ?? 0))],
-        [t("İndirim"), "", formatPdfMoney(Number(row.payload.discount ?? 0))],
-        [t("KDV dâhil toplam"), "", formatPdfMoney(Number(row.payload.total ?? 0))],
+        [t("Ara toplam"), "", "", formatPdfMoney(Number(row.payload.subtotal ?? 0))],
+        [t("İndirim"), "", "", formatPdfMoney(Number(row.payload.discount ?? 0))],
+        [t("KDV dâhil toplam"), "", "", formatPdfMoney(Number(row.payload.total ?? 0))],
       );
       drawPdfTable(doc, {
         x: 18, y, text: pdfText, rows, professional:true, totalRows:3,
         columns: [
-          { header: t("Açıklama"), width: 104 },
-          { header: t("Miktar"), width: 25, align: "right" },
-          { header: t("Birim fiyat / tutar"), width: 45, align: "right" },
+          { header: t("Açıklama"), width: 69 },
+          { header: t("Miktar"), width: 19, align: "right" },
+          { header: t("Birim fiyat"), width: 43, align: "right" },
+          { header: t("Tutar"), width: 43, align: "right" },
         ],
       });
       finishPdfTables(doc, pdfText);
