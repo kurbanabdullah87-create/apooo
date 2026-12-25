@@ -1597,3 +1597,74 @@ body:has(.app-dialog-backdrop) [data-radix-popper-content-wrapper] { z-index: 11
   .app-dialog-backdrop .app-dialog-panel { width: 100%; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
   .app-dialog-backdrop .app-dialog-panel > header { padding-top: 16px; }
 }
+
+.shell-mobile-tools-toggle, .shell-mobile-quick-add { display: none; }
+
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {
+  html { scroll-padding-block: 8px calc(88px + env(safe-area-inset-bottom)); }
+  .shell-header {
+    position: relative !important; top: auto !important; display: flex; flex-wrap: wrap;
+    align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left)) !important;
+  }
+  .shell-main-row { display: contents !important; }
+  .shell-main-row > a:first-child { order: 0; width: 48px; height: 48px; margin: 0; }
+  .shell-main-row > button:first-of-type { order: 1; flex: 1 1 60px; height: 48px; min-width: 0; }
+  .shell-mobile-quick-add, .shell-mobile-tools-toggle {
+    display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
+    flex: 0 0 48px; border: 1px solid var(--border); border-radius: 12px; color: var(--foreground); background: var(--card);
+  }
+  .shell-mobile-quick-add { order: 2; background: var(--primary); color: var(--primary-foreground); }
+  .shell-mobile-tools-toggle { order: 3; }
+  .shell-mobile-tools-toggle svg, .shell-mobile-quick-add svg { width: 22px; height: 22px; }
+  .shell-appearance-tools, .shell-action-tools { display: none !important; }
+  .shell-tools-open .shell-appearance-tools, .shell-tools-open .shell-action-tools {
+    display: flex !important; position: static !important; transform: none !important; translate: none !important;
+    width: 100%; max-height: none; flex-direction: row !important; flex-wrap: wrap; justify-content: flex-start; margin: 0;
+  }
+  .shell-appearance-tools { order: 4; }
+  .shell-action-tools { order: 5; }
+  .shell-profile-switch { order: 6; width: 100%; margin: 0 !important; min-height: 48px; }
+  .shell-profile-switch select { min-height: 48px; font-size: 16px; }
+  .shell-header > nav { order: 7; width: 100%; }
+  .speed-dial { display: none !important; }
+  .app-workspace { padding: 8px max(12px, env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important; }
+  .app-workspace, .app-workspace > *, .app-workspace :is(section, article, .grid, .flex) { min-width: 0; }
+  .app-workspace .grid:not(.pattern-grid):not([role="grid"]):is([class*="grid-cols-2"], [class*="grid-cols-3"], [class*="grid-cols-4"], [class*="grid-cols-5"], [class*="grid-cols-6"]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .app-workspace :is(button, input:not([type="checkbox"]):not([type="radio"]), select, textarea, [role="button"]),
+  .app-workspace a.app-button,
+  .shell-header :is(button, a), .app-dialog-backdrop :is(button, select, input:not([type="checkbox"]):not([type="radio"]), textarea),
+  [role="dialog"] :is(button, select, input:not([type="checkbox"]):not([type="radio"]), textarea) { min-height: 48px; }
+  .app-workspace :is(input, select, textarea), [role="dialog"] :is(input, select, textarea) { max-width: 100%; font-size: max(16px, 1em); }
+  .app-workspace :is(button, a, [role="button"]) { max-width: 100%; }
+  .app-workspace .pattern-grid .pattern-dot { width: 48px; height: 48px; min-height: 48px; }
+  .app-workspace :is(button, a, input, select, textarea, summary) { scroll-margin-block: 8px calc(88px + env(safe-area-inset-bottom)); }
+  .app-workspace summary { min-height: 48px; display: list-item; padding-block: 12px; }
+  .app-workspace :is(p, h1, h2, h3, td, th) { overflow-wrap: anywhere; }
+  .mobile-glass-dock { bottom: max(4px, env(safe-area-inset-bottom)) !important; padding: 4px !important; }
+  .mobile-glass-dock :is(a, button) { min-height: 52px; min-width: 0; padding: 4px 2px !important; }
+  .app-dialog-backdrop { padding-top: max(8px, env(safe-area-inset-top)) !important; }
+  .app-dialog-backdrop .app-dialog-panel { max-height: 100% !important; }
+  .app-dialog-backdrop .modal-scroll-area { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  [role="dialog"][data-state="open"]:not(.app-dialog-panel) {
+    max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  table[data-mobile-cards="true"], table[data-mobile-cards="true"] tbody,
+  table[data-mobile-cards="true"] tbody tr, table[data-mobile-cards="true"] tfoot,
+  table[data-mobile-cards="true"] tfoot tr { display: block; width: 100%; }
+  table[data-mobile-cards="true"] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :has(> table[data-mobile-cards="true"]) { min-width: 0; overflow: visible !important; }
+  table[data-mobile-cards="true"] { min-width: 0 !important; max-width: 100%; }
+  .app-workspace .flex:has(> :is(button, a, [role="button"])) { flex-wrap: wrap; }
+  table[data-mobile-cards="true"] :is(tbody, tfoot) tr {
+    margin: 8px 0; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--card);
+  }
+  table[data-mobile-cards="true"] :is(tbody, tfoot) :is(td, th) {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    width: 100%; height: auto; padding: 8px; text-align: start; white-space: normal;
+  }
+  table[data-mobile-cards="true"] td::before { content: attr(data-mobile-label); color: var(--muted-foreground); font-weight: 500; flex: 0 0 35%; }
+  table[data-mobile-cards="true"] td :is(button, a) { min-height: 48px; }
+}
