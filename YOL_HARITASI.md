@@ -1,9 +1,11 @@
 # Yevmiyelerim geliştirme dalı
-1. Ortak tasarım → src/styles.css ve src/components/ui
-2. Kabuk → src/components/app/AppShell.tsx ve src/lib/native/androidBridge.ts
-3. Panel, işler, cari, yevmiye, teklif → src/routes/_authenticated
-4. Toplu yevmiye → src/lib/bulk-payroll.ts
-5. Excel → src/lib/report-xlsx.ts, ortak rapor → src/lib/report-template.ts
-6. Ölçüm → toplu yevmiye, 60 kişi × 31 gün, 8000 mevcut satır, 5 tekrar
-7. Oturum → src/integrations/supabase, izinler → android/app/src/main
-8. Ekran doğrulaması → e2e/responsive-routes.spec.ts
+1. Ortak tasarım → src/styles.css ve src/components/ui → ortak kontrol/kart/pencere değişkenleri eklendi.
+2. Kabuk → src/components/app/AppShell.tsx ve src/components/app/QuickAdd.tsx → mevcut mobil/masaüstü kabuk korundu, hızlı ekle kapanışı düzeltildi.
+3. Panel, işler, cari, yevmiye, teklif → src/routes/_authenticated → 320 px panel para düğmesi düzeltildi; rota taşma kontrolü geçti; diğer ekranların ayrıntılı kullanılabilirlik denetimi kaldı.
+4. Özellikler → src/lib/bulk-payroll.ts → mevcut toplu yevmiye eşlemesi hızlandırıldı; diğer özelliklerin uçtan uca doğrulaması kaldı.
+5. Raporlar → src/lib/report-template.ts, src/lib/report-xlsx.ts → karışık para birimi toplamları engellendi; diğer tüm PDF/Excel çıktılarının görsel denetimi kaldı.
+6. Hız → src/lib/bulk-payroll.ts, src/router.tsx, vite.config.ts → 60 kişi × 31 gün, 8000 satır, 5 tekrar: 851 ms → 10 ms; rota ön yükleme ve kod bölme zaten açık. Diğer rota süreleri ölçülmedi.
+7. Güvenlik → vercel.json, src/integrations/supabase, android/app/src/main → kullanılmayan web ödeme izni kapandı, npm audit 0; iki ayrı test hesabıyla canlı RLS doğrulaması kaldı.
+8. Kontrol → e2e/responsive-routes.spec.ts → Chromium/WebKit 320/390/430/1440 px, panel/işler/cari/yevmiye/teklif yatay taşma kontrolü geçti; önce/sonra panel görselleri TEMP altında.
+Son kontrol: tsc, lint, 248 test, build ve preflight geçti. Build sırasında veritabanı URL ortamdan kaldırıldı.
+Canlı yayın yapılmadı; ana çalışma ağacına dokunulmadı.
