@@ -24,4 +24,7 @@ PDF tablo: tam sayı adetleri para gibi iki ondalıkla yazma hatası düzeltildi
 PDF çok satır: 200 uzun Türkçe satırda sayfa bölme ve başlık tekrarı test edildi; görsel inceleme ayrıca kaldı.
 Gider formu: alan kimlikleri form örneğine özgü yapıldı; hedefli mobil test geçti.
 Tahsilat: KDV ve ödeme şekli seçimlerinin erişilebilir durumları eklendi; hedefli test geçti.
+Son kontrol: tsc, lint, 252 test, build ve preflight geçti. Build sırasında veritabanı geçişi kapalıydı.
+Chromium ve WebKit rota kontrolü 320/390/430/1440 px geçti; panel görüntüleri TEMP altında.
+Teklif PDF: birim fiyat ve satır toplamı ayrıldı; offers testi geçti.
 Teklif PDF: birim fiyat ile satır toplamı ayrıldı; teklif hesap testi geçti.
