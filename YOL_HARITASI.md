@@ -15,3 +15,4 @@ Rapor güvenliği: para birimi eksik tutarların toplamı da bastırıldı; ilgi
 Güvenlik denetimi: tam npm audit 0 açık; SW yalnız sürümlü statik varlıkları ve offline sayfasını önbellekliyor; canlı RLS testi bekliyor.
 Canlı RLS: kullanıcı iki test hesabıyla doğrulamayı şimdilik erteledi; sonuç doğrulanmadı.
 Ek ekranlar: banka, randevu, ayarlar, rapor ve stok 320 px yatay taşma testi geçti; düğme erişimi ayrıca doğrulanmadı.
+Yeni iş: 320×400 pencerede Kaydet erişimi hedefli Playwright testiyle doğrulandı.
