@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build --ignore-scripts",
   "outputDirectory": ".native-dist",
   "redirects": [
     { "source": "/gizlilik-politikasi", "destination": "/gizlilik", "statusCode": 301 },

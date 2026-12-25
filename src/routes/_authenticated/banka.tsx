@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate, todayISO } from "@/lib/finance";
 import { pageHead, useRecords } from "@/lib/work";
+import { moneyEvents } from "@/lib/money-events";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { APP_NAME } from "@/config/app";
 import { preparePdfText } from "@/lib/pdf-font";
@@ -65,6 +66,15 @@ function CashFlow() {
   const transactions = useTransactions();
   const expenses = useExpenses();
   const jobs = useRecords("job", vault.unlocked);
+  const offers = useRecords("offer", vault.unlocked);
+  const payroll = useRecords("payroll", vault.unlocked);
+  const advances = useRecords("advance", vault.unlocked);
+  const wages = useRecords("payment", vault.unlocked);
+  const stock = useRecords("stock_movement", vault.unlocked);
+  const events = useMemo(() => moneyEvents(transactions.data ?? [], expenses.data ?? [], [
+    ...(jobs.data ?? []), ...(offers.data ?? []), ...(payroll.data ?? []),
+    ...(advances.data ?? []), ...(wages.data ?? []), ...(stock.data ?? []),
+  ]), [transactions.data, expenses.data, jobs.data, offers.data, payroll.data, advances.data, wages.data, stock.data]);
   const [unlockPassword, setUnlockPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -239,6 +249,20 @@ function CashFlow() {
   if (!vault.unlocked) return <section className="animate-screen mx-auto max-w-lg space-y-4 rounded-[1rem] border border-[color:var(--app-card-outline)] bg-card p-6 shadow-[var(--app-card-shadow)]"><div className={`grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary ${unlockFailed ? "animate-lock-shake" : ""}`}><LockKeyhole className="size-7"/></div><h1 className="text-xl font-semibold">Kasa kilitli</h1><p className="text-sm text-muted-foreground">Bu kasa yalnızca bu cihazda saklanır ve isteğe bağlı parolayla korunur.</p>{isNativeSecurityCompromised() && <p role="alert" className="text-sm text-amber-700">Cihaz güvenliği zayıf olabilir; kasayı açmadan önce cihazınızı kontrol edin.</p>}<form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void vault.unlock(unlockPassword).then(() => setUnlockPassword("")).catch((error: unknown) => { setUnlockFailed(true); window.setTimeout(() => setUnlockFailed(false), 450); toast.error(error instanceof Error ? error.message : "Kasa açılamadı."); }); }}><Label htmlFor="kasa-unlock">Kasa parolası</Label><Input id="kasa-unlock" type="password" autoComplete="current-password" value={unlockPassword} onChange={(event) => setUnlockPassword(event.target.value)}/><Button className="min-h-12 w-full" disabled={vault.busy}>Kasayı aç</Button></form><p className="text-xs text-destructive">Parola unutulursa kurtarma mümkün değildir; sıfırlama, cihazdaki kasa verilerini siler.</p><Button type="button" variant="ghost" className="min-h-12" onClick={() => { if (window.confirm("Kasa parolasını sıfırlamak mevcut kasa hesaplarını ve hareketlerini bu cihazdan kalıcı olarak siler. Devam edilsin mi?")) void vault.erase().then(() => vault.create("")).then(() => toast.success("Boş kasa oluşturuldu.")); }}>Parolayı unuttum · Kasayı sil ve sıfırla</Button></section>;
 
   return <main className="animate-screen mx-auto max-w-5xl space-y-5 pb-8">
+    <section className="space-y-3 rounded-2xl border bg-card p-4">
+      <div>
+        <h2 className="font-semibold">Tüm parasal kayıtlar</h2>
+        <p className="text-sm text-muted-foreground">İş, teklif, cari, gider, yevmiye ve stok kayıtları. Hak ediş ve değerler kasa bakiyesine eklenmez.</p>
+      </div>
+      {events.length ? <div className="divide-y">{events.map(event =>
+        <div key={event.key} className="flex flex-wrap items-center justify-between gap-2 py-3">
+          <div className="min-w-0">
+            <p className="break-words font-medium">{event.source} · {event.description}</p>
+            <p className="text-xs text-muted-foreground">{event.date} · {event.effect === "cash" ? "Para hareketi" : "Kayıt değeri"}</p>
+          </div>
+          <span className="font-semibold tabular-nums">{event.currency ? formatPdfMoney(event.amount, event.currency) : new Intl.NumberFormat("tr-TR").format(event.amount) + " · Para birimi belirtilmemiş"}</span>
+        </div>)}</div> : <p className="text-sm text-muted-foreground">Parasal kayıt bulunamadı.</p>}
+    </section>
     <header className="space-y-2"><p className="text-sm font-semibold text-primary">Kişisel kasa ve gider takibi</p><h1 className="flex items-center gap-2 text-2xl font-bold">Kasa &amp; Para Akışı<span key={vault.unlocked ? "open" : "closed"} className="animate-lock-state rounded-lg bg-primary/10 p-2 text-primary" aria-label={vault.unlocked ? "Kasa açık" : "Kasa kapalı"}>{vault.unlocked ? <Unlock className="size-5"/> : <LockKeyhole className="size-5"/>}</span></h1><p className="rounded-xl border bg-card px-4 py-3 text-sm">Bankacılık hizmeti sunmaz, finansal tavsiye vermez. Kasa ve iç hesaplar bu cihazda şifreli saklanır.</p></header>
     <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Kasa özeti">
       <Summary label="Toplam giriş" amount={incoming} currency={currency} color="text-emerald-700 dark:text-emerald-300"/>
