@@ -15,6 +15,7 @@ import { useExpenses, useTransactions } from "@/lib/data";
 import { pageHead, useRecords, useSaveRecord } from "@/lib/work";
 import { useLanguage } from "@/lib/language";
 import { toast } from "sonner";
+import { SavingsGoals } from "@/components/app/SavingsGoals";
 
 export const Route = createFileRoute("/_authenticated/saglik")({
   head: () =>
@@ -137,6 +138,7 @@ function FinancialHealthPage() {
           {t("90 günlük kayıtlarından hesaplanan, açıklanabilir bir özet.")}
         </p>
       </header>
+      <SavingsGoals />
       {transactions.isLoading || expenses.isLoading || settings.isLoading ? (
         <div
           className="h-48 animate-pulse rounded-3xl bg-muted"
