@@ -88,11 +88,34 @@ function AuthPage() {
   const [resetEmailSent, setResetEmailSent] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
+  const captchaRef = useRef<HTMLDivElement>(null);
+  const [appleAvailable, setAppleAvailable] = useState<boolean | null>(null);
+  useEffect(() => {
+    const url = import.meta.env.VITE_SUPABASE_URL;
+    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key || Capacitor.isNativePlatform()) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    void fetch(`${url}/auth/v1/settings`, { headers: { apikey: key }, signal: controller.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((settings: { external?: { apple?: boolean } } | null) => {
+        if (!controller.signal.aborted) setAppleAvailable(settings?.external?.apple === true);
+      })
+      .catch(() => { if (!controller.signal.aborted) setAppleAvailable(false); })
+      .finally(() => window.clearTimeout(timeout));
+    return () => { controller.abort(); window.clearTimeout(timeout); };
+  }, []);
   const captchaOnWeb = !Capacitor.isNativePlatform() &&
     !["localhost", "127.0.0.1", "::1"].includes(window.location.hostname) &&
     Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim());
   const resetCaptcha = () => { setCaptchaToken(""); setCaptchaReset((value) => value + 1); };
   const captchaOptions = captchaToken ? { captchaToken } : {};
+  const ensureCaptcha = () => {
+    if (!captchaOnWeb || captchaToken) return true;
+    captchaRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    toast.error("Önce güvenlik doğrulamasını tamamla.");
+    return false;
+  };
   useEffect(() => {
     const input = passwordInputRef.current;
     if (!input) return;
@@ -173,7 +196,7 @@ function AuthPage() {
     }
     if (resetMode) {
       if (!/^\S+@\S+\.\S+$/.test(address)) { toast.error("E-posta adresini kontrol et."); return; }
-      if (captchaOnWeb && !captchaToken) { toast.error("Güvenlik doğrulamasını tamamla."); return; }
+      if (!ensureCaptcha()) return;
       setBusy(true);
       try {
         // Keep the callback on the exact origin where PKCE started; storage is origin-scoped.
@@ -203,7 +226,7 @@ function AuthPage() {
       if (!password) { toast.error("Şifreni girin."); return; }
     }
 
-    if (captchaOnWeb && !captchaToken) { toast.error("Güvenlik doğrulamasını tamamla."); return; }
+    if (!ensureCaptcha()) return;
     const submittedPassword = password;
     setPassword("");
     setPasswordVisibility(false);
@@ -355,8 +378,9 @@ function AuthPage() {
 
                 {!resetMode && <div className={`grid grid-cols-1 gap-2.5 ${Capacitor.isNativePlatform() ? "" : "sm:grid-cols-2"}`}>
                   <Button type="button" variant="outline" className="h-12 w-full min-w-0 rounded-xl border-white/10 bg-white/[0.045] text-[13px] leading-tight transition hover:border-white/20 hover:bg-white/[0.08] sm:text-sm" onClick={() => void continueWith("google")} disabled={busy}><GoogleMark/><span>Google ile devam et</span></Button>
-                  {!Capacitor.isNativePlatform() && <Button type="button" variant="outline" className="h-12 w-full min-w-0 rounded-xl border-white/10 bg-white/[0.045] text-[13px] leading-tight transition hover:border-white/20 hover:bg-white/[0.08] sm:text-sm" onClick={() => void continueWith("apple")} disabled={busy}><AppleMark/><span>Apple ile devam et</span></Button>}
+                  {!Capacitor.isNativePlatform() && appleAvailable === true && <Button type="button" variant="outline" className="h-12 w-full min-w-0 rounded-xl border-white/10 bg-white/[0.045] text-[13px] leading-tight transition hover:border-white/20 hover:bg-white/[0.08] sm:text-sm" onClick={() => void continueWith("apple")} disabled={busy}><AppleMark/><span>Apple ile devam et</span></Button>}
                 </div>}
+                {!resetMode && appleAvailable === false && <p className="mt-2 text-xs text-muted-foreground">Apple ile giriş şu anda etkin değil. Google veya e-posta ile devam edebilirsin.</p>}
                 {!resetMode && <div className="my-6 flex items-center gap-3"><span className="h-px flex-1 bg-white/10"/><span className="text-[11px] font-medium text-muted-foreground">veya e-posta ile</span><span className="h-px flex-1 bg-white/10"/></div>}
 
                 <form onSubmit={(event) => void submit(event)} className="space-y-4">
@@ -369,7 +393,7 @@ function AuthPage() {
                   {!resetMode && mode === "login" && !legacy && <button type="button" onClick={() => setResetMode(true)} className="-mt-1 text-left text-xs font-medium text-primary hover:underline">{t("Şifremi unuttum")}</button>}
                   {!resetMode && mode === "signup" && <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs leading-relaxed"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={acceptedPrivacy} onChange={(event) => setAcceptedPrivacy(event.target.checked)} required/><span><Link to="/gizlilik" className="font-semibold text-primary underline">KVKK aydınlatma metnini</Link> okudum; gerekli veri işleme hakkında bilgilendirildim.</span></label><label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required/><span><Link to="/kullanim-sartlari" className="font-semibold text-primary underline">Kullanım şartlarını</Link> kabul ediyorum.</span></label></div>}
                   {!resetMode && <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 text-sm transition-colors ${remember ? "border-primary/30 bg-primary/[0.07]" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.045]"}`}><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)}/><span className="min-w-0 flex-1 font-medium">{t("Beni hatırla")}</span></label>}
-                  {captchaOnWeb && <TurnstileCaptcha onToken={setCaptchaToken} resetKey={captchaReset}/>}
+                  {captchaOnWeb && <div ref={captchaRef} className="space-y-2"><p className="text-xs text-muted-foreground">Güvenlik doğrulamasını tamamla.</p><TurnstileCaptcha onToken={setCaptchaToken} resetKey={captchaReset}/></div>}
                   <Button type="submit" className="min-h-11 w-full bg-primary text-base font-semibold text-primary-foreground transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || loginCooldown > 0}>{busy ? <Loader2 className="animate-spin"/> : <>{t(resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? loginCooldown > 0 ? `Tekrar dene (${loginCooldown} sn)` : "Giriş yap" : "Hesap oluştur")}<ArrowRight/></>}</Button>
                 </form>
                 {!resetMode && <div className="mt-4"><InstallButton/></div>}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 
 declare global {
@@ -10,6 +10,7 @@ declare global {
         "expired-callback": () => void;
         "error-callback": () => void;
         theme?: "auto" | "light" | "dark";
+        size?: "normal" | "compact" | "flexible";
       }) => string;
       remove: (widgetId: string) => void;
     };
@@ -25,7 +26,7 @@ function loadTurnstile(): Promise<void> {
     const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
     const script = existing ?? document.createElement("script");
     const onLoad = () => window.turnstile ? resolve(undefined) : reject(new Error("Turnstile did not initialize"));
-    const onError = () => reject(new Error("Turnstile script could not load"));
+    const onError = () => { script.remove(); reject(new Error("Turnstile script could not load")); };
     script.addEventListener("load", onLoad, { once: true });
     script.addEventListener("error", onError, { once: true });
     if (!existing) {
@@ -44,6 +45,8 @@ function loadTurnstile(): Promise<void> {
 
 export function TurnstileCaptcha({ onToken, resetKey }: { onToken: (token: string) => void; resetKey: number }) {
   const container = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim();
   const nativePlatform = Capacitor.isNativePlatform();
   const localOrigin = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
@@ -52,23 +55,31 @@ export function TurnstileCaptcha({ onToken, resetKey }: { onToken: (token: strin
     if (!siteKey || nativePlatform || localOrigin || !container.current) return;
     let disposed = false;
     let widgetId: string | undefined;
+    setFailed(false);
     void loadTurnstile().then(() => {
       if (disposed || !container.current || !window.turnstile) return;
       widgetId = window.turnstile.render(container.current, {
         sitekey: siteKey,
         theme: "auto",
+        size: container.current.getBoundingClientRect().width < 320 ? "compact" : "flexible",
         callback: (token) => onToken(token),
         "expired-callback": () => onToken(""),
-        "error-callback": () => onToken(""),
+        "error-callback": () => { onToken(""); if (!disposed) setFailed(true); },
       });
-    }).catch(() => onToken(""));
+    }).catch(() => { if (!disposed) { onToken(""); setFailed(true); } });
     return () => {
       disposed = true;
       onToken("");
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
     };
-  }, [siteKey, nativePlatform, localOrigin, resetKey, onToken]);
+  }, [siteKey, nativePlatform, localOrigin, resetKey, retry, onToken]);
 
   if (!siteKey || nativePlatform || localOrigin) return null;
-  return <div className="min-h-[66px]" aria-label="Güvenlik doğrulaması" ref={container} />;
+  return <div>
+    <div className="min-h-[66px]" aria-label="Güvenlik doğrulaması" ref={container} />
+    {failed && <div role="alert" className="mt-2 text-sm text-muted-foreground">
+      Güvenlik doğrulaması yüklenemedi.
+      <button type="button" className="ml-2 font-semibold text-primary underline" onClick={() => setRetry((value) => value + 1)}>Yeniden dene</button>
+    </div>}
+  </div>;
 }
