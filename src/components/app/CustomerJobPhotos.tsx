@@ -31,7 +31,7 @@ export function CustomerJobPhotos({ jobs }: { jobs: { id: string; payload: Paylo
       return url ? <a key={photo.path} href={url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border">
         <img src={url} loading="lazy" alt={photo.title + " · " + photo.label} className="aspect-video w-full object-cover"/>
         <span className="block truncate p-2 text-xs">{photo.title} · {photo.label}</span>
-      </a> : null;
+      </a> : query.isSuccess ? <p key={photo.path} className="rounded-xl border p-3 text-xs text-muted-foreground">{photo.title} · fotoğraf açılamadı</p> : null;
     })}</div>
     {photos.length > 12 && <div className="mt-2 flex items-center gap-3 text-sm"><button type="button" disabled={!page} onClick={() => setPage(page - 1)}>Önceki</button><span>{page + 1} / {Math.ceil(photos.length / 12)}</span><button type="button" disabled={(page + 1) * 12 >= photos.length} onClick={() => setPage(page + 1)}>Sonraki</button></div>}
   </details>;

@@ -34,6 +34,7 @@ describe("internal navigation", () => {
     const external = new Map<string, RegExp>([
       ["components/app/MessageSheet.tsx", /^smsLink\(/],
       ["components/app/RouteButtons.tsx", /^(?:google|yandex)\}/],
+      ["components/app/CustomerJobPhotos.tsx", /^url\}/], // Signed storage image URL.
       ["routes/_authenticated/giderler.tsx", /^url\}/],
       ["routes/_authenticated/ayarlar.tsx", /^href\}/], // Static in-page fragments.
     ]);

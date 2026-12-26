@@ -25,8 +25,8 @@ const fieldNumber = (value: string) => { const parsed = Number(value.replace(","
 function JobCalculator() {
   const me = useMe();
   const saveTemplate = useSaveRecord("job_template");
-  const jobs = useRecords("job");
   const [name, setName] = useState("");
+  const jobs = useRecords("job", name.trim().length >= 3);
   const [materials, setMaterials] = useState("0");
   const [hours, setHours] = useState("1");
   const [hourly, setHourly] = useState("0");

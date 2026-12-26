@@ -27,6 +27,19 @@ describe("getAuthenticatedUserWithin", () => {
     expect(auth.getUser).not.toHaveBeenCalled();
   });
 
+  it.each([0, 408, 429, 503])("geçici Auth hatasında (%s) oturumu korur", async (status) => {
+    const user = { id: "user-transient" };
+    auth.getSession.mockResolvedValue({ data: { session: { user } } });
+    auth.getUser.mockResolvedValue({ data: { user: null }, error: { status } });
+    await expect(getAuthenticatedUserWithin()).resolves.toEqual(user);
+  });
+
+  it("geçersiz oturumu reddeder", async () => {
+    auth.getSession.mockResolvedValue({ data: { session: { user: { id: "invalid-user" } } } });
+    auth.getUser.mockResolvedValue({ data: { user: null }, error: { status: 401 } });
+    await expect(getAuthenticatedUserWithin()).resolves.toBeNull();
+  });
+
   it("getSession zaman aşımında 4 saniye daha bekler ve yerel kullanıcıyı kullanır", async () => {
     vi.useFakeTimers();
     const user = { id: "offline-user", email: "offline@example.com" };

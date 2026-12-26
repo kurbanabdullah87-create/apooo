@@ -20,8 +20,8 @@ test("a survey accepts a single response", async ({ page }) => {
       },
     }),
   );
-  await page.route("**/rest/v1/rpc/workshop_rate", (route) => {
-    expect(route.request().postDataJSON()).toEqual({ link: token, stars: 4 });
+  await page.route("**/rest/v1/rpc/workshop_feedback", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ link: token, stars: 4, message: "" });
     accepted = true;
     return route.fulfill({ json: true });
   });

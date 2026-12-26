@@ -101,7 +101,7 @@ function SearchResults({ query, recent, onRecent, onClose, onPick }: { query: st
       } catch (error) {
         if (!controller.signal.aborted) { console.error("Global search failed", error); setResults(EMPTY); setFailed(true); }
       } finally { if (!controller.signal.aborted) setLoading(false); }
-    }, 220);
+    }, 300);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [term, rawTerm, category, profile.isUsta, profile.loading, profile.activeProfileId]);
   const go = (path: string) => { onClose(); navigateApp(path); };
@@ -114,7 +114,7 @@ function SearchResults({ query, recent, onRecent, onClose, onPick }: { query: st
     {!results.customers.length && !results.transactions.length && !results.expenses.length && !results.jobs.length && !results.equipment.length && !results.offers.length && <div className="px-3 py-5 text-center"><p className="text-sm text-muted-foreground">{loading ? "Aranıyor…" : "Sonuç yok"}</p>{!loading && <button type="button" onClick={() => { onClose(); window.dispatchEvent(new Event("saha-open-quick-add")); }} className="mt-3 rounded-xl border border-primary/30 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5">Yeni kayıt oluştur</button>}</div>}
     {section("Müşteriler", results.customers.map((c) => button(c.id, <><SearchHighlight text={c.name} term={term} /><span className="ml-auto text-xs text-muted-foreground">{c.phone}</span></>, () => { onClose(); onPick(c.id); })))}
     {section("Teklifler", results.offers.map((r) => button(r.id, <SearchHighlight text={String(r.payload.title ?? "Teklif")} term={term} />, () => go("/teklif"))))}
-    {section("İşler", results.jobs.map((r) => button(r.id, <SearchHighlight text={String(r.payload.title ?? "İş")} term={term} />, () => go("/isler"))))}
+    {section("İşler", results.jobs.map((r) => button(r.id, <SearchHighlight text={String(r.payload.title ?? "İş")} term={term} />, () => go("/isler?job=" + encodeURIComponent(r.id)))))}
     {section("Ekipman", results.equipment.map((r) => button(r.id, <SearchHighlight text={String(r.payload.name ?? "Ekipman")} term={term} />, () => go("/ekipman"))))}
     {section("İşlemler", results.transactions.map((r) => button(r.id, <><SearchHighlight text={r.description || (r.kind === "debt" ? "Borç" : "Tahsilat")} term={term} /><span className="num ml-auto">{formatTL(r.amount)}</span></>, () => r.customer_id ? (onClose(), onPick(r.customer_id)) : go("/borc"))))}
     {section("Giderler", results.expenses.map((r) => button(r.id, <><SearchHighlight text={r.description || formatDate(r.occurred_on)} term={term} /><span className="num ml-auto">{formatTL(r.amount)}</span></>, () => go("/giderler"))))}

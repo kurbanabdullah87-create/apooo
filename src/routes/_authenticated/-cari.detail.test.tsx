@@ -30,6 +30,7 @@ vi.mock("@/hooks/use-me", () => ({ useMe: () => ({ data: { canUseFeature: () => 
 vi.mock("@/components/app/forms/CustomerForm", () => ({ CustomerForm: ({ open }: { open: boolean }) => open ? <div role="dialog" aria-label="Müşteri düzenleme"/> : null }));
 vi.mock("@/components/app/forms/TransactionForm", () => ({ TransactionForm: ({ open, defaultKind }: { open: boolean; defaultKind: string }) => open ? <div role="dialog" aria-label={`${defaultKind} formu`}/> : null }));
 vi.mock("@/components/app/MessageSheet", () => ({ MessageSheet: ({ open }: { open: boolean }) => open ? <div role="dialog" aria-label="Mesaj formu"/> : null }));
+vi.mock("@/components/app/CustomerJobPhotos", () => ({ CustomerJobPhotos: () => null }));
 vi.mock("@/lib/receipt", () => ({ buildReceipt: vi.fn(), shareOrDownload: vi.fn() }));
 
 import { CustomerDetail } from "./cari.$id";
@@ -55,7 +56,7 @@ describe("Cari müşteri detayındaki temel işlemler", () => {
   it("iş geçmişi düğmesi ve müşteri silme geri alınıp izlenebilir işlemi tetikler", () => {
     render(<CustomerDetail/>);
     fireEvent.click(screen.getByRole("button", { name: /Musluk tamiri/ }));
-    expect(state.navigate).toHaveBeenCalledWith({ to: "/isler" });
+    expect(state.navigate).toHaveBeenCalledWith({ to: "/isler", search: { job: "job-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Müşteriyi sil" }));
     expect(state.removeCustomer).toHaveBeenCalledWith("customer-1", "Deneme Müşteri için silme işlemi başlatıldı.");
     expect(state.navigate).toHaveBeenLastCalledWith({ to: "/cari" });

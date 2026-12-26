@@ -10,7 +10,7 @@ for(const engine of [chromium,webkit]){
         await mockLocalSession(page);
         for(const route of ["panel","isler","cari","yevmiye","teklif"]){
           await page.goto(process.env.BASE_URL+"/"+route);
-          await expect(page.locator("main.app-workspace")).toBeVisible({timeout:30000});
+          await expect(page.locator("main.app-workspace"), {message: `${width}px /${route}`}).toBeVisible({timeout:30000});
           await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
           if(route==="panel") await page.screenshot({path:process.env.TEMP+"/yev-road-"+process.env.VIEW_PHASE+"-"+engine.name()+"-"+width+".png",animations:"disabled"});
         }

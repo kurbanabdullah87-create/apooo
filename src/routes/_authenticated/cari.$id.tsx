@@ -301,10 +301,10 @@ export function CustomerDetail() {
           <div className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Tahsilat sayısı</p><p className="num text-lg font-semibold">{rows.filter(row => row.kind === "payment").length}</p></div>
         </div>
         {customerJobs.length > 0 && <details open><summary className="cursor-pointer py-2 text-sm font-semibold">İş geçmişi</summary>
-          <div className="divide-y">{customerJobs.map(job => <div key={job.id} className="flex min-h-14 items-center gap-3 py-2 text-sm">
+          <div className="divide-y">{customerJobs.map(job => <button type="button" key={job.id} onClick={() => void navigate({ to: "/isler", search: { job: job.id } })} className="flex min-h-14 w-full items-center gap-3 py-2 text-left text-sm hover:bg-secondary/40">
             <span className="min-w-0 flex-1"><span className="block break-words font-medium">{String(job.payload.title ?? job.payload.workplace_name ?? "İş kaydı")}</span><span className="block text-xs text-muted-foreground">{formatDate(String(job.payload.date ?? job.created_at))} · {String(job.payload.status ?? "Bekliyor")}</span></span>
             <span className="num font-semibold">{formatTL(Number(job.payload.price ?? 0))}</span>
-          </div>)}</div>
+          </button>)}</div>
           <Button variant="ghost" size="sm" onClick={() => void navigate({ to: "/isler" })}>İşler ekranını aç</Button>
         </details>}
         <CustomerJobPhotos jobs={customerJobs}/>

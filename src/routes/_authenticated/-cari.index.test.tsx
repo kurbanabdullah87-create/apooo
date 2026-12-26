@@ -22,6 +22,7 @@ vi.mock("@/components/ui/debounced-search-input", () => ({
   DebouncedSearchInput: () => <input aria-label="Müşteri ara" />,
 }));
 vi.mock("@/components/app/SwipeRow", () => ({ SwipeRow: ({ children }: { children: ReactNode }) => <>{children}</> }));
+vi.mock("@/components/app/OperationsToolkit", () => ({ OperationsToolkit: () => null }));
 
 import { CariList } from "./cari.index";
 

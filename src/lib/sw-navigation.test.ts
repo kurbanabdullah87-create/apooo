@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 function navigation(fetcher: typeof fetch) {
   const listeners: Record<string, (event: unknown) => void> = {};
   runInNewContext(readFileSync("public/sw.js", "utf8"), {
-    self: { location: { origin: "https://example.test" }, addEventListener: (name: string, fn: (event: unknown) => void) => { listeners[name] = fn; } },
-    fetch: fetcher, URL, Response, AbortController, setTimeout, clearTimeout,
+    self: { location: { origin: "https://example.test" }, navigator: { userAgent: "test", onLine: false }, addEventListener: (name: string, fn: (event: unknown) => void) => { listeners[name] = fn; } },
+    fetch: fetcher, URL, Response, Headers, AbortController, setTimeout, clearTimeout,
     caches: { open: async () => ({ match: async () => undefined }) },
   });
   let result: Promise<Response> | undefined;

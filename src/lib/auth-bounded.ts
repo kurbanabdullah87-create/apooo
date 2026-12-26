@@ -102,7 +102,11 @@ export async function getAuthenticatedUserWithin(timeoutMs = 2_500) {
   // and database RLS, so this is a navigation fallback rather than authority.
   const verified = await settleWithin(verifyUser(sessionUser.id), timeoutMs);
   if (!verified.settled) return sessionUser;
-  if (verified.value.error) return null;
+  if (verified.value.error) {
+    const status = verified.value.error.status;
+    if (!status || status === 408 || status === 429 || status >= 500) return sessionUser;
+    return null;
+  }
   const user = verified.value.data.user;
   if (user?.id === sessionUser.id) rememberVerification(user.id);
   return user ?? null;

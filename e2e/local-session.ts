@@ -23,7 +23,7 @@ export async function mockLocalSession(page: Page) {
       }
       return route.abort();
     }
-    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS" };
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,apikey,x-client-info,content-type,accept,accept-profile,content-profile,prefer,range", "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS" };
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (target.pathname === "/auth/v1/user") return route.fulfill({ json: user, headers });
     if (target.pathname.startsWith("/auth/")) return route.fulfill({ status: 400, json: { message: "Mock auth only" }, headers });
