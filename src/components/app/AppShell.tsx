@@ -187,6 +187,21 @@ export function AppShell() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const shellHeaderRef = useRef<HTMLElement>(null);
+  useEffect(() => { setMobileToolsOpen(false); }, [path]);
+  useEffect(() => {
+    if (!mobileToolsOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !shellHeaderRef.current?.contains(event.target)) setMobileToolsOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileToolsOpen(false); };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileToolsOpen]);
   useMobileTableLabels();
   const [longPressedPath, setLongPressedPath] = useState<string | null>(null);
   const startY = useRef<number | null>(null);
@@ -498,7 +513,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      <header className={cn("shell-header relative sticky top-0 z-40 pointer-events-auto border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] transition-[border-color,box-shadow] duration-[180ms]", mobileToolsOpen && "shell-tools-open", isScrolled ? "border-border/85 shadow-md" : "border-border/30 shadow-none")}>
+      <header ref={shellHeaderRef} className={cn("shell-header relative sticky top-0 z-40 pointer-events-auto border-b bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] transition-[border-color,box-shadow] duration-[180ms]", mobileToolsOpen && "shell-tools-open", isScrolled ? "border-border/85 shadow-md" : "border-border/30 shadow-none")}>
         <div className="shell-appearance-tools mb-2 flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => { const root = document.documentElement; const themes = ["atolye", "atolye-acik", "obsidian", "emerald", "soft-light"]; const next = themes[(themes.indexOf(root.dataset.appTheme ?? "") + 1) % themes.length] ?? "atolye"; root.dataset.appTheme = next; root.dataset.appMode = next === "soft-light" || next === "atolye-acik" ? "light" : "dark"; root.classList.toggle("dark", root.dataset.appMode === "dark"); localStorage.setItem("app_theme", next); }}><Palette className="size-3.5"/>Tema</Button>
           <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-[11px]" aria-label={`Hareket modu: ${motionMode === "full" ? "Tam" : motionMode === "subtle" ? "Sade" : "Kapalı"}`} aria-pressed={motionMode !== "off"} onClick={() => { const next: Record<MotionMode, MotionMode> = { full: "subtle", subtle: "off", off: "full" }; const mode = next[motionMode]; setMotion(mode); haptic.light(); toast.success(`Hareket: ${mode === "full" ? "Tam" : mode === "subtle" ? "Sade" : "Kapalı"}`); }}>
@@ -613,9 +628,10 @@ export function AppShell() {
             {without("RouteOutlet") || minimalShell ? <p>Panel içeriği geçici olarak devre dışı.</p> : <StableRouteOutlet />}
           </div>
         )}
+        {showScrollTop && <Button type="button" variant="outline" onClick={() => window.scrollTo({ top: 0, behavior: "auto" })} className="mx-auto mt-4 flex lg:hidden"><ArrowUp className="size-4"/>{t("Yukarı çık")}</Button>}
       </main>
 
-      {showScrollTop && <Button type="button" variant="secondary" size="icon" aria-label={t("Yukarı çık")} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} className="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] right-4 z-30 size-11 rounded-full border bg-background/90 transition duration-200 hover:-translate-y-0.5"><ArrowUp className="size-4"/></Button>}
+      {showScrollTop && <Button type="button" variant="secondary" size="icon" aria-label={t("Yukarı çık")} onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} className="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] right-4 z-30 hidden size-11 rounded-full border bg-background/90 transition duration-200 hover:-translate-y-0.5 lg:inline-flex"><ArrowUp className="size-4"/></Button>}
 
       {isUsta && mobileQuickAdd && path !== "/ayarlar" && <div className="speed-dial fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 lg:bottom-5">
         <Button aria-label="Hızlı ekle" aria-haspopup="dialog" aria-expanded={addOpen} onClick={() => { haptic.light(); setQuickAddKind(null); setAddOpen(true); }} className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground">

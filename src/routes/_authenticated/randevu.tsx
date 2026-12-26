@@ -69,13 +69,6 @@ function Appointments() {
   const [routeOrder, setRouteOrder] = useState<string[]>([]);
   const [contactsSupported, setContactsSupported] = useState(false);
 
-  // Sayfa ilk açılınca bildirim izni iste (default ise)
-  useEffect(() => {
-    if (notifySupported() && Notification.permission === "default") {
-      void askNotifyPermission().then(setPerm);
-    }
-  }, []);
-
   useEffect(() => {
     setContactsSupported(typeof navigator !== "undefined" && "contacts" in navigator);
   }, []);

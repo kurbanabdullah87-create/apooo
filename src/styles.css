@@ -1213,7 +1213,7 @@ html[data-motion="full"] body[data-route] main > :nth-child(6) { animation-delay
 .location-pin-bounce { animation: location-pin-bounce 480ms ease-in-out infinite; }
 .location-radar { position: absolute; inset: -5px; border: 1.5px solid color-mix(in oklch, var(--primary) 70%, transparent); border-radius: 50%; animation: location-radar 650ms ease-out both; }
 @keyframes location-radar { from { opacity: .75; transform: scale(.35); } to { opacity: 0; transform: scale(1.8); } }
-.toaster [data-sonner-toast] { position: relative; overflow: hidden; animation: toast-enter-spring 260ms cubic-bezier(.22,1.15,.36,1) both; }
+.toaster [data-sonner-toast] { position: absolute; overflow: hidden; animation: toast-enter-spring 260ms cubic-bezier(.22,1.15,.36,1) both; }
 .toaster [data-sonner-toast]::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: 0 0 1rem 1rem; background: linear-gradient(90deg,var(--primary),color-mix(in oklch,var(--primary) 30%,transparent)); content: ""; transform: scaleX(0); transform-origin: left; animation: toast-progress 4s linear both; }
 @keyframes toast-enter-spring { from { opacity: 0; transform: translate3d(12px,8px,0) scale(.97); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
 @keyframes toast-progress { to { transform: scaleX(1); } }
@@ -1625,6 +1625,19 @@ body:has(.app-dialog-backdrop) [data-radix-popper-content-wrapper] { z-index: 11
   }
   .shell-appearance-tools { order: 4; }
   .shell-action-tools { order: 5; }
+  .shell-tools-open .shell-appearance-tools, .shell-tools-open .shell-action-tools {
+    position: absolute !important; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
+    width: auto; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--popover);
+    z-index: 45; box-shadow: 0 8px 20px -12px rgb(0 0 0 / .6);
+  }
+  .shell-tools-open .shell-appearance-tools { top: 100%; }
+  .shell-tools-open .shell-action-tools { top: calc(100% + 62px); max-height: none; }
+  .shell-action-tools details [role="menu"] {
+    position: fixed; top: auto; bottom: calc(80px + env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
+    max-height: 55dvh; overflow-y: auto;
+  }
+  .shell-action-tools .voice-command-cancel-hint { right: auto; left: 0; }
   .shell-profile-switch { order: 6; width: 100%; margin: 0 !important; min-height: 48px; }
   .shell-profile-switch select { min-height: 48px; font-size: 16px; }
   .shell-header > nav { order: 7; width: 100%; }

@@ -34,12 +34,11 @@ export function CustomerForm({ open, onOpenChange, customer, trigger, presentati
     const contacts = (navigator as Navigator & { contacts?: DeviceContactsApi }).contacts;
     if (!contacts) { toast.error(t("Bu tarayıcı rehber seçimini desteklemiyor. Ad ve telefonu elle yazabilirsin.")); return; }
     try {
-      const [contact] = await contacts.select(["name", "tel", "address"], { multiple: false });
+      const [contact] = await contacts.select(["name", "tel"], { multiple: false });
       if (!contact) return;
       setF((current) => ({ ...current,
         name: (contact.name ?? []).filter(Boolean).join(" ").trim() || current.name,
         phone: (contact.tel ?? []).find((value) => value.trim())?.trim() || current.phone,
-        address: (contact.address ?? []).find((value) => value.trim())?.trim() || current.address,
       }));
       toast.success(t("Rehber bilgileri forma aktarıldı."));
     } catch (error) {

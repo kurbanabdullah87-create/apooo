@@ -84,6 +84,31 @@ function Settings() {
   const [team, setTeam] = useState({ username: "", password: "", name: "" });
   const [busy, setBusy] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
+  async function linkAccount(provider: "google" | "apple") {
+    if (linkBusy) return;
+    setLinkBusy(true);
+    try {
+      const { error } = await supabase.auth.linkIdentity({
+        provider,
+        options: {
+          redirectTo: authRedirectTo("/auth/callback"),
+          ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : { scopes: "email name" }),
+        },
+      });
+      if (error) throw error;
+    } catch (error) {
+      const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+      if (code === "identity_already_exists" || code === "email_exists") {
+        toast.error(t("Bu giriş yöntemi başka bir hesaba bağlı. O hesapla giriş yapın."));
+      } else if (code === "manual_linking_disabled" || code === "feature_not_enabled" || code === "provider_disabled") {
+        toast.error(t("Hesap bağlama sunucuda etkin değil. Yönetici ayarları kontrol etmeli."));
+      } else {
+        toast.error(t("Hesap bağlanamadı. Bağlantınızı kontrol edip yeniden deneyin."));
+      }
+    } finally {
+      setLinkBusy(false);
+    }
+  }
   const [count, setCount] = useState(0);
   const [fieldMode, setFieldMode] = useState(() => { try { return localStorage.getItem("saha-field-mode") === "sunlight"; } catch { return false; } });
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem("saha-theme") ?? "ocean"; } catch { return "ocean"; } });
@@ -313,18 +338,10 @@ function Settings() {
         <h2 className="font-semibold">Giriş yöntemlerini bağla</h2>
         <p className="text-sm text-muted-foreground">Eski hesabınla giriş yaptıktan sonra Google veya Apple hesabını buradan bağlayabilirsin. Bağladığında mevcut kayıtların aynı hesapta kalır.</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={linkBusy} onClick={async () => {
-            setLinkBusy(true);
-            const { error } = await supabase.auth.linkIdentity({ provider: "google", options: { redirectTo: authRedirectTo("/auth/callback"), queryParams: { prompt: "select_account" } } });
-            if (error) { toast.error("Google hesabı bağlanamadı. Supabase sağlayıcı ve hesap bağlama ayarlarını kontrol edin."); setLinkBusy(false); }
-          }}>
+          <Button variant="outline" disabled={linkBusy} onClick={() => void linkAccount("google")}>
             {linkBusy ? <Loader2 className="animate-spin"/> : <Link2/>}Google hesabını bağla
           </Button>
-          <Button variant="outline" disabled={linkBusy} onClick={async () => {
-            setLinkBusy(true);
-            const { error } = await supabase.auth.linkIdentity({ provider: "apple", options: { redirectTo: authRedirectTo("/auth/callback"), scopes: "email name" } });
-            if (error) { toast.error("Apple hesabı bağlanamadı. Supabase sağlayıcı ve hesap bağlama ayarlarını kontrol edin."); setLinkBusy(false); }
-          }}>
+          <Button variant="outline" disabled={linkBusy} onClick={() => void linkAccount("apple")}>
             {linkBusy ? <Loader2 className="animate-spin"/> : <Link2/>}Apple hesabını bağla
           </Button>
         </div>

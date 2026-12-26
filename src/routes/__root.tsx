@@ -249,11 +249,11 @@ function RootComponent() {
       {minimalShell || withoutComponents.includes("LanguageProvider") ? <>
         <RuntimeErrorBoundary><Outlet /></RuntimeErrorBoundary>
         {!minimalShell && <PwaUpdateButton />}
-        <Toaster position="top-center" theme="dark" richColors />
+        <Toaster position="top-center" theme="dark" richColors visibleToasts={1} expand={false} />
       </> : <LanguageProvider>
         <RuntimeErrorBoundary><Outlet /></RuntimeErrorBoundary>
         {!withoutComponents.includes("PwaUpdateButton") && <PwaUpdateButton />}
-        <Toaster position="top-center" theme="dark" richColors />
+        <Toaster position="top-center" theme="dark" richColors visibleToasts={1} expand={false} />
       </LanguageProvider>}
     </QueryClientProvider>
   );
