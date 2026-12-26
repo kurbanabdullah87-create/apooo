@@ -84,6 +84,18 @@ function Settings() {
   const [team, setTeam] = useState({ username: "", password: "", name: "" });
   const [busy, setBusy] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
+  const authProviders = useQuery({
+    queryKey: ["auth-providers"],
+    queryFn: async () => {
+      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/settings`, {
+        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
+      });
+      if (!response.ok) throw new Error("Giriş yöntemleri alınamadı.");
+      return (await response.json() as { external?: { google?: boolean; apple?: boolean } }).external;
+    },
+    staleTime: 300_000,
+    retry: false,
+  });
   async function linkAccount(provider: "google" | "apple") {
     if (linkBusy) return;
     setLinkBusy(true);
@@ -338,13 +350,15 @@ function Settings() {
         <h2 className="font-semibold">Giriş yöntemlerini bağla</h2>
         <p className="text-sm text-muted-foreground">Eski hesabınla giriş yaptıktan sonra Google veya Apple hesabını buradan bağlayabilirsin. Bağladığında mevcut kayıtların aynı hesapta kalır.</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={linkBusy} onClick={() => void linkAccount("google")}>
+          <Button variant="outline" disabled={linkBusy || authProviders.data?.google === false} onClick={() => void linkAccount("google")}>
             {linkBusy ? <Loader2 className="animate-spin"/> : <Link2/>}Google hesabını bağla
           </Button>
-          <Button variant="outline" disabled={linkBusy} onClick={() => void linkAccount("apple")}>
+          <Button variant="outline" disabled={linkBusy || authProviders.data?.apple === false} onClick={() => void linkAccount("apple")}>
             {linkBusy ? <Loader2 className="animate-spin"/> : <Link2/>}Apple hesabını bağla
           </Button>
         </div>
+        {authProviders.data?.apple === false && <p className="text-xs text-muted-foreground">{t("Apple giriş sağlayıcısı sunucuda etkin değil.")}</p>}
+        {authProviders.data?.google === false && <p className="text-xs text-muted-foreground">{t("Google giriş sağlayıcısı sunucuda etkin değil.")}</p>}
       </section>
       <section className="space-y-3 border-t pt-5">
         <h2 className="font-semibold">Cihaz kilidi</h2>
