@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { pageHead, useSaveRecord } from "@/lib/work";
+import { pageHead, useSaveRecord, useRecords } from "@/lib/work";
+import { historicalPrice } from "@/lib/business-insights";
 import { formatTL } from "@/lib/finance";
 import { useMe } from "@/hooks/use-me";
 import { safeJsonParse, userCacheKey } from "@/lib/security/appGuard";
@@ -24,6 +25,7 @@ const fieldNumber = (value: string) => { const parsed = Number(value.replace(","
 function JobCalculator() {
   const me = useMe();
   const saveTemplate = useSaveRecord("job_template");
+  const jobs = useRecords("job");
   const [name, setName] = useState("");
   const [materials, setMaterials] = useState("0");
   const [hours, setHours] = useState("1");
@@ -47,6 +49,7 @@ function JobCalculator() {
     const net = cost / Math.max(0.11, 1 - marginRate); const profit = net - cost; const vatAmount = net * fieldNumber(vat) / 100;
     return { materialCost, laborCost, equipmentCost, cost, net, profit, vatAmount, gross: net + vatAmount };
   }, [materials, hours, hourly, equipment, margin, vat]);
+  const priceAdvice = useMemo(() => historicalPrice(name, jobs.data ?? []), [name, jobs.data]);
   function remember() {
 
     const row: Calculation = { id: crypto.randomUUID(), date: new Date().toISOString(), name: name.trim() || "İş maliyeti", materials: fieldNumber(materials), labor: fieldNumber(hours) * fieldNumber(hourly), equipment: fieldNumber(equipment), margin: fieldNumber(margin), vat: fieldNumber(vat), cost: result.cost, profit: result.profit, net: result.net, gross: result.gross };
@@ -61,6 +64,13 @@ function JobCalculator() {
   return <div className="mx-auto max-w-4xl space-y-4 pb-8">
     <FieldTools />
     <header className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Calculator className="size-6"/></span><div><h1 className="text-2xl font-bold">İş Maliyet Hesaplayıcısı</h1><p className="text-sm text-muted-foreground">Fiyat ve marjı işe başlamadan önce hesaplayın.</p><Disclaimer /></div></header>
+    {priceAdvice && <section className="space-y-2 rounded-2xl border border-primary/25 bg-primary/5 p-4">
+      <h2 className="font-semibold">Geçmiş işlerden fiyat önerisi</h2>
+      <p className="num text-xl font-bold text-primary">{formatTL(priceAdvice.median)}</p>
+      <p className="text-xs text-muted-foreground">{priceAdvice.count} benzer tamamlanmış işin ortanca fiyatı · {formatTL(priceAdvice.low)} – {formatTL(priceAdvice.high)}. İş adındaki ortak kelimelere göre hesaplandı.</p>
+      {priceAdvice.materialMedian !== null && <div className="flex flex-wrap items-center gap-2"><p className="text-sm">Geçmiş malzeme ortancası {formatTL(priceAdvice.materialMedian)}</p><Button type="button" size="sm" variant="outline" onClick={() => setMaterials(String(priceAdvice.materialMedian))}>Malzemeye uygula</Button></div>}
+      {result.cost > 0 && priceAdvice.median > result.cost && <Button type="button" variant="outline" onClick={() => setMargin(String(Math.min(89, Math.max(0, Math.round((1 - result.cost / priceAdvice.median) * 100)))))}>Önerilen marjı uygula</Button>}
+    </section>}
     <section className="grid gap-4 rounded-2xl border bg-card p-4 sm:grid-cols-2 sm:p-5">
       <div className="space-y-2 sm:col-span-2"><Label htmlFor="calc-name">İş / şablon adı</Label><Input id="calc-name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Örn. Banyo tesisat yenileme"/></div>
       <MoneyField id="calc-materials" label="Malzeme maliyeti" value={materials} onChange={setMaterials}/>

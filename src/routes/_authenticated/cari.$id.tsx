@@ -34,6 +34,7 @@ import { useBusinessProfile } from "@/lib/work-profile-context";
 import { saveFile } from "@/lib/file-transfer";
 import { openWhatsApp } from "@/lib/templates";
 import { useMe } from "@/hooks/use-me";
+import { CustomerJobPhotos } from "@/components/app/CustomerJobPhotos";
 export const Route = createFileRoute("/_authenticated/cari/$id")({
   head: () => pageHead("Müşteri Hesap dökümü", "Müşteri hesabı, parçalı tahsilatlar ve makbuzlar."),
   component: CustomerDetail,
@@ -293,7 +294,24 @@ export function CustomerDetail() {
       {lastJob && <Button variant="outline" className="h-12 w-full" disabled={saveJob.isPending || credit.blocked} onClick={() => {
         saveJob.mutate({ owner_id: lastJob.owner_id, payload: { ...lastJob.payload, customer_id: id, date: todayISO(), status: "Bekliyor", seconds: 0, started_at: null, billed: false, appointment_id: null, override_reason: "" } }, { onSuccess: () => { toast.success("Son işin bilgileri yeni işe kopyalandı."); void navigate({ to: "/isler" }); } });
       }}><Copy/>Son işlemi tekrar et</Button>}
-      {customerJobs.length > 0 && <section className="space-y-2 rounded-2xl border bg-card p-4" aria-label="Müşteri iş geçmişi"><div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-semibold"><BriefcaseBusiness className="size-4 text-primary"/>İş geçmişi</h2><Button type="button" variant="ghost" size="sm" onClick={() => void navigate({ to: "/isler" })}>Tüm işler</Button></div><div className="divide-y">{customerJobs.slice(0, 5).map((job) => <button type="button" key={job.id} className="flex min-h-14 w-full items-center gap-3 py-2 text-left transition hover:bg-secondary/50" onClick={() => void navigate({ to: "/isler" })}><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{String(job.payload.title ?? job.payload.workplace_name ?? "İş kaydı")}</span><span className="block text-xs text-muted-foreground">{formatDate(String(job.payload.date ?? job.created_at))} · {String(job.payload.status ?? "Bekliyor")}</span></span><span className="num text-sm font-semibold">{formatTL(Number(job.payload.price ?? 0))}</span></button>)}</div></section>}
+      {(customerJobs.length > 0 || rows.length > 0) && <section className="space-y-3 rounded-2xl border bg-card p-4" aria-label="Müşteri geçmişi">
+        <h2 className="flex items-center gap-2 font-semibold"><BriefcaseBusiness className="size-4 text-primary"/>Müşteri geçmişi</h2>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">İş sayısı</p><p className="num text-lg font-semibold">{customerJobs.length}</p></div>
+          <div className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Tahsilat sayısı</p><p className="num text-lg font-semibold">{rows.filter(row => row.kind === "payment").length}</p></div>
+        </div>
+        {customerJobs.length > 0 && <details open><summary className="cursor-pointer py-2 text-sm font-semibold">İş geçmişi</summary>
+          <div className="divide-y">{customerJobs.map(job => <div key={job.id} className="flex min-h-14 items-center gap-3 py-2 text-sm">
+            <span className="min-w-0 flex-1"><span className="block break-words font-medium">{String(job.payload.title ?? job.payload.workplace_name ?? "İş kaydı")}</span><span className="block text-xs text-muted-foreground">{formatDate(String(job.payload.date ?? job.created_at))} · {String(job.payload.status ?? "Bekliyor")}</span></span>
+            <span className="num font-semibold">{formatTL(Number(job.payload.price ?? 0))}</span>
+          </div>)}</div>
+          <Button variant="ghost" size="sm" onClick={() => void navigate({ to: "/isler" })}>İşler ekranını aç</Button>
+        </details>}
+        <CustomerJobPhotos jobs={customerJobs}/>
+        {rows.length > 0 && <details><summary className="cursor-pointer py-2 text-sm font-semibold">Son finans hareketleri</summary>
+          <div className="divide-y">{[...rows].sort((a,b) => b.occurred_on.localeCompare(a.occurred_on)).slice(0, 10).map(row => <div key={row.id} className="flex items-center gap-2 py-3 text-sm"><span className="flex-1">{row.kind === "payment" ? "Tahsilat" : "Borç"} · {formatDate(row.occurred_on)}</span><span className="num font-semibold">{formatTL(Number(row.amount))}</span></div>)}</div>
+        </details>}
+      </section>}
       {credit.blocked && <p role="alert" className="rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">Cari kilidi açık. Yeni iş için önce tahsilat alın veya iş ekranında gerekçeli yönetici istisnası girin.</p>}
       {file && (
         <Button className="w-full" onClick={() => void shareOrDownload(file)}>

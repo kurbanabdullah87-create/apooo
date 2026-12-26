@@ -282,7 +282,7 @@ export function useDebtReminders(enabled: boolean, onOpen: () => void) {
 
 export function useUpcomingInstallments(enabled: boolean) {
   return useQuery({
-    queryKey: ["debt-installments"], enabled,
+    queryKey: ["debt-installments", "summary"], enabled,
     queryFn: async () => {
       const { data, error } = await supabase.from("debt_installments").select("id,debt_id,installment_no,amount,paid_amount,due_on");
       if (error) throw error;

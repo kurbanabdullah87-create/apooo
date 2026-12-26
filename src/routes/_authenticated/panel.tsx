@@ -27,6 +27,8 @@ import { useBusinessProfile } from "@/lib/work-profile-context";
 import { forecastRevenueNext30Days } from "@/lib/revenue-forecast";
 import { useUpcomingInstallments } from "@/lib/reminders";
 import { PanelQuickActions } from "@/components/app/PanelQuickActions";
+import { warrantyDaysRemaining } from "@/lib/warranty";
+const CashOutlook = lazy(() => import("@/components/app/CashOutlook").then(module => ({ default: module.CashOutlook })));
 
 let dailyNetAnimated = false;
 
@@ -72,6 +74,11 @@ function Panel() {
   const me = useMe();
   const meData = me.data;
   const today = todayISO();
+  const expiringWarranties = useMemo(() => (jobs.data ?? []).filter(job => {
+    const end = String(job.payload.warranty_until ?? "");
+    const days = end ? warrantyDaysRemaining(end) : null;
+    return days !== null && days >= 0 && days <= 30;
+  }).length, [jobs.data]);
   const greetingHour = new Date().getHours();
   const greeting = greetingHour < 12 ? "Günaydın" : greetingHour < 18 ? "İyi günler" : "İyi akşamlar";
   const dailyTips = ["Küçük kayıtlar ay sonunda büyük fark yaratır.", "Bugünkü tahsilatları iş bitiminde kontrol et.", "Yeni işlerde malzeme ve işçilik tutarını ayrı kaydet.", "Ödeme tarihlerini müşterilerle önceden netleştir."];
@@ -428,6 +435,8 @@ function Panel() {
         <Link to="/borc" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Yaklaşan / geciken taksit</p><p className="num mt-1 text-lg font-semibold">{installments.isLoading ? "—" : briefing.dueInstallments}</p><p className="mt-0.5 text-xs text-muted-foreground">Önümüzdeki 3 gün ve vadesi geçmiş · taksitlere git</p></Link>
         <Link to="/isler" className="rounded-xl p-3 transition-colors hover:bg-secondary/60"><p className="text-xs text-muted-foreground">Bekleyen işler</p><p className="num mt-1 text-lg font-semibold">{jobs.isLoading ? "—" : briefing.openJobs}</p><p className="mt-0.5 text-xs text-muted-foreground">Tamamlanmamış saha kaydı · işlere git</p></Link>
       </section>}
+      {!focusMode && expiringWarranties > 0 && <Link to="/garanti" className="flex min-h-12 items-center gap-3 rounded-2xl border border-warning/30 bg-warning/10 px-4 text-sm font-medium"><Award className="size-5 text-warning"/>{expiringWarranties} garantinin süresi 30 gün içinde doluyor <ArrowUpRight className="ml-auto size-4"/></Link>}
+      {!focusMode && <Suspense fallback={null}><CashOutlook/></Suspense>}
       <section aria-labelledby="panel-finance-summary" className="dashboard-finance-hero relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.08] p-3.5 sm:p-6">
         <span aria-hidden="true" className="dashboard-ambient-glow pointer-events-none absolute -right-12 -top-16 -z-0 size-64 rounded-full" />
 

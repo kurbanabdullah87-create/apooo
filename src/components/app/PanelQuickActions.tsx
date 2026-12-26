@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Users } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, HandCoins, Plus, Receipt, Users } from "lucide-react";
 
 const TransactionForm = lazy(() => import("./forms/TransactionForm").then(m => ({ default: m.TransactionForm })));
 const ExpenseForm = lazy(() => import("./forms/ExpenseForm").then(m => ({ default: m.ExpenseForm })));
@@ -14,6 +14,7 @@ export function PanelQuickActions({ customers, loading }: {
   const close = (open: boolean) => { if (!open) { setAction(null); setCustomerId(undefined); } };
   return (
     <section className="panel-quick-actions" aria-label="Para ve müşteri hızlı eylemleri">
+      <button type="button" className="col-span-full flex min-h-12 items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 font-semibold text-primary" onClick={() => window.dispatchEvent(new Event("saha-open-quick-add"))}><Plus className="size-5"/>Hızlı işlem ekle</button>
       <div className="panel-action-card">
         <h2>Para kısayolları</h2>
         <div className="panel-money-actions">

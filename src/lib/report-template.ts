@@ -2,6 +2,7 @@ import type { jsPDF } from "jspdf";
 import { drawDocumentHeading } from "./pdf-layout";
 import { drawPdfTable, finishPdfTables, setPdfFont } from "./pdf-table";
 import { buildSafeCsv } from "./csv";
+import { reportAppearance } from "./report-appearance";
 
 type Value = string | number | null | undefined;
 export type ReportColumn = { label: string; width: number; kind?: "text" | "number" | "money" | "date"; aggregate?: "sum" | "last" };
@@ -54,6 +55,7 @@ export function protectMixedCurrencyTotals(report: ReportSpec): ReportSpec {
 }
 
 export function drawReportPdf(doc: jsPDF, report: ReportSpec, text: (value: string) => string) {
+  const appearance = reportAppearance(report.title);
   report = protectMixedCurrencyTotals(report);
   const locale = report.locale ?? "tr-TR";
   let y = drawDocumentHeading(doc, { business: report.business, title: report.title, number: report.number,
@@ -69,7 +71,7 @@ export function drawReportPdf(doc: jsPDF, report: ReportSpec, text: (value: stri
     const height = 10 + names.length * 5 + details.length * 4;
     doc.setFillColor("#f4f6f8"); doc.setDrawColor("#dce4ec");
     doc.roundedRect(14, y, width, height, 2, 2, "FD");
-    doc.setFillColor("#e58a36"); doc.rect(14, y + 2, 1, height - 4, "F");
+    doc.setFillColor("#" + appearance.accent); doc.rect(14, y + 2, 1, height - 4, "F");
     doc.setTextColor("#475569"); doc.setFontSize(8); doc.text(text(subject.label), 19, y + 5);
     setPdfFont(doc, "bold"); doc.setFontSize(12); doc.setTextColor("#23354b"); doc.text(names, 19, y + 11);
     setPdfFont(doc, "normal"); doc.setFontSize(9);
@@ -77,7 +79,7 @@ export function drawReportPdf(doc: jsPDF, report: ReportSpec, text: (value: stri
     y += height + 5;
   }
   const cards = report.summary.slice(0, 4);
-  const tones = ["#286c89", "#bd552b", "#137b70", "#142b45"];
+  const tones = ["#" + appearance.accent, "#bd552b", "#137b70", "#" + appearance.ink];
   if (y + 38 > doc.internal.pageSize.getHeight() - 21) { doc.addPage(); y = 18; }
   setPdfFont(doc, "bold"); doc.setFontSize(12); doc.setTextColor("#142b45");
   doc.text(text("Yönetim özeti"), 14, y + 4);
@@ -90,7 +92,7 @@ export function drawReportPdf(doc: jsPDF, report: ReportSpec, text: (value: stri
   const cardWidth = cards.length ? (width - gap * (cards.length - 1)) / cards.length : 0;
   for (const [i, card] of cards.entries()) {
     const x = 14 + i * (cardWidth + gap);
-    doc.setFillColor(i === cards.length - 1 ? "#142b45" : "#f1f5f8");
+    doc.setFillColor(i === cards.length - 1 ? "#" + appearance.ink : "#f1f5f8");
     doc.setDrawColor("#dce4ec");
     doc.roundedRect(x, y, cardWidth, 21, 1.5, 1.5, "FD");
     doc.setFillColor(tones[i] ?? "#286c89"); doc.rect(x + 3, y + 2.5, 14, 1.4, "F");
@@ -166,7 +168,8 @@ export function renderReportHtml(report: ReportSpec) {
   // Only embedded image data is accepted in standalone documents.
   const logo = report.business.logo && /^data:image\/(png|jpeg);base64,[a-z0-9+/=]+$/i.test(report.business.logo)
     ? '<img alt="" src="' + e(report.business.logo) + '">' : "";
-  return '<!doctype html><html lang="' + e(locale.split("-")[0]) + '"><head><meta charset="utf-8"><title>' + e(report.title) +
+  const appearance = reportAppearance(report.title);
+  return '<!doctype html><html lang="' + e(locale.split("-")[0]) + '"><head><meta charset="utf-8"><style>html body header,html body th{background:#' + appearance.ink + '}html body header{border-color:#' + appearance.accent + '}html body .card{border-top-color:#' + appearance.accent + ';background:#' + appearance.pale + '}</style><title>' + e(report.title) +
     '</title><style>body{font:14px system-ui,sans-serif;color:#23354b;margin:24px}header{background:#23354b;color:white;padding:20px;border-bottom:4px solid #e58a36;border-radius:8px}header img{width:48px;height:48px;object-fit:contain;float:right;background:white}h1{font-size:24px;margin:6px 0} .meta,.cards{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.card{background:#f4f6f8;border:1px solid #dce4ec;padding:12px;flex:1;min-width:100px;border-top:3px solid #e58a36}.card strong{display:block;font-size:18px}table{border-collapse:collapse;width:100%;table-layout:fixed}th{background:#23354b;color:white;text-align:left}td,th{padding:8px;border:1px solid #dce4ec;overflow-wrap:anywhere}tbody tr:nth-child(even){background:#f1f5f9}.number{text-align:right;font-variant-numeric:tabular-nums}tfoot{background:#fce7d2;font-weight:bold}footer{border-top:1px solid #dce4ec;margin-top:24px;padding-top:8px;color:#475569}@page{size:A4;margin:14mm;@bottom-right{content:counter(page) " / " counter(pages)}}@media print{body{margin:0}thead{display:table-header-group}tr,.card{break-inside:avoid}header,th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>' +
     '<header>' + logo + e(report.business.name) + '<h1>' + e(report.title) + '</h1></header><div class="meta">' +
     metadata(report).map(([label, value]) => "<span>" + e(label) + ": " + e(value) + "</span>").join("") + '</div><div class="cards">' +

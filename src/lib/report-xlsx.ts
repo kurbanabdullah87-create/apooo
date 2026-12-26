@@ -1,5 +1,6 @@
 import { protectMixedCurrencyTotals } from "./report-template";
 import type { ReportSpec } from "./report-template";
+import { reportAppearance } from "./report-appearance";
 
 const enc = new TextEncoder();
 // eslint-disable-next-line no-control-regex
@@ -170,7 +171,8 @@ export function buildReportXlsx(report: ReportSpec): Blob {
   files["xl/_rels/workbook.xml.rels"] = xml + '<Relationships xmlns="' + relationships + '">' +
     [1,2,3].map(i => '<Relationship Id="rId' + i + '" Type="' + rel + '/worksheet" Target="worksheets/sheet' + i + '.xml"/>').join("") +
     '<Relationship Id="rId4" Type="' + rel + '/styles" Target="styles.xml"/></Relationships>';
-  files["xl/styles.xml"] = styles;
+  const appearance = reportAppearance(report.title);
+  files["xl/styles.xml"] = styles.replaceAll("102B44", appearance.ink).replaceAll("247A91", appearance.accent).replaceAll("DFF2EF", appearance.pale).replaceAll("FCEBDD", appearance.warm);
   files["xl/worksheets/sheet1.xml"] = sheet(summary, Array(9).fill(18), sm, 0, undefined, undefined, false, chart);
   files["xl/worksheets/sheet2.xml"] = sheet(detail, report.columns.map(c => Math.max(12, c.width * 0.7)), dm, 5, "A5:" + ref(lastCol, end), undefined, report.columns.length > 6);
   files["xl/worksheets/sheet3.xml"] = sheet(analysis, Array(Math.max(3, sums.length + 2)).fill(21), am, 5, undefined,
