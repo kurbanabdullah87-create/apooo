@@ -6,6 +6,9 @@ verify_jwt = true
 [functions.delete-account]
 verify_jwt = true
 
+[functions.public-share]
+verify_jwt = false
+
 [functions.verify-google-play-purchase]
 verify_jwt = true
 

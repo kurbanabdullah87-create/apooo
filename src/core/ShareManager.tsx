@@ -25,7 +25,7 @@ export function ShareManager({ survey, en }: { survey: boolean; en: boolean }) {
     queryFn: async () => {
       const { data, error } = await backend
         .from("workshop_shares")
-        .select("id,token,title,rating,feedback,expires_at,revoked")
+        .select("id,token,share_secret,title,rating,feedback,expires_at,revoked")
         .eq("profile_id", profile!)
         .eq("kind", kind)
         .order("created_at", { ascending: false });
@@ -193,13 +193,13 @@ export function ShareManager({ survey, en }: { survey: boolean; en: boolean }) {
               {s.rating ? "★ " + s.rating : ""}
               {s.feedback && <span className="block text-sm">{s.feedback}</span>}
             </summary>
-            <Qr text={linkTo(s.token)} />
+            <Qr text={linkTo(s.share_secret)} />
             <Button
               type="button"
               variant="outline"
               onClick={() =>
                 void navigator.clipboard
-                  .writeText(linkTo(s.token))
+                  .writeText(linkTo(s.share_secret))
                   .then(() => toast.success(en ? "Copied" : "Kopyalandı"))
                   .catch(() => toast.error("Pano"))
               }

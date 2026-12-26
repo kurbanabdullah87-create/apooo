@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { backend, tokenSchema, cardSchema } from "@/core/sharing";
+import { publicShare, tokenSchema, cardSchema } from "@/core/sharing";
 import { formatTL } from "@/lib/finance";
 import { toast } from "sonner";
 import { PublicOffer } from "@/components/app/OfferApproval";
@@ -42,8 +42,7 @@ function PublicCard() {
     networkMode: "always",
     queryFn: async () => {
       const token = tokenSchema.parse(key);
-      const { data, error } = await backend.rpc("workshop_open", { link: token });
-      if (error) throw error;
+      const data = await publicShare("workshop_open", token);
       return cardSchema.parse(data);
     },
   });
@@ -51,8 +50,8 @@ function PublicCard() {
   async function rate(stars: number) {
     wait(true);
     try {
-      const { data, error } = await backend.rpc("workshop_feedback", { link: key, stars, message: feedback });
-      if (error || data !== true) throw Error();
+      const data = await publicShare("workshop_feedback", key, { stars, message: feedback });
+      if (data !== true) throw Error();
     } catch {
       toast.error("Yanıt kaydedilemedi");
     } finally {

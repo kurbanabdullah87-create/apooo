@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { toast } from "sonner";
-import { backend, tokenSchema } from "@/core/sharing";
+import { backend, publicShare, tokenSchema } from "@/core/sharing";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatTL } from "@/lib/finance";
@@ -33,7 +33,10 @@ export function OfferShareControls({ offerId, apply }: { offerId: string; apply:
   const [url, setUrl] = useState("");
   async function publish() {
     try {
-      const token = tokenSchema.parse(await action.mutateAsync({fn:"publish_customer_offer",value:offerId}));
+      const id = z.string().uuid().parse(await action.mutateAsync({fn:"publish_customer_offer",value:offerId}));
+      const { data, error } = await backend.from("customer_offer_shares").select("share_secret").eq("token", id).single();
+      if (error) throw error;
+      const token = tokenSchema.parse(data.share_secret);
       setUrl(window.location.origin + "/paylasim#offer-" + token);
     } catch { /* Bildirim işlem tarafından gösterilir. */ }
   }
@@ -56,16 +59,14 @@ export function PublicOffer({ token }: { token: string }) {
   const [signer, setSigner] = useState("");
   const [busy, setBusy] = useState(false);
   const query = useQuery({ queryKey: ["public-offer",token], gcTime:0, retry:false, queryFn: async () => {
-    const { data, error } = await backend.rpc("open_customer_offer",{link:tokenSchema.parse(token)});
-    if (error) throw error;
-    return snapshot.parse(data);
+    return snapshot.parse(await publicShare("offer_open", token));
   }});
   async function decide(choice: "approved" | "rejected") {
     if (!signer.trim()) return;
     setBusy(true);
     try {
-      const { data, error } = await backend.rpc("decide_customer_offer",{link:token,choice,signer:signer.trim()});
-      if (error || data !== true) throw Error();
+      const data = await publicShare("offer_decide", token, {choice, signer:signer.trim()});
+      if (data !== true) throw Error();
       await query.refetch();
     } catch { toast.error("Yanıt kaydedilemedi veya bağlantının süresi doldu."); }
     finally { setBusy(false); }
