@@ -1,0 +1,10 @@
+.env*
+**/.env*
+.git
+node_modules
+.native-dist
+dist
+.output
+android
+ios
+/supabase/

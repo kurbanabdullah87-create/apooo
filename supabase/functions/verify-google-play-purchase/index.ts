@@ -1,7 +1,5 @@
-import { edgeJson, edgePreflight, isAllowedOrigin } from "../_shared/security.ts";
-
-Deno.serve((request) => {
-  if (!isAllowedOrigin(request)) return edgeJson(request, { error: "origin_not_allowed" }, 403);
-  if (request.method === "OPTIONS") return edgePreflight(request);
-  return edgeJson(request, { error: "purchases_disabled" }, 410);
-});
+// Satın alma kaldırıldı. Eski istemciler yeni satın alma doğrulaması başlatamaz.
+Deno.serve(() => new Response(JSON.stringify({ error: "purchases_disabled" }), {
+  status: 410,
+  headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+}));

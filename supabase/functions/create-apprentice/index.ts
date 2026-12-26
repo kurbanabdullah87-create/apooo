@@ -35,8 +35,15 @@ Deno.serve(async (request) => {
   if (roleError || isUsta !== true) return reply(request, { error: "usta_required" }, 403);
   const { data: profile, error: profileError } = await userClient.from("profiles").select("team_id").eq("id", actor.id).maybeSingle();
   if (profileError || !profile?.team_id) return reply(request, { error: "team_not_found" }, 400);
+  if (profile.team_id !== actor.id) return reply(request, { error: "workspace_owner_required" }, 403);
 
   const admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(serviceRoleKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`create-apprentice:${actor.id}`)));
+  const bucket = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const limit = await admin.rpc("consume_api_rate_limit", { _bucket_key: bucket, _max_attempts: 10, _window_seconds: 3600 });
+  if (limit.error) return reply(request, { error: "rate_limit_unavailable" }, 503);
+  if (limit.data !== true) return reply(request, { error: "rate_limited" }, 429);
   const { data: created, error: createError } = await admin.auth.admin.createUser({ email: `${username}@saha.local`, password: parsed.data.password, email_confirm: true, user_metadata: { username, display_name: parsed.data.name } });
   if (createError || !created.user) return reply(request, { error: "account_creation_failed" }, 400);
   try {

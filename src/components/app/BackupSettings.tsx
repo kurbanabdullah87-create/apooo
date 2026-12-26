@@ -16,7 +16,7 @@ export function useAutomaticBackup(id:string|undefined) {
       if(busy||!active||!navigator.onLine||!enabled(id))return;
       busy=true;
       try {const old=await readAutoBackup(id);if(!old||Date.now()-Date.parse(old.created)>86400000)await saveAutoBackup(id);}
-      catch{} finally{busy=false;}
+      catch{ /* Storage may be unavailable. */ } finally{busy=false;}
     };
     void run();const timer=window.setInterval(()=>void run(),3600000);
     window.addEventListener("saha-backup-settings",run);

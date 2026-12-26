@@ -1,7 +1,6 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keep class com.getcapacitor.** { *; }
 -keep class ** extends com.getcapacitor.Plugin { *; }
--keep class com.android.billingclient.** { *; }
 -keep class io.capgo.** { *; }
 -keep class com.sahav2.app.NativeSecurityPlugin { *; }
 -keepclassmembers class com.sahav2.app.NativeSecurityPlugin { *; }

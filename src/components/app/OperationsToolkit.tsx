@@ -49,7 +49,7 @@ function RecordTool({ spec, rows }: { spec:OperationSpec; rows:WorkRecord[] }) {
     try { await save.mutateAsync({...(editing?{id:editing.id}:{}),payload}); form.reset(); setEditing(null); } catch { /* Kayıt bildirimi gösterildi. */ }
   }
   async function status(row:WorkRecord, value:string) {
-    try { await save.mutateAsync({id:row.id,payload:{...row.payload,status:value}}); } catch {}
+    try { await save.mutateAsync({id:row.id,payload:{...row.payload,status:value}}); } catch { /* Mutation reports the error. */ }
   }
   const totals=spec.id==="asset"?currencyTotals(matching.map(r=>({currency:String(r.payload.currency),amount:Number(r.payload.amount),direction:String(r.payload.direction)}))):null;
   return <details className="rounded-2xl border bg-card p-4">

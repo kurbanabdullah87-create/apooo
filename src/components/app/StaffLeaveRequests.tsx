@@ -24,7 +24,7 @@ export function StaffLeaveRequests(){
     e.preventDefault();const form=e.currentTarget,v=new FormData(form);
     const first=String(v.get("first")||""),last=String(v.get("last")||"");
     if(!first||last<first){toast.error("Geçerli tarih aralığı seçin.");return;}
-    try{await action.mutateAsync({fn:"submit_staff_leave",args:{typ:String(v.get("type")),first_day:first,last_day:last,message:String(v.get("note")||"")}});form.reset();}catch{}
+    try{await action.mutateAsync({fn:"submit_staff_leave",args:{typ:String(v.get("type")),first_day:first,last_day:last,message:String(v.get("note")||"")}});form.reset();}catch{ /* Mutation reports the error. */ }
   }
   const labels:Record<string,string>={pending:"Bekliyor",approved:"Onaylandı",rejected:"Reddedildi",cancelled:"İptal"};
   return <details className="rounded-2xl border bg-card p-4"><summary className="cursor-pointer font-semibold">İzin ve rapor talepleri</summary>

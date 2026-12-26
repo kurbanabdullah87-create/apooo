@@ -25,10 +25,11 @@ export function useSavingsRoundups() {
   const query = useQuery({
     queryKey: key, enabled: !!owner, refetchOnMount: "always",
     queryFn: async () => {
-      const scoped = (q: any) => profile ? q.eq("profile_id", profile) : q.is("profile_id", null);
+      const ruleQuery = db.from("savings_roundup_rules").select("id,goal_id,step_minor,enabled").eq("owner_id", owner!);
+      const entryQuery = db.from("savings_roundups").select("goal_id,amount_minor,created_at").eq("owner_id", owner!);
       const [rules, entries] = await Promise.all([
-        scoped(db.from("savings_roundup_rules").select("id,goal_id,step_minor,enabled").eq("owner_id", owner!)).maybeSingle(),
-        scoped(db.from("savings_roundups").select("goal_id,amount_minor,created_at").eq("owner_id", owner!)),
+        (profile ? ruleQuery.eq("profile_id", profile) : ruleQuery.is("profile_id", null)).maybeSingle(),
+        profile ? entryQuery.eq("profile_id", profile) : entryQuery.is("profile_id", null),
       ]);
       if (rules.error) throw rules.error;
       if (entries.error) throw entries.error;

@@ -38,7 +38,7 @@ export function ThemeScheduleSettings() {
   const [schedule,setSchedule]=useState(loadSchedule);
   function change(next:Schedule) {
     setSchedule(next);
-    try {localStorage.setItem(key,JSON.stringify(next));if(!next.enabled) applyMode(localStorage.getItem("app_theme")||"obsidian");} catch {}
+    try {localStorage.setItem(key,JSON.stringify(next));if(!next.enabled) applyMode(localStorage.getItem("app_theme")||"obsidian");} catch { /* Storage may be unavailable. */ }
     window.dispatchEvent(new Event("saha-theme-schedule"));
   }
   return <section className="space-y-3 rounded-2xl border bg-card p-4">

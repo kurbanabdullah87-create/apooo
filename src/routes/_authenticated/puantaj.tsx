@@ -44,7 +44,7 @@ function Attendance() {
   const jobs = useRecords("job");
   const [month, setMonth] = useState(monthNow());
   const [selectedOwner, setSelectedOwner] = useState("");
-  const [includeLocation, setIncludeLocation] = useState(true);
+  const [includeLocation, setIncludeLocation] = useState(false);
   const [busy, setBusy] = useState(false);
   const now = Date.now();
   const ownRows = attendance.data ?? EMPTY_ATTENDANCE;

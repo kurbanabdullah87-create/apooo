@@ -206,7 +206,7 @@ function HavaDurumu() {
           <RefreshCw className="size-4" />
         </button>
       </div>
-      {showLocationDisclosure && <PermissionDisclosure title="Hava durumunu konumuna göre göster" description="Mevcut konumun yalnızca bu istekte hava durumunu bulmak için okunur. Arka planda konum takibi yapılmaz; konumunu paylaşmadan şehir aramasını kullanabilirsin." onCancel={() => setShowLocationDisclosure(false)} onAllow={locateCurrent} />}
+      {showLocationDisclosure && <PermissionDisclosure title="Hava durumunu konumuna göre göster" description="Koordinatların bu istekte hava durumunu bulmak için Open-Meteo'ya gönderilir. Arka planda konum takibi yapılmaz; konumunu paylaşmadan şehir aramasını kullanabilirsin." onCancel={() => setShowLocationDisclosure(false)} onAllow={locateCurrent} />}
 
       {/* Ana Kart */}
       <div className="px-4 pt-2 pb-4 text-white text-center">

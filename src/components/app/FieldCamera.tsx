@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getPosition, type Coords } from "@/lib/geo";
+import { confirmPermissionPrimer } from "@/components/app/PermissionPrimer";
 
 type CameraCapabilities = MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; max: number; step: number } };
 
@@ -17,6 +18,7 @@ export function FieldCamera() {
   useEffect(() => () => { stream.current?.getTracks().forEach((track) => track.stop()); }, []);
   useEffect(() => { if (active && video.current) video.current.srcObject = stream.current; }, [active]);
   async function start() {
+    if (!confirmPermissionPrimer("camera")) return;
     try {
       const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
       stream.current = media;

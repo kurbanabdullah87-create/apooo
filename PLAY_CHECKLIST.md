@@ -10,7 +10,7 @@ versionName: 1.0.13
 | E-posta / kullanıcı ID | Evet | Supabase hizmeti | Hesap için | Kimlik doğrulama | HTTPS | Hesap silme |
 | İşletme kayıtları / IBAN | Evet / isteğe bağlı IBAN | Supabase hizmeti | Özelliğe bağlı | Kayıt ve eşitleme | HTTPS | Hesap ve kayıt silme |
 | Fotoğraf / konum / ses | Kullanıcı seçerse | İlgili hizmet sağlayıcıya bağlı | Hayır | Saha kayıtları, sesli giriş | HTTPS | Kayıt veya hesap silme |
-| Satın alma belirteci | Premium için | Google Play ve sunucu | Satın almada | Abonelik doğrulama | HTTPS | Hesap silme; yasal saklama hariç |
+| Önceki satın alma kayıtları | Yeni satın alma yok | Eski kayıtları sunucuda doğrulayın | Uygulanmaz | Yasal saklama gerekebilir | HTTPS | Hesap silme kapsamını doğrulayın |
 | Gemini mesajı ve sayısal özet | Açık onayla | Google Gemini | Hayır | Yanıt üretme | HTTPS | Sağlayıcı koşulları ayrıca kontrol edilmeli |
 | Kullanım süresi | İsteğe bağlı | Yerel ve yönetici raporu akışı kontrol edilmeli | Hayır | Bölüm istatistiği | Sunucuya aktarım varsa HTTPS | Yerel tercih ile |
 
@@ -24,7 +24,7 @@ Hizmet sağlayıcı istisnalarını ve gerçek üretim aktarımını Play Consol
 - **İşletme profili:** kullanıcı makbuz bilgilerine isteğe bağlı bir IBAN girerse işletme profiliyle Supabase'e gider; Data Safety beyanında bunu hariç tutmayın.
 - **Kullanıcı içeriği:** fiş/fatura görselleri seçilirse özel Supabase Storage alanına yüklenir. Yapay zekâ yanıt bildirimi gönderilirse seçilen yanıt alıntısı, kategori ve isteğe bağlı not Supabase'e kaydedilir.
 - **Uygulama etkinliği:** yalnızca bölüm ziyareti ve süre ölçümü gibi kullanım ölçümleri yönetici raporu için kaydedilir; form içeriği ve kasa hareketleri bu analitiğe katılmaz.
-- **Satın alma:** Google Play satın alma doğrulaması için satın alma jetonu sunucuya iletilir.
+- **Satın alma:** Yeni satın alma ve doğrulama kapalıdır. Eski kayıtların saklama durumunu doğrulayın.
 - **Konum ve kamera/mikrofon:** isteğe bağlıdır ve kullanıcı eylemiyle açılır; ilgili saha kaydı, hava durumu veya ses notu özelliği için kullanılır.
 - **Silme:** kullanıcı hesap ve ilişkili sunucu verilerini uygulamadaki Hesap silme ekranından silebilir. Kasa verisi cihazdan ayrıca silinir.
 - Gönderimden önce Play Console beyanlarını gerçek dağıtım derlemesi, güncel gizlilik metni ve etkin üçüncü taraf servisleriyle karşılaştırın.
