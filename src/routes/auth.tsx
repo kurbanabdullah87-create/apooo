@@ -358,10 +358,9 @@ function AuthPage() {
         <div className="flex min-h-dvh items-center justify-center px-6 py-10 sm:px-8 sm:py-12">
           <section className="auth-card relative w-full max-w-[440px] overflow-visible rounded-2xl border border-border p-7 sm:p-9">
             {authBounceFailed && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">Oturum doğrulanamadı, yeniden dene</p>}
-            <div className="mb-4 flex justify-end"><LanguageSelect/></div>
-            <div className="relative mb-7 flex items-center justify-between gap-4 sm:mb-8 lg:hidden">
-              <div className="flex items-center gap-3"><AuthBrandMark /><div><p className="text-lg font-bold tracking-tight">{APP_NAME}</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>
-              <ShieldCheck className="size-5 text-primary" aria-label="Hesap güvenliği"/>
+            <div className="auth-card-header mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3 lg:hidden"><AuthBrandMark /><div><p className="text-lg font-bold tracking-tight">{APP_NAME}</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div></div>
+              <div className="ml-auto"><LanguageSelect/></div>
             </div>
 
             {confirmationSent ? (
@@ -376,7 +375,7 @@ function AuthPage() {
                 <div className="relative mb-6"><h1 className="font-display text-3xl font-bold tracking-tight sm:text-[2rem]">{t(resetMode ? "Şifreni yenile" : mode === "login" ? "Hesabına giriş yap" : "Hesap oluştur")}</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">{t(resetMode ? "E-postana gelen bağlantıyı açıp yeni şifreni belirle." : mode === "login" ? "İşlerine ve kayıtlarına kaldığın yerden devam et." : "İşletme hesabını oluştur, kayıtlarını tek yerde tut.")}</p></div>
                 {resetMode && resetEmailSent && <div role="status" className="mb-4 rounded-2xl border border-primary/25 bg-primary/[0.07] p-4 text-sm"><p className="font-semibold text-foreground">E-posta kutunu kontrol et</p><p className="mt-1 leading-relaxed text-muted-foreground">Eğer bu adres kayıtlıysa şifre yenileme bağlantısını gönderdik. Gelen Kutusu’nda görünmezse Spam klasörüne bak. Bağlantıyı aynı cihaz ve tarayıcıda aç; yeni parola bu uygulamada açılan ekranda sorulacak.</p><button type="button" className="mt-3 text-xs font-semibold text-primary underline-offset-4 hover:underline" onClick={() => setResetEmailSent(false)}>E-posta adresini değiştir veya yeniden iste</button></div>}
 
-                {!resetMode && <div className={`grid grid-cols-1 gap-2.5 ${Capacitor.isNativePlatform() ? "" : "sm:grid-cols-2"}`}>
+                {!resetMode && <div className={`grid grid-cols-1 gap-2.5 ${!Capacitor.isNativePlatform() && appleAvailable === true ? "sm:grid-cols-2" : ""}`}>
                   <Button type="button" variant="outline" className="h-12 w-full min-w-0 rounded-xl border-white/10 bg-white/[0.045] text-[13px] leading-tight transition hover:border-white/20 hover:bg-white/[0.08] sm:text-sm" onClick={() => void continueWith("google")} disabled={busy}><GoogleMark/><span>Google ile devam et</span></Button>
                   {!Capacitor.isNativePlatform() && appleAvailable === true && <Button type="button" variant="outline" className="h-12 w-full min-w-0 rounded-xl border-white/10 bg-white/[0.045] text-[13px] leading-tight transition hover:border-white/20 hover:bg-white/[0.08] sm:text-sm" onClick={() => void continueWith("apple")} disabled={busy}><AppleMark/><span>Apple ile devam et</span></Button>}
                 </div>}

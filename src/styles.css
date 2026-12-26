@@ -1728,3 +1728,18 @@ main :is(.animated-number, .tabular-nums, [data-amount]) {
 .app-workspace :is(button, a).app-button { min-height: var(--app-control-height); }
 .app-workspace :is(button, a).app-button svg { width: var(--app-icon-size); height: var(--app-icon-size); }
 .app-dialog-panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+/* Keep the complete sign-in form reachable with the browser's scroll. */
+.auth-shell .auth-card {
+  overflow: visible;
+  background: var(--card) !important;
+  border-color: var(--border) !important;
+}
+.auth-shell .auth-card > .auth-card-header { margin-bottom: 1.5rem !important; }
+.auth-shell .auth-card-header select { max-width: 100%; }
+@media (max-width: 767px) and (max-height: 760px) {
+  .auth-shell .auth-card {
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+}
