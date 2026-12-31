@@ -230,7 +230,14 @@ try {
     }
 
     const [{ rateSnapshotFunctionExists }] = await tx`
-      SELECT to_regprocedure('public.save_exchange_rate_snapshot(uuid,numeric,numeric,numeric,text)') IS NOT NULL AS "rateSnapshotFunctionExists"
+      SELECT EXISTS (
+        SELECT 1 FROM pg_proc
+        WHERE oid=to_regprocedure('public.save_exchange_rate_snapshot(uuid,numeric,numeric,numeric,text)')
+          AND prosecdef
+          AND proconfig @> ARRAY['search_path=""']::text[]
+      ) AND coalesce(has_function_privilege('authenticated', to_regprocedure('public.save_exchange_rate_snapshot(uuid,numeric,numeric,numeric,text)'), 'EXECUTE'), false)
+        AND NOT coalesce(has_function_privilege('anon', to_regprocedure('public.save_exchange_rate_snapshot(uuid,numeric,numeric,numeric,text)'), 'EXECUTE'), true)
+        AS "rateSnapshotFunctionExists"
     `;
     let appliedRateSnapshotMigration = false;
     if (!rateSnapshotFunctionExists) {
