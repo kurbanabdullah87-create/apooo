@@ -575,7 +575,7 @@ export async function transferBankFunds(ownerId: string, fromId: string, toId: s
 
 export type FinanceMovementForBank = {
   id: string;
-  kind: "customer_payment" | "expense";
+  kind: "customer_payment" | "expense" | "debt_payment" | "payroll_advance" | "payroll_payment" | "card_payment";
   direction: BankDirection;
   counterparty: string;
   customer_id?: string;
@@ -601,7 +601,18 @@ async function writeFinanceMovementsToBankVault(ownerId: string, entries: Financ
   const normalize = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr-TR");
   for (const entry of entries) {
     const recordKey = `${entry.kind}:${entry.id}`;
-    if (linkedIds.has(recordKey) || !(Number(entry.amount) > 0)) continue;
+    if (!Number.isFinite(entry.amount) || !(entry.amount > 0)) continue;
+    const reason = ({ customer_payment: "Cari tahsilat", expense: "Gider kaydı", debt_payment: "Borç / alacak ödemesi", payroll_advance: "Personel avansı", payroll_payment: "Personel ödemesi", card_payment: "Kart ödemesi" })[entry.kind];
+    const description = [reason, entry.method, entry.description?.trim()].filter(Boolean).join(" · ");
+    if (linkedIds.has(recordKey)) {
+      const existing = vault.transactions.find((row) => row.source_record_key === recordKey);
+      if (existing && (existing.amount !== entry.amount || existing.date !== entry.date || existing.direction !== entry.direction || existing.counterparty !== entry.counterparty || existing.description !== description)) {
+        Object.assign(existing, { amount: entry.amount, date: entry.date, direction: entry.direction, counterparty: entry.counterparty, description });
+        changed = true;
+        linked += 1;
+      }
+      continue;
+    }
     const match = entry.kind === "customer_payment"
       ? vault.transactions.find((row) => row.direction === entry.direction && row.date.slice(0, 10) === entry.date && Math.abs(row.amount - entry.amount) < 0.01 && normalize(row.counterparty) === normalize(entry.counterparty) && !row.source_transaction_id && !row.source_record_key)
       : undefined;
@@ -609,12 +620,10 @@ async function writeFinanceMovementsToBankVault(ownerId: string, entries: Financ
       match.source_transaction_id = entry.id;
       match.source_record_key = recordKey;
     } else {
-      const detail = entry.description?.trim();
-      const reason = entry.kind === "expense" ? "Gider kaydı" : "Cari tahsilat";
       vault.transactions.unshift({
         id: crypto.randomUUID(), owner_id: ownerId, account_id: ledger.id, direction: entry.direction, amount: entry.amount,
         date: entry.date, counterparty: entry.counterparty,
-        description: [reason, entry.method, detail].filter(Boolean).join(" · "),
+        description,
         source: entry.kind, source_record_key: recordKey,
         ...(entry.kind === "customer_payment" ? { source_transaction_id: entry.id } : {}),
         created_at: new Date().toISOString(),
