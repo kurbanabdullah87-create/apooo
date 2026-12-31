@@ -1,0 +1,95 @@
+import type { EditorialPage } from "./seo-editorial";
+
+export const featurePages: EditorialPage[] = [
+  {
+    path: "/puantaj-takibi/",
+    query: "puantaj programı",
+    title: "Puantaj Takibi ve Günlük Çalışma Kayıtları | Yevmiyelerim",
+    description: "Çalışanların tam ve yarım günlerini, ek çalışmalarını ve dönem toplamlarını puantaj üzerinden nasıl düzenleyeceğinizi inceleyin.",
+    heading: "Puantaj programıyla çalışma günlerini takip edin",
+    intro: "Puantaj, kimin hangi gün ne kadar çalıştığını gösterir. Yevmiyelerim günlük çalışma kayıtlarını çalışan ve tarih bazında düzenleyerek dönem sonunda karşılaştırmayı kolaylaştırır.",
+    sections: [
+      { heading: "Günlük kaydı oluşturun", text: "Çalışanı, tarihi ve gün karşılığını seçin. Tam gün ve yarım gün kayıtlarını ayırın; izin veya devamsızlık varsa çalışılmış gün gibi işaretlemeyin. Aynı tarihte kayıt olup olmadığını kontrol edin." },
+      { heading: "Mesaiyi ayrı kontrol edin", text: "Ek çalışma varsa ilgili günü ve mesai bilgisini kaydedin. Saatleri ve ücret karşılığını işletmenizin geçerli çalışma kayıtlarıyla karşılaştırın. Günlük hak edişle mesaiyi ayrı incelemek çift sayımı önler." },
+      { heading: "Dönemi karşılaştırın", text: "Tarih aralığını seçip kişi bazında günleri gözden geçirin. Örneğin 18 tam gün ve iki yarım gün toplam 19 gün eder. Avans ve ödemeleri ayrıca kontrol edin; bu hesap resmi bordro yerine geçmez." },
+    ],
+  },
+  {
+    path: "/is-takip-programi/",
+    query: "saha iş takip programı",
+    title: "Saha İş Takip Programı ve İş Planlama | Yevmiyelerim",
+    description: "Müşteriyle ilişkili işleri, tarihleri ve iş durumlarını düzenleyin. Saha iş takibi için kayıt ve kontrol adımlarını görün.",
+    heading: "Saha işleri için iş takip programı",
+    intro: "Yevmiyelerim, ustaların ve saha ekiplerinin işleri müşteri, tarih ve durum bilgileriyle takip etmesine yardımcı olur. İş listesi üzerinden devam eden ve tamamlanan kayıtları karşılaştırabilirsiniz.",
+    sections: [
+      { heading: "İşi müşteriye bağlayın", text: "Yeni iş kaydında açıklayıcı bir başlık ve ilgili müşteriyi seçin. Adres ve tarih bilgileri varsa ekleyin. Aynı müşterinin farklı işlerini ayrı tutmak için başlığa işi ayırt eden kısa bir açıklama yazın." },
+      { heading: "Durumu güncelleyin", text: "İşin bekleme, devam ve tamamlanma durumunu güncel tutun. Tarih değiştiğinde randevu kaydını da kontrol edin. Listede müşteri ve durum filtreleriyle sahadaki açık işleri ayırın." },
+      { heading: "İş bitince tutarları kontrol edin", text: "İşe bağlı fiyat, malzeme ve çalışma bilgilerini gözden geçirin. Tahsilatı cari hesapta doğru müşteriye kaydedin. Beklenen iş bedelini gerçekleşmiş tahsilatla karıştırmayın." },
+    ],
+  },
+  {
+    path: "/gider-takip-programi/",
+    query: "gider takip programı",
+    title: "Gider Takip Programı ve Harcama Kayıtları | Yevmiyelerim",
+    description: "İşletme giderlerini tarih, kategori ve ilgili işle kaydedin. Harcamaları dönem ve para birimine göre kontrol etmenin yolunu inceleyin.",
+    heading: "İşletme giderlerini düzenli takip edin",
+    intro: "Gider kayıtları, saha işlerinde yapılan harcamaları tarih ve açıklamayla izlemeye yardımcı olur. Yevmiyelerim’de kayıtları ilgili işle ilişkilendirerek maliyet kontrolüne temel oluşturabilirsiniz.",
+    sections: [
+      { heading: "Harcamanın tarihini ve türünü yazın", text: "Malzeme, ulaşım veya yemek gibi gideri uygun kategoriyle kaydedin. Tutar ve para birimini fişle karşılaştırın. Belge yoksa açıklamaya harcamanın nedenini yazın; aynı gideri tekrar eklemeyin." },
+      { heading: "İşle ilişkisini belirleyin", text: "Belirli bir işe ait harcamayı o işle ilişkilendirin. Birden fazla işe ait genel giderleri ayrı değerlendirin. Maliyet hesabında hangi giderlerin işe ait olduğunu kontrol etmek kârlılığı yanlış yorumlamayı önler." },
+      { heading: "Aylık giderleri karşılaştırın", text: "Dönemi seçerek kategori toplamlarını inceleyin. Farklı para birimlerindeki giderleri doğrudan toplamayın. Dönüşüm gerekiyorsa işlem tarihindeki kurun kayıtta bulunduğunu doğrulayın." },
+    ],
+  },
+  {
+    path: "/kasa-takip-programi/",
+    query: "kasa takip programı",
+    title: "Kasa Takip Programı ve Para Hareketleri | Yevmiyelerim",
+    description: "Tahsilat, gider ve elle girilen kasa hareketlerini dönem bazında inceleyin. Giriş, çıkış ve bakiyeyi para birimine göre karşılaştırın.",
+    heading: "Kasa hareketlerini ve bakiyeyi izleyin",
+    intro: "Yevmiyelerim’in kasa görünümü uygulamaya kaydedilen para hareketlerini gösterir. Müşteri cari bakiyesinden farklı olarak kasa, gerçekleşen giriş ve çıkışların kontrolüne yardımcı olur.",
+    sections: [
+      { heading: "Giriş ve çıkışları ayırın", text: "Tahsilatları giriş, giderleri çıkış olarak inceleyin. Elle girilen hareketlerde tarih, tutar ve açıklamayı kontrol edin. Aynı tahsilatı hem cari hem kasa görünümünde görmeniz ikinci bir gelir oluştuğu anlamına gelmez." },
+      { heading: "Dönem bakiyesini karşılaştırın", text: "Önceki bakiye ile dönem içindeki girişleri toplayıp çıkışları düşerek kontrol edin. Tarih filtresini değiştirirken devreden hareketleri göz önünde bulundurun. Beklenen ödemeleri gerçekleşmiş giriş gibi değerlendirmeyin." },
+      { heading: "Dövizli kayıtları inceleyin", text: "Her hareketin para birimini ve varsa işlem kurunu kontrol edin. TL ve yabancı para tutarlarını doğrudan toplamayın. Bu ekran banka hesabınıza bağlanıp otomatik ekstre çekmez; uygulamadaki kayıtları gösterir." },
+    ],
+  },
+  {
+    path: "/stok-takip-programi/",
+    query: "malzeme stok takip programı",
+    title: "Stok ve Malzeme Takip Programı | Yevmiyelerim",
+    description: "Malzeme miktarlarını, kritik stok seviyelerini ve giriş çıkış hareketlerini düzenleyin. Saha stok kontrolü adımlarını öğrenin.",
+    heading: "Malzeme ve stok takibini düzenleyin",
+    intro: "Sahada kullanılan malzemeleri ve stok hareketlerini düzenli kaydetmek eksik alımları fark etmeye yardımcı olur. Yevmiyelerim’de stok kalemlerini ve hareketleri ayrı inceleyebilirsiniz.",
+    sections: [
+      { heading: "Malzemeyi tanımlayın", text: "Ürün adını, birimini ve başlangıç miktarını belirleyin. Aynı malzemenin metre ve adet gibi farklı birimlerini tek miktar altında karıştırmayın. Kritik seviyeyi kullanım hızınıza göre belirleyin." },
+      { heading: "Giriş ve çıkış kaydedin", text: "Satın alınan miktarı giriş, kullanılan miktarı çıkış olarak işleyin. İlgili işi ve açıklamayı ekleyin. Fiziksel sayımla uygulamadaki miktar farklıysa son hareketleri tarih sırasıyla kontrol edin." },
+      { heading: "Kritik seviyeleri inceleyin", text: "Mevcut miktarı belirlediğiniz alt sınırla karşılaştırın. Yeni alım planlamadan önce bekleyen siparişleri ve başka işlere ayrılmış malzemeleri kontrol edin. Birim maliyet değiştiyse kayıt tarihini not edin." },
+    ],
+  },
+  {
+    path: "/teklif-hazirlama-programi/",
+    query: "teklif hazırlama programı",
+    title: "Teklif Hazırlama Programı ve Kalem Takibi | Yevmiyelerim",
+    description: "Müşteri için teklif kalemlerini, miktarları, iskonto ve KDV bilgilerini düzenleyip PDF çıktısını kontrol etmeyi öğrenin.",
+    heading: "Müşteri tekliflerini kalem kalem hazırlayın",
+    intro: "Yevmiyelerim teklif ekranı, işin kalemlerini ve hesaplanan tutarları müşteriyle paylaşmadan önce düzenlemenize yardımcı olur. Her teklifi geçerlilik tarihi ve müşteri bilgisiyle kontrol edin.",
+    sections: [
+      { heading: "Kalemleri belirleyin", text: "İlgili müşteriyi seçin. Her kaleme açıklama, miktar, birim ve fiyat girin. Malzeme ile işçilik farklı fiyatlandırılıyorsa ayrı satırlar kullanın. Birimlerin teklif kapsamına uygun olduğunu doğrulayın." },
+      { heading: "İskonto ve vergiyi kontrol edin", text: "Ara toplamı kalemlerden karşılaştırın. Uygulanacak iskonto ve KDV oranını kendi işleminize göre girin. Vergi oranını otomatik doğru kabul etmeyin; mevzuat ve işlem türü için muhasebecinizle kontrol edin." },
+      { heading: "PDF paylaşımına hazırlanın", text: "Geçerlilik tarihini ve açıklamaları gözden geçirin. PDF çıktısında müşteri, kalemler ve genel toplamı doğrulayın. Teklif henüz kabul edilmediyse tutarı gerçekleşmiş tahsilat olarak kaydetmeyin." },
+    ],
+  },
+  {
+    path: "/is-maliyet-hesaplama/",
+    query: "iş maliyet hesaplama",
+    title: "İş Maliyeti Hesaplama ve İşçilik Kontrolü | Yevmiyelerim",
+    description: "İşçilik, malzeme ve işe bağlı giderleri ayrı inceleyerek iş maliyetini karşılaştırın. Örnek hesap ve kayıt kontrol adımlarını görün.",
+    heading: "İşçilik ve malzeme maliyetini karşılaştırın",
+    intro: "Bir işin maliyetini değerlendirmek için gerçekleşen işçilik ve malzeme kayıtlarını teklif bedelinden ayırmak gerekir. Yevmiyelerim’de işe bağlı kayıtları inceleyerek bu karşılaştırmaya başlayabilirsiniz.",
+    sections: [
+      { heading: "İşçilik tutarını hesaplayın", text: "Her çalışanın gün karşılığını günlük ücretle çarpın ve ilgili ek çalışmaları kontrol edin. Örneğin üç gün × 1.500 TL, 4.500 TL temel işçilik eder. Avans bir ödeme biçimidir; aynı hak edişe ikinci maliyet olarak eklemeyin." },
+      { heading: "Malzeme ve giderleri ayırın", text: "İşe ayrılan malzemelerin miktar ve birim maliyetlerini kontrol edin. Ulaşım gibi doğrudan giderleri ilgili işe bağlayın. Aynı malzemeyi hem stok çıkışı hem gider toplamında iki kez saymadığınızdan emin olun." },
+      { heading: "Teklif ile gerçekleşeni karşılaştırın", text: "Teklif bedelinden doğruladığınız maliyetleri çıkararak yaklaşık farkı inceleyin. Örneğin 12.000 TL bedel ve 9.000 TL kayıtlı maliyet arasında 3.000 TL fark vardır. Genel giderler, vergiler ve tahsilat durumu ayrıca değerlendirilmelidir." },
+    ],
+  },
+];

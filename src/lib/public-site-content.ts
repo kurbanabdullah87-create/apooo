@@ -106,13 +106,27 @@ function siteFrame(body: string): string {
   if (extra.length) body += `<section class="ps-section ps-article">${extra.map(({ heading, text }) => `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(text)}</p></section>`).join("")}<p><a href="/gizlilik">Gizlilik</a> · <a href="/hesap-sil">Hesap silme</a> · <a href="/iletisim/">İletişim</a></p></section>`;
   body = body.replace(/<h1>(?!Yevmiyelerim)/, "<h1>Yevmiyelerim · ");
   if (body.includes('class="ps-hero"')) body += `<section class="ps-section ps-article">${homeSections.map(({ heading, text }) => `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(text)}</p></section>`).join("")}<p><a href="/yevmiye-programi/">Yevmiye programı</a> · <a href="/rehber/yevmiye-takibi/">Yevmiye defteri rehberi</a> · <a href="/rehber/cari-hesap-takibi/">Cari hesap takibi</a> · <a href="/ozellikler/">Tüm özellikleri inceleyin</a> · <a href="/cirak-odeme-takibi/">Çırak ödeme takibi</a> · <a href="/cari-takip/">Cari hesap rehberi</a></p><h2>Merak edilenler</h2>${publicQuestions.slice(0, 8).map(({ q, a }) => `<section><h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p></section>`).join("")}<p><a href="/sss/">Tüm soruları görün</a> · <a href="/auth">Hesabınıza giriş yapın</a></p><h2>Android uygulaması</h2><p>Yevmiyelerim’in Android sürümü saha kayıtlarını telefondan takip etmek için tasarlanmıştır. Kullanım adımları için <a href="/rehber/">rehberleri</a> inceleyin.</p></section>`;
+  if (body.includes('class="ps-hero"')) body += `<section class="ps-section ps-article"><h2>İşletme araçları ve takip rehberleri</h2><ul>${editorialPages.map((page) => `<li><a href="${page.path}">${escapeHtml(page.heading)}</a></li>`).join("")}</ul></section>`;
   if (body.includes('class="ps-hero"')) body += `<section class="ps-section ps-article"><h2>İlk kaydınızı nasıl oluşturursunuz?</h2><p>Önce müşteriyi cari hesabınıza ekleyin, ardından işi bu müşteriyle ilişkilendirin. Çalışanların günlerini yevmiye ekranına girin. Tahsilat geldiğinde tutarı ve tarihi kaydedin; kalan bakiyeyi cari ekstrede kontrol edin.</p><h2>Kasa ile cari arasındaki fark</h2><p>Cari hesap müşterinin borç ve alacağını izler. Kasa ise kaydettiğiniz para giriş ve çıkışlarını gösterir. Örneğin kısmi tahsilat hem müşterinin kalan borcunu azaltır hem de kasaya giriş olarak görünür.</p><p><a href="/rehber/">Tüm kullanım yazılarını okuyun</a> · <a href="https://wa.me/905540246132">WhatsApp destek</a></p></section>`;
 return `<div class="public-site">${siteNav()}<main id="main-content">${body}</main><footer class="ps-footer"><a href="/ozellikler/">Özellikler</a><a href="/yevmiye-programi/">Yevmiye programı</a><a href="/cirak-odeme-takibi/">Çırak ödemeleri</a><a href="/cari-takip/">Cari takip</a><a href="/avans-maas-takibi/">Avans ve maaş</a><a href="/hakkimizda/">Hakkımızda</a><a href="/iletisim/">İletişim</a><span>Yevmiyelerim · workorapp.com</span><a href="/rehber/">Kullanım rehberi</a><a href="/sss/">Sık sorulanlar</a><a href="/gizlilik">Gizlilik</a><a href="/kullanim-sartlari">Kullanım koşulları</a><a href="/hesap-sil">Hesap silme</a><a href="https://wa.me/905540246132">WhatsApp destek</a></footer></div>`;
 }
 
+const relatedGuideByPage: Record<string, string> = {
+  "/puantaj-takibi/": "puantaj-tutma",
+  "/is-takip-programi/": "is-planlama",
+  "/gider-takip-programi/": "gider-ve-kasa",
+  "/kasa-takip-programi/": "gider-ve-kasa",
+  "/is-maliyet-hesaplama/": "is-planlama",
+  "/cari-takip/": "cari-hesap-takibi",
+  "/cirak-odeme-takibi/": "cirak-odeme-takibi",
+  "/yevmiye-programi/": "yevmiye-takibi",
+  "/avans-maas-takibi/": "cirak-odeme-takibi",
+};
+
 export function renderEditorialPage(page: EditorialPage): string {
   const sections = [...page.sections, ...(editorialExtras[page.path] ?? [])];
-  return siteFrame(`<article class="ps-section ps-article"><nav aria-label="İçerik yolu"><a href="/">Ana sayfa</a> / ${escapeHtml(page.heading)}</nav><h1>${escapeHtml(page.heading)}</h1><p class="ps-lead">${escapeHtml(page.intro)}</p>${sections.map(({ heading, text }) => `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(text)}</p></section>`).join("")}<section><h2>İlgili konular</h2><ul>${editorialPages.filter((entry) => entry.path !== page.path).map((entry) => `<li><a href="${entry.path}">${escapeHtml(entry.heading)}</a></li>`).join("")}</ul><p><a href="/rehber/">Kullanım rehberleri</a> · <a href="/auth">Giriş yap</a></p></section></article>`);
+  const guide = publicGuides.find((entry) => entry.slug === relatedGuideByPage[page.path]);
+  return siteFrame(`<article class="ps-section ps-article"><nav aria-label="İçerik yolu"><a href="/">Ana sayfa</a> / ${escapeHtml(page.heading)}</nav><h1>${escapeHtml(page.heading)}</h1><p class="ps-lead">${escapeHtml(page.intro)}</p>${sections.map(({ heading, text }) => `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(text)}</p></section>`).join("")}<section><h2>İlgili konular</h2><ul>${editorialPages.filter((entry) => entry.path !== page.path).map((entry) => `<li><a href="${entry.path}">${escapeHtml(entry.heading)}</a></li>`).join("")}</ul><p>${guide ? `<a href="/rehber/${guide.slug}/">${escapeHtml(guide.title)}</a> · ` : ""}<a href="/rehber/">Kullanım rehberleri</a> · <a href="/auth">Giriş yap</a></p></section></article>`);
 }
 
 export function renderPublicHome(): string {

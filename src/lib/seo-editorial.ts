@@ -1,3 +1,5 @@
+import { featurePages } from "./seo-feature-pages";
+
 export type EditorialPage = {
   path: string;
   query: string;
@@ -8,7 +10,7 @@ export type EditorialPage = {
   sections: { heading: string; text: string }[];
 };
 
-export const editorialPages: EditorialPage[] = [
+const existingEditorialPages: EditorialPage[] = [
   {
     path: "/yevmiye-programi/",
     query: "usta yevmiye programı",
@@ -90,6 +92,8 @@ export const editorialPages: EditorialPage[] = [
     ],
   },
 ];
+
+export const editorialPages = [...existingEditorialPages, ...featurePages];
 
 export const editorialExtras: Record<string, { heading: string; text: string }[]> = {
   "/yevmiye-programi/": [

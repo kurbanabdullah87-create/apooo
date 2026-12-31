@@ -88,6 +88,7 @@ export function publicSitePlugin(): Plugin {
       });
     },
     generateBundle() {
+      this.emitFile({ type: "asset", fileName: "landing/index.html", source: pageHtml("Yevmiye Defteri Uygulaması ve Cari Hesap", siteDescription, "/", renderPublicHome()) });
       const pages = publicPages();
       for (const page of pages) this.emitFile({ type: "asset", fileName: page.path.endsWith("/") ? `${page.path.slice(1)}index.html` : `${page.path.slice(1)}.html`, source: pageHtml(page.title, page.description, page.path, page.content) });
       const origin = publicOrigin();
