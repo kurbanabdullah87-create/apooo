@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 import { ProfileContext, type ProfileContextValue } from "@/lib/work-profile-context";
@@ -9,17 +9,22 @@ export type BusinessProfile = {
   phone: string | null; currency: string; default_hourly_rate: number | null; color: string;
   is_default: boolean; is_archived: boolean;
 };
+export const businessProfilesQuery = (userId: string) => queryOptions({
+  queryKey: ["business-profiles", userId],
+  staleTime: 60_000,
+  queryFn: async ({ signal }) => {
+    const { data, error } = await supabase.from("business_profiles").select("*")
+      .eq("team_id", userId).order("is_default", { ascending: false }).order("name").abortSignal(signal);
+    if (error) throw error;
+    return (data ?? []) as BusinessProfile[];
+  },
+});
 export function BusinessProfileProvider({ children }: { children: ReactNode }) {
   const me = useMe();
   const qc = useQueryClient();
   const profilesQuery = useQuery({
-    queryKey: ["business-profiles", me.data?.id], enabled: Boolean(me.data?.isUsta && me.data.id),
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("business_profiles").select("*").eq("team_id", me.data!.id).order("is_default", { ascending: false }).order("name");
-      if (error) throw error;
-      return (data ?? []) as BusinessProfile[];
-    },
+    ...businessProfilesQuery(me.data?.id ?? ""),
+    enabled: Boolean(me.data?.isUsta && me.data.id),
   });
   const storageKey = `saha-active-profile:${me.data?.id ?? "guest"}`;
   const [savedId, setSavedId] = useState<string | null>(null);

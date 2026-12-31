@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
 import { recordAuthBounce } from "@/lib/auth-bounce";
 import { AppShell } from "@/components/app/AppShell";
-import { BusinessProfileProvider } from "@/lib/work-profiles";
+import { BusinessProfileProvider, businessProfilesQuery } from "@/lib/work-profiles";
 import { useMe } from "@/hooks/use-me";
 import { workspaceRolesQuery } from "@/lib/workspace-roles";
 
@@ -26,6 +26,7 @@ export const Route = createFileRoute("/_authenticated")({
         .catch(() => ({ data: null, error: { message: "Rol doğrulanamadı." } }));
       const isUsta = error ? null : Boolean(data?.some((row) => row.role === "usta") && !data.some((row) => row.role === "cirak"));
       if (isUsta === false) throw redirect({ to: "/odemelerim" });
+      if (isUsta) void context.queryClient.prefetchQuery(businessProfilesQuery(user.id));
     }
     return { legalUser: user };
   },
