@@ -262,7 +262,13 @@ try {
     console.log("[db:migrate] Exchange-rate snapshot RPC is secured.");
 
     const [{ cardPaymentFunctionExists }] = await tx`
-      SELECT to_regprocedure('public.record_credit_card_installment_payment(uuid,integer,numeric,date,text,text,text,text)') IS NOT NULL AS "cardPaymentFunctionExists"
+      SELECT EXISTS (
+        SELECT 1 FROM pg_proc
+        WHERE oid=to_regprocedure('public.record_credit_card_installment_payment(uuid,integer,numeric,date,text,text,text,text)')
+          AND prosecdef AND proconfig @> ARRAY['search_path=""']::text[]
+      ) AND coalesce(has_function_privilege('authenticated', to_regprocedure('public.record_credit_card_installment_payment(uuid,integer,numeric,date,text,text,text,text)'), 'EXECUTE'), false)
+        AND NOT coalesce(has_function_privilege('anon', to_regprocedure('public.record_credit_card_installment_payment(uuid,integer,numeric,date,text,text,text,text)'), 'EXECUTE'), true)
+        AS "cardPaymentFunctionExists"
     `;
     let appliedCardPaymentMigration = false;
     if (!cardPaymentFunctionExists) {
