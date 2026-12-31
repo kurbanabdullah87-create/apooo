@@ -38,3 +38,8 @@ jobs:
         run: |
           npx --yes wrangler@4 versions upload --config wrangler.versions.jsonc --keep-vars --tag "$GITHUB_SHA"
           npx --yes wrangler@4 versions deploy --name yevmiyelerim --version-tag "$GITHUB_SHA@100%" --yes
+      - name: Verify production
+        run: |
+          for path in /auth /gizlilik /hesap-sil /robots.txt /sitemap.xml; do
+            curl --fail --silent --show-error --retry 3 "https://workorapp.com$path" --output /dev/null
+          done

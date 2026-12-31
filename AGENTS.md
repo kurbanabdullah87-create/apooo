@@ -30,5 +30,9 @@ Build: npm run build (önce veritabanı geçişi çalışır).
 # Projeye özel
 - Supabase incelemesini ilgili tablo, fonksiyon veya politikayla sınırla; tanı sorgularını LIMIT 5 ile çalıştır.
 - Android için yerel web paketini kullan; APK değişikliklerinde Android derlemesini doğrula.
-- Yetkilendirilen yayınları GitHub ve Vercel üzerinden doğrula; Supabase'i yalnız özellik gerektirirse değiştir.
 - Büyük dosyaları okuma: `public/fonts/DejaVuSans-Bold.ttf`, `public/fonts/DejaVuSans.ttf`.
+
+# Cloudflare üretim yayını
+- Yetkilendirilen web değişikliklerini cloudflare-production dalına gönder. GitHub Actions, yevmiyelerim Worker üzerinden https://workorapp.com adresine yayımlar; Actions ve canlı yanıtları doğrula. main eski Vercel sürümüdür.
+- Supabase''i yalnız özellik gerektirirse değiştir. Yayın sırlarını repoya yazma.
+
