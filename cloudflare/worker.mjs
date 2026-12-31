@@ -1,3 +1,6 @@
+import { handlePublicRates } from "./public-rates.mjs";
+import { isPrivatePageUrl } from "./seo-paths.mjs";
+
 const API_PATH = /^\/(auth|rest|storage|functions)\/v1(?:\/|$)/;
 const FORWARDED_HEADERS = [
   "accept", "accept-profile", "apikey", "authorization", "content-type",
@@ -107,6 +110,10 @@ export default {
     }
     const response = await routeRequest(request, env, ctx);
     const secured = new Response(response.body, response);
+    if (isPrivatePageUrl(url)) {
+      secured.headers.set("X-Robots-Tag", "noindex, nofollow");
+      secured.headers.set("Cache-Control", "private, no-store");
+    }
     secured.headers.set("Strict-Transport-Security", "max-age=31536000");
     secured.headers.set("X-Content-Type-Options", "nosniff");
     secured.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -155,4 +162,3 @@ function routeRequest(request, env, ctx) {
     }
     return handleGateway(request, env);
 }
-import { handlePublicRates } from "./public-rates.mjs";

@@ -19,6 +19,8 @@
 | Gider ve kasa takip programı | /rehber/gider-ve-kasa/ |
 
 ## Teknik kurulum
+- robots.txt yalnız iç servis yollarını taramaya kapatır. Özel HTML rotaları taranabilir ve HTTP yanıtında noindex alır.
+- Robots erişim kontrolü sağlamaz. Oturum ve Supabase RLS koruması bağımsız kalır.
 - Vite eklentisi açık sayfaları statik HTML olarak üretir; özel uygulama rotaları indekslenmez.
 - Sitemap üretimi scripts/generate-sitemap.mjs ve scripts/public-site-plugin.ts içindedir.
 - Google doğrulama etiketi index.html içindedir; VITE_GOOGLE_SITE_VERIFICATION ile güncellenebilir.
@@ -28,6 +30,7 @@
 - Bildirim indekslenme garantisi vermez.
 
 ## Manuel adımlar
+- Search Console URL Denetimi'nde /panel ve /auth için canlı URL testini açın. noindex başlığının görüldüğünü kontrol edin; bu URL'ler için dizine ekleme istemeyin.
 1. Yayından sonra sitemap.xml ve robots.txt adreslerini açıp kontrol edin.
 2. https://search.google.com/search-console adresinde alan adı mülkünü DNS TXT ile doğrulayın.
 3. URL öneki kullanıyorsanız HTML etiketi içeriğini Google değişkenine girip yeniden yayımlayın ve Doğrula'ya basın.

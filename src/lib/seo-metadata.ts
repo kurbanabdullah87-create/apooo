@@ -14,7 +14,7 @@ export const pageMetadata: Record<string, { title: string; description: string }
   "/rehber/esnaf-cari-hesap/": { title: "Yevmiyelerim | Esnaf İçin Cari Hesap ve Tahsilat Rehberi", description: "Esnaf için cari hesapta borç ve kısmi tahsilatları ayırın. Devreden bakiye örneğiyle müşteri ekstresini nasıl kontrol edeceğinizi öğrenin. İnceleyin." },
   "/rehber/yevmiye-takibi/": { title: "Yevmiyelerim | Yevmiye Nasıl Hesaplanır? Ücret Örnekleri", description: "Günlük ücret ile çalışılan günleri çarparak yevmiyeyi hesaplayın. Yarım gün, avans ve ödeme örnekleriyle dönem bakiyesini kontrol edin. İnceleyin." },
   "/rehber/cari-hesap-takibi/": { title: "Yevmiyelerim | Cari Hesap Takibi ve Tahsilat Örnekleri", description: "Müşteri borçlarını, kısmi tahsilatları ve kalan bakiyeyi tarih sırasıyla inceleyin. Cari ekstreyi paylaşmadan önce hareketleri kontrol edin." },
-  "/rehber/gider-ve-kasa/": { title: "Yevmiyelerim | Aylık Gider ve Kasa Takibi Rehberi", description: "Aylık giderleri kategori ve tarihe göre inceleyin, kasa giriş ve çıkışlarını karşılaştırın. Dövizli hareketlerde nelere bakacağınızı öğrenin." },
+  "/rehber/gider-ve-kasa/": { title: "Yevmiyelerim | Aylık Gider ve Kasa Takibi İçin Rehber", description: "Aylık giderleri kategori ve tarihe göre inceleyin, kasa giriş ve çıkışlarını karşılaştırın. Dövizli hareketlerde nelere bakacağınızı öğrenin." },
   "/rehber/is-planlama/": { title: "Yevmiyelerim | Saha İşi ve Randevu Planlama Rehberi", description: "Saha işlerini müşteri, tarih ve durum bilgileriyle planlayın. Randevu çakışmalarını kontrol etmek ve tamamlanan işleri izlemek için rehberi okuyun." },
 };
 

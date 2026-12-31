@@ -2,6 +2,7 @@ import { loadEnv, type Plugin } from "vite";
 import { SITE_ORIGIN, SITE_NAME, SITE_ALTERNATE_NAME } from "../src/lib/site-seo";
 import { editorialPages } from "../src/lib/seo-editorial";
 import { renderSitemap } from "./generate-sitemap.mjs";
+import { renderRobots } from "../cloudflare/seo-paths.mjs";
 import { pageMetadata } from "../src/lib/seo-metadata";
 import { escapePublicHtml, publicGuides, publicQuestions, renderEditorialPage, renderGuide, renderGuideIndex, renderPublicAbout, renderPublicFaq, renderPublicHome, renderPublicLegal, renderWageCalculator, siteDescription } from "../src/lib/public-site-content";
 
@@ -92,12 +93,7 @@ export function publicSitePlugin(): Plugin {
       const origin = publicOrigin();
       const urls = ["/", ...pages.map((page) => page.path)];
       this.emitFile({ type: "asset", fileName: "sitemap.xml", source: renderSitemap(urls) });
-      const privatePaths = ["/panel", "/auth", "/ayarlar", "/admin", "/isler", "/cari", "/yevmiye", "/kasa", "/banka", "/stok", "/ekipman", "/rapor", "/teklif", "/randevu", "/puantaj", "/giderler", "/doviz", "/yapay-zeka", "/odemelerim", "/metraj", "/sozlesme", "/saglik", "/rota", "/premium", "/plan", "/hava", "/gunluk", "/garanti", "/hesaplayici", "/tekrarlayan", "/tedarikci", "/alim", "/__supabase/", "/__rates"];
-      const robotsRules = privatePaths.flatMap((path) => {
-        const base = path.replace(/\/+$/, "");
-        return [`Disallow: ${base}$`, `Disallow: ${base}/`, `Disallow: ${base}?`];
-      });
-      this.emitFile({ type: "asset", fileName: "robots.txt", source: `User-agent: *\nAllow: /\n${robotsRules.join("\n")}\nSitemap: ${origin}/sitemap.xml\n` });
+      this.emitFile({ type: "asset", fileName: "robots.txt", source: renderRobots(origin) });
     },
   };
 }

@@ -1,9 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { gatewayTarget, handleGateway, handleAsset } from "./worker.mjs";
+import { isPrivatePageUrl, renderRobots } from "./seo-paths.mjs";
 
 const origin = "https://diaefnkygcbpbzrtmank.supabase.co";
 const base = "https://example.workers.dev";
+
+test("robots allows crawling private shells so noindex can be read", () => {
+  const robots = renderRobots("https://workorapp.com");
+  assert.match(robots, /Disallow: \/__/);
+  assert.doesNotMatch(robots, /Disallow: \/(?:panel|auth|cari)/);
+  assert.match(robots, /Sitemap: https:\/\/workorapp\.com\/sitemap\.xml/);
+  assert.equal(isPrivatePageUrl(new URL(base + "/cari-takip/")), false);
+  assert.equal(isPrivatePageUrl(new URL(base + "/cari/123?tab=1")), true);
+});
+
+test("private pages and account deletion flow are noindex and never cached", async () => {
+  const assets = { fetch: async () => new Response("<html>Shell</html>", { headers: { "Content-Type": "text/html" } }) };
+  for (const path of ["/panel", "/auth?next=panel", "/cari/123", "/hesap-sil?app=1"]) {
+    const response = await worker.fetch(new Request(base + path), { ASSETS: assets });
+    assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow", path);
+    assert.match(response.headers.get("Cache-Control"), /no-store/, path);
+  }
+  const home = await worker.fetch(new Request(base + "/"), { ASSETS: assets });
+  assert.equal(home.headers.get("X-Robots-Tag"), null);
+});
 
 test("www custom domain redirects to the canonical HTTPS host", async () => {
   const response = await worker.fetch(new Request("https://www.workorapp.com/auth?source=www"), {});

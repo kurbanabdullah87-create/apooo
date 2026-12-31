@@ -35,7 +35,7 @@ for (const match of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
   }
 }
 const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
-const headers = vercel.headers.map(({ source, headers }) =>
+const headers = vercel.headers.filter((rule) => !rule.has).map(({ source, headers }) =>
   [source === "/(.*)" ? "/*" : source.replace(/\/:\w+\*$/, "/*"), ...headers.map(({ key, value }) => `  ${key}: ${value}`)].join("\n")
 ).join("\n\n");
 writeFileSync(resolve(config.assets.directory, "_headers"), headers + "\n");
