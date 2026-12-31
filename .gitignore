@@ -25,3 +25,6 @@ logs/
 /datasets/
 /exports/
 /backups/
+
+.cloudflare-dist/
+.public-landing-dist/
