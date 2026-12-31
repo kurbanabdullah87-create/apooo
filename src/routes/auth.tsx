@@ -46,7 +46,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthBrandMark() {
-  return <span className="auth-brand-mark" aria-hidden="true"><img src="/brand-mark-v4.svg" alt="" width={48} height={48}/></span>;
+  return <span className="auth-brand-mark" aria-hidden="true"><img src="/brand-mark-v5.svg" alt="" width={48} height={48}/></span>;
 }
 
 function GoogleMark() {

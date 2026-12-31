@@ -93,7 +93,7 @@ function escapeHtml(value: string): string {
 }
 
 function siteNav(): string {
-  return `<header class="ps-header"><a class="ps-brand" href="/"><img src="/brand-mark-v3.webp" width="36" height="36" alt="" decoding="async"> Yevmiyelerim</a><nav aria-label="Ana menü"><a href="/ozellikler/">Özellikler</a><a href="/yevmiye-hesaplama/">Yevmiye hesapla</a><a href="/rehber/">Rehber</a><a href="/sss/">Sık sorulanlar</a><a href="/hakkimizda/">Hakkımızda</a><a class="ps-login" href="/auth">Giriş yap</a></nav></header>`;
+  return `<header class="ps-header"><a class="ps-brand" href="/"><img src="/brand-mark-v5.svg" width="36" height="36" alt="" decoding="async"> Yevmiyelerim</a><nav aria-label="Ana menü"><a href="/ozellikler/">Özellikler</a><a href="/yevmiye-hesaplama/">Yevmiye hesapla</a><a href="/rehber/">Rehber</a><a href="/sss/">Sık sorulanlar</a><a href="/hakkimizda/">Hakkımızda</a><a class="ps-login" href="/auth">Giriş yap</a></nav></header>`;
 }
 
 function guideLinks(): string {

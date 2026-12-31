@@ -5,7 +5,7 @@ import { validateReceiptImage } from "@/lib/security/fileFirewall";
 
 const client = supabase as unknown as SupabaseClient;
 export const appBrandingKey = ["app-branding"] as const;
-export const defaultBrandMark = "/brand-mark-v3.svg";
+export const defaultBrandMark = "/brand-mark-v5.svg";
 
 export function useAppBranding() {
   return useQuery({
