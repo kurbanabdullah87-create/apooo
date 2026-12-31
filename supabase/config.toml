@@ -27,3 +27,6 @@ verify_jwt = true
 verify_jwt = true
 [functions.payroll-monthly]
 verify_jwt = false
+
+[functions.external-ai]
+verify_jwt = false

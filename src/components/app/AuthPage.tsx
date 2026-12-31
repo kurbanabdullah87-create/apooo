@@ -282,7 +282,7 @@ export function AuthPage() {
         <aside className="auth-intro relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex xl:px-20 xl:py-12">
           <div className="relative flex items-center gap-3">
             <AuthBrandMark />
-            <div><p className="text-lg font-bold tracking-tight">Yevmiye &amp; Finans</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div>
+            <div><p className="text-lg font-bold tracking-tight">Workor</p><p className="text-xs text-muted-foreground">{t("İş ve finans yönetimi")}</p></div>
           </div>
           <div className="relative max-w-xl py-12">
             <p className="mb-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{APP_NAME} · İş ve finans yönetimi</p>
