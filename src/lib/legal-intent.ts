@@ -1,0 +1,15 @@
+import { LEGAL_VERSION } from "@/lib/legal-documents";
+
+const KEY = "saha-signup-legal-intent";
+export function saveSignupConsent(target: string) {
+  try { localStorage.setItem(KEY, JSON.stringify({ target: target.toLowerCase(), version: LEGAL_VERSION, at: Date.now() })); } catch { /* Storage may be unavailable. */ }
+}
+export function hasSignupConsent(email: string, provider?: string) {
+  try {
+    const intent = JSON.parse(localStorage.getItem(KEY) ?? "null") as { target?: string; version?: string; at?: number } | null;
+    return Boolean(intent?.version === LEGAL_VERSION && typeof intent.at === "number" &&
+      Date.now() >= intent.at && Date.now() - intent.at < 86_400_000 &&
+      (intent.target === email.toLowerCase() || (provider && intent.target === `oauth:${provider}`)));
+  } catch { return false; }
+}
+export function clearSignupConsent() { try { localStorage.removeItem(KEY); } catch { /* Optional storage. */ } }

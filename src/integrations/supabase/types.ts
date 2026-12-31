@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      workspace_preferences: {
+        Row: { user_id: string; workspace_type: string; updated_at: string };
+        Insert: { user_id: string; workspace_type: string; updated_at?: string };
+        Update: { workspace_type?: string; updated_at?: string };
+        Relationships: [];
+      };
+      staff_employment_settings: {
+        Row: { worker_id: string; team_id: string; title: string | null; hire_date: string | null; end_date: string | null; pay_type: string; pay_rate: number | null; currency: string; standard_hours: number; annual_leave_days: number | null; payroll_day: number | null; sgk_status: string; sgk_start: string | null; sgk_reminder: string | null; updated_at: string };
+        Insert: { worker_id: string; team_id?: string; title?: string | null; hire_date?: string | null; end_date?: string | null; pay_type?: string; pay_rate?: number | null; currency?: string; standard_hours?: number; annual_leave_days?: number | null; payroll_day?: number | null; sgk_status?: string; sgk_start?: string | null; sgk_reminder?: string | null; updated_at?: string };
+        Update: { title?: string | null; hire_date?: string | null; end_date?: string | null; pay_type?: string; pay_rate?: number | null; currency?: string; standard_hours?: number; annual_leave_days?: number | null; payroll_day?: number | null; sgk_status?: string; sgk_start?: string | null; sgk_reminder?: string | null; updated_at?: string };
+        Relationships: [];
+      };
+      payroll_monthly_archives: {
+        Row: { team_id: string; profile_id: string; worker_id: string; period: string; object_path: string; created_at: string };
+        Insert: { team_id: string; profile_id: string; worker_id: string; period: string; object_path: string; created_at?: string };
+        Update: { object_path?: string };
+        Relationships: [];
+      };
+      staff_leave_requests: {
+        Row: { id: string; team_id: string; applicant_id: string; applicant_name: string; request_type: string; start_on: string; end_on: string; note: string | null; status: string; reviewer_id: string | null; reviewed_at: string | null; created_at: string };
+        Insert: { id?: string; team_id: string; applicant_id: string; applicant_name: string; request_type: string; start_on: string; end_on: string; note?: string | null; status?: string };
+        Update: { status?: string; reviewer_id?: string | null; reviewed_at?: string | null };
+        Relationships: [];
+      };
+      staff_employment_events: {
+        Row: { id: string; team_id: string; worker_id: string; kind: string; category: string; start_on: string; end_on: string; status: string; reference: string | null; note: string | null; premium_days: number | null; missing_days: number | null; gross_amount: number | null; created_at: string };
+        Insert: { id?: string; team_id?: string; worker_id: string; kind: string; category: string; start_on: string; end_on: string; status: string; reference?: string | null; note?: string | null; premium_days?: number | null; missing_days?: number | null; gross_amount?: number | null; created_at?: string };
+        Update: { id?: string; team_id?: string; worker_id?: string; kind?: string; category?: string; start_on?: string; end_on?: string; status?: string; reference?: string | null; note?: string | null; premium_days?: number | null; missing_days?: number | null; gross_amount?: number | null; created_at?: string };
+        Relationships: [];
+      };
+      platform_navigation: {
+        Row: { id: number; mobile_nav: string[]; quick_add_visible: boolean; panel_order: string[]; workspace_audiences: Json }
+        Insert: { id: number; mobile_nav: string[]; quick_add_visible?: boolean; panel_order?: string[]; workspace_audiences?: Json }
+        Update: { mobile_nav?: string[]; quick_add_visible?: boolean; panel_order?: string[]; workspace_audiences?: Json }
+        Relationships: []
+      }
       ai_consents: {
         Row: { user_id: string; granted_at: string | null; revoked_at: string | null }
         Insert: { user_id: string; granted_at?: string | null; revoked_at?: string | null }
@@ -334,6 +370,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      review_staff_leave: { Args: { request_id: string; decision: string }; Returns: boolean };
+      apprentice_workspace_page: { Args: { _section: string; _offset?: number }; Returns: Json }
+      legal_consent_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      record_legal_acceptance: { Args: { _terms_version: string; _privacy_version: string; _terms_accepted: boolean; _notice_read: boolean }; Returns: Json }
+      set_legal_preference: { Args: { _purpose: string; _enabled: boolean; _version: string }; Returns: Json }
+      legal_consent_history: { Args: Record<PropertyKey, never>; Returns: { document_key: string; version: string; action: string; recorded_at: string; sha256_hex: string }[] }
       ai_usage_increment: { Args: { uid: string; daily_limit: number }; Returns: boolean }
       record_app_usage: { Args: { _event_type: string; _module: string }; Returns: undefined }
       admin_usage_summary: { Args: never; Returns: Json }
@@ -349,7 +391,10 @@ export type Database = {
       delete_plan_campaign: { Args: { _id: string }; Returns: undefined }
       set_plan_price: { Args: { _plan_code: string; _amount: number }; Returns: undefined }
       get_current_access: { Args: never; Returns: { is_admin: boolean; is_premium: boolean; expires_at: string | null }[] }
+      is_admin: { Args: never; Returns: boolean }
       list_authorized_emails: { Args: never; Returns: { email: string; created_at: string }[] }
+      admin_list_workspace_types: { Args: never; Returns: { user_id: string; email: string; display_name: string | null; workspace_type: string }[] }
+      admin_set_workspace_type: { Args: { _user_id: string; _type: string }; Returns: undefined }
       admin_list_authorized_emails: { Args: never; Returns: { email: string; enabled: boolean; is_admin: boolean; created_at: string }[] }
       admin_list_authorized_module_access: { Args: never; Returns: { email: string; enabled: boolean; is_admin: boolean; registered: boolean; email_confirmed: boolean; module_access: Json }[] }
       admin_set_authorized_module_access: { Args: { _email: string; _module: string; _enabled: boolean }; Returns: undefined }

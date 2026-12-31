@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
 
@@ -10,26 +11,35 @@ export function moduleIsEnabled(moduleAccess: Record<string, boolean>, module: s
 function loadAccessSnapshot(userId: string, signal: AbortSignal) {
   return Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).abortSignal(signal).maybeSingle(),
-    supabase.rpc("is_app_admin" as never).abortSignal(signal),
+    supabase.rpc("get_current_access").abortSignal(signal),
     supabase.rpc("get_current_module_access").abortSignal(signal),
+    supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "cirak").limit(1).abortSignal(signal),
   ]);
 }
 export function useMe() {
-  return useQuery({
+  const result = useQuery({
     queryKey: ["me"],
     networkMode: "always",
-    staleTime: 10 * 60_000,
-    refetchOnMount: false,
+    staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const offline = typeof navigator !== "undefined" && !navigator.onLine;
       const user = await getAuthenticatedUserWithin();
       if (!user) return null;
+      const defaultFreeFeatures: Record<string, boolean> = {
+        panel: true, isler: true, cari: true, yevmiye: true, giderler: true, ayarlar: true, banka: true,
+        gider_yakit: true, gider_yemek: true, gider_hirdavat: true, gider_vergi: true,
+        gider_fis: true, gider_is_baglantisi: true, gider_butce: true,
+        cari_kredi_kontrolu: true,
+        taksit_kart_ekleme: true, taksit_plan_ekleme: true, taksit_odeme_kaydi: true,
+        panel_finans_grafik: true, isler_kar_marji: true, randevu_rota: true,
+        puantaj_csv: true, hesaplayici_gecmis: true,
+      };
       if (offline) return {
-        id: user.id, email: user.email ?? "", profile: null, isAdmin: false, accessCheckError: null,
-        featureAccessError: null, featureAccess: {}, moduleAccess: {}, moduleAccessError: null,
+        id: user.id, email: user.email ?? "", profile: null, isAdmin: false, accessCheckError: "Çevrimdışı; hesap yetkisi bağlantı gelince doğrulanacak.",
+        featureAccessError: null, featureAccess: defaultFreeFeatures, moduleAccess: {}, moduleAccessError: null,
         canUseModule: (_module: string) => true,
         canUseFeature: allFeaturesEnabled,
-        hasFullAccess: true, premiumExpiresAt: null, isUsta: false, canUsePayroll: true,
+        hasFullAccess: false, premiumExpiresAt: null, isUsta: false, isApprentice: false, canUsePayroll: false,
       };
       const requestController = new AbortController();
       const abortForQuery = () => requestController.abort(signal.reason);
@@ -60,34 +70,52 @@ export function useMe() {
         return {
         id: user.id, email: user.email ?? "", profile: null, isAdmin: false,
         accessCheckError: "Sunucu yavaş yanıt verdi; uygulama yerel oturumla açıldı.",
-        featureAccessError: null, featureAccess: {}, moduleAccess: {}, moduleAccessError: null,
+        featureAccessError: null, featureAccess: defaultFreeFeatures, moduleAccess: {}, moduleAccessError: null,
         canUseModule: (_module: string) => true, canUseFeature: allFeaturesEnabled,
-        hasFullAccess: true, premiumExpiresAt: null, isUsta: true, canUsePayroll: true,
+        hasFullAccess: false, premiumExpiresAt: null, isUsta: false, isApprentice: false, canUsePayroll: false,
         };
       }
-      const [{ data: profile }, { data: admin, error: accessError }, { data: moduleAccessData, error: moduleAccessError }] = snapshot.results;
-      const isAdmin = !accessError && admin === true;
+      const [{ data: profile, error: profileError }, { data: access, error: accessError }, { data: moduleAccessData, error: moduleAccessError }, { data: apprenticeRoles, error: roleError }] = snapshot.results;
+      // Fail closed if the access schema has not been migrated yet.
+      const entitlement = accessError ? null : access?.[0] ?? null;
+      const hasFullAccess = entitlement?.is_premium === true;
+      const featureAccess = defaultFreeFeatures;
       const moduleAccess = moduleAccessError || !moduleAccessData || typeof moduleAccessData !== "object" || Array.isArray(moduleAccessData)
         ? {}
         : moduleAccessData as Record<string, boolean>;
-      const isWorkspaceOwner = profile?.team_id === user.id;
+      // Ownership and subscription are different things: a free account that
+      // owns its workspace can use core operations, while paid modules remain gated.
+      const isWorkspaceOwner = profile?.team_id === user.id && !roleError && !apprenticeRoles?.length;
+      const isTeamMember = Boolean(apprenticeRoles?.length || (profile?.team_id && profile.team_id !== user.id));
       return {
         id: user.id,
         email: user.email ?? "",
         profile,
-        isAdmin,
-        accessCheckError: accessError?.message ?? null,
+        isAdmin: entitlement?.is_admin === true,
+        accessCheckError: profileError?.message ?? accessError?.message ?? moduleAccessError?.message ?? roleError?.message ?? (!profile ? "Hesap profili doğrulanamadı." : null),
         featureAccessError: null,
-        featureAccess: {},
+        featureAccess,
         moduleAccess,
         moduleAccessError: moduleAccessError?.message ?? null,
-        canUseModule: (module: string) => moduleIsEnabled(moduleAccess, module, isAdmin),
+        canUseModule: (module: string) => isTeamMember
+          ? module === "ayarlar" || (module === "yevmiye" && moduleAccess.yevmiye === true)
+          : moduleIsEnabled(moduleAccess, module, entitlement?.is_admin === true),
         canUseFeature: allFeaturesEnabled,
-        hasFullAccess: true,
-        premiumExpiresAt: null,
+        hasFullAccess,
+        premiumExpiresAt: entitlement?.expires_at ?? null,
         isUsta: isWorkspaceOwner,
-        canUsePayroll: true,
+        canUsePayroll: isWorkspaceOwner,
+        isApprentice: isTeamMember,
       };
     },
   });
+  const { refetch, data, dataUpdatedAt } = result;
+  useEffect(() => {
+    if (!data?.accessCheckError) return;
+    const retry = () => { if (navigator.onLine) void refetch(); };
+    const timer = window.setTimeout(retry, 10_000);
+    window.addEventListener("online", retry);
+    return () => { window.clearTimeout(timer); window.removeEventListener("online", retry); };
+  }, [data?.accessCheckError, dataUpdatedAt, refetch]);
+  return result;
 }

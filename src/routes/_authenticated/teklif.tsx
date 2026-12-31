@@ -1,5 +1,3 @@
-import { drawDocumentHeading, loadPdfLogo } from "@/lib/pdf-layout";
-import { drawPdfTable, finishPdfTables, formatPdfMoney, setPdfFont } from "@/lib/pdf-table";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowRight, FileDown, MessageCircle, Plus, Send, Trash2 } from "lucide-react";
@@ -9,14 +7,10 @@ import { Label } from "@/components/ui/label";
 import { APP_NAME } from "@/config/app";
 import { formatTL, todayISO } from "@/lib/finance";
 import { calculateOffer, offerConversionRate, type OfferLine } from "@/lib/offers";
-import { OfferRevisions } from "@/components/app/OfferRevisions";
 import { pageHead, useRecords, useSaveRecord, type Payload, type WorkRecord } from "@/lib/work";
 import { useLanguage } from "@/lib/language";
 import { saveFile } from "@/lib/file-transfer";
-import { preparePdfText } from "@/lib/pdf-font";
-import { useBusinessProfile } from "@/lib/work-profile-context";
 import { toast } from "sonner";
-import { useStructuredDraft } from "@/lib/form-draft";
 
 export const Route = createFileRoute("/_authenticated/teklif")({
   head: () => pageHead("Teklif ve Proforma", "Teklif oluşturun, paylaşın ve işe dönüştürün."),
@@ -50,7 +44,6 @@ function readLines(row: OfferRow): (OfferLine & { kind?: string })[] {
 }
 
 function OffersPage() {
-  const { activeProfile } = useBusinessProfile();
   const { t } = useLanguage();
   const offers = useRecords("offer");
   const existingJobs = useRecords("job");
@@ -65,10 +58,6 @@ function OffersPage() {
   const [lines, setLines] = useState<(OfferLine & { kind: "service" | "material" })[]>([
     emptyLine(),
   ]);
-  const draftValue = useMemo(() => ({ title, customer, validUntil, vatRate, discount, lines }), [title, customer, validUntil, vatRate, discount, lines]);
-  const draft = useStructuredDraft(true, "Teklif", draftValue, (value) => {
-    setTitle(value.title); setCustomer(value.customer); setValidUntil(value.validUntil); setVatRate(value.vatRate); setDiscount(value.discount); setLines(value.lines);
-  });
   const totals = useMemo(
     () => calculateOffer(lines, Number(vatRate) || 0, Number(discount) || 0),
     [lines, vatRate, discount],
@@ -79,16 +68,6 @@ function OffersPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!title.trim() || !customer.trim()) {
-      const field = document.getElementById(!title.trim() ? "offer-title" : "offer-customer");
-      field?.focus();
-      if (field instanceof HTMLInputElement) {
-        field.setCustomValidity(!title.trim() ? t("Teklif başlığını girin.") : t("Müşteri adını girin."));
-        field.reportValidity();
-        field.setCustomValidity("");
-      }
-      return;
-    }
     if (
       !title.trim() ||
       !customer.trim() ||
@@ -112,7 +91,6 @@ function OffersPage() {
         created_on: todayISO(),
       },
     });
-    draft.clear();
     setTitle("");
     setCustomer("");
     setLines([emptyLine()]);
@@ -126,34 +104,28 @@ function OffersPage() {
     try {
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
-      const pdfText = await preparePdfText(doc);
-      const logo = await loadPdfLogo(activeProfile?.logo_url);
-      let y = drawDocumentHeading(doc, {business:{name:activeProfile?.name || APP_NAME, phone:activeProfile?.phone ?? null, logo},
-        title:t("Teklif / Proforma"),number:row.id,date:new Date().toLocaleDateString("tr-TR"),
-        period:String(row.payload.valid_until ?? "")}, pdfText);
-      setPdfFont(doc,"bold");doc.setFontSize(12);doc.setTextColor("#102b44");
-      const customerLines = doc.splitTextToSize(pdfText(t("Müşteri") + ": " + String(row.payload.customer_name ?? "")),174) as string[];
-      doc.text(customerLines,18,y); y += customerLines.length*5+5;
-      setPdfFont(doc,"normal");doc.setFontSize(10);
-      const title = doc.splitTextToSize(pdfText(String(row.payload.title ?? "")),174) as string[];
-      doc.text(title,18,y); y += title.length*5+4;
-      const rows = readLines(row).map((line) => [
-        line.description, String(line.quantity), formatPdfMoney(Number(line.unitPrice)),
-      ]);
-      rows.push(
-        [t("Ara toplam"), "", formatPdfMoney(Number(row.payload.subtotal ?? 0))],
-        [t("İndirim"), "", formatPdfMoney(Number(row.payload.discount ?? 0))],
-        [t("KDV dâhil toplam"), "", formatPdfMoney(Number(row.payload.total ?? 0))],
-      );
-      drawPdfTable(doc, {
-        x: 18, y, text: pdfText, rows, professional:true, totalRows:3,
-        columns: [
-          { header: t("Açıklama"), width: 104 },
-          { header: t("Miktar"), width: 25, align: "right" },
-          { header: t("Birim fiyat / tutar"), width: 45, align: "right" },
-        ],
-      });
-      finishPdfTables(doc, pdfText);
+      doc.setFontSize(20);
+      doc.text(APP_NAME, 18, 22);
+      doc.setFontSize(14);
+      doc.text(t("Teklif / Proforma"), 18, 34);
+      doc.setFontSize(10);
+      doc.text(`${t("Müşteri")}: ${String(row.payload.customer_name ?? "")}`, 18, 44);
+      doc.text(`${t("Geçerlilik tarihi")}: ${String(row.payload.valid_until ?? "")}`, 18, 51);
+      doc.text(String(row.payload.title ?? ""), 18, 61);
+      let y = 72;
+      for (const line of readLines(row)) {
+        if (y > 265) {
+          doc.addPage();
+          y = 20;
+        }
+        const text = `${line.description} · ${line.quantity} × ${formatTL(Number(line.unitPrice))}`;
+        doc.text(text.slice(0, 110), 18, y);
+        y += 7;
+      }
+      y += 4;
+      doc.text(`${t("Ara toplam")}: ${formatTL(Number(row.payload.subtotal ?? 0))}`, 18, y);
+      doc.text(`${t("İndirim")}: ${formatTL(Number(row.payload.discount ?? 0))}`, 18, y + 7);
+      doc.text(`${t("KDV dâhil toplam")}: ${formatTL(Number(row.payload.total ?? 0))}`, 18, y + 16);
       await saveFile(doc.output("blob"), `teklif-${row.id.slice(0, 8)}.pdf`);
     } catch {
       toast.error(t("PDF oluşturulamadı."));
@@ -236,23 +208,20 @@ function OffersPage() {
           <p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">
             {t("Satış araçları")}
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">{t("Teklif ve Proforma")}</h1>
+          <div className="web-section-heading"><h1 className="mt-1 text-2xl font-bold tracking-tight">{t("Teklif ve Proforma")}</h1><span data-web-section-art="teklif" style={{ display: "none" }} aria-hidden="true" className="web-section-art"/></div>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("Teklif oluşturun, paylaşın ve onaylananı işe dönüştürün.")}
           </p>
         </div>
         <div className="rounded-2xl border bg-card px-4 py-3">
           <span className="text-xs text-muted-foreground">{t("Onay dönüşümü")}</span>
-          <p className="text-xl font-bold tabular-nums">{rows.some((row) => row.payload.status != null && row.payload.status !== "Taslak") ? `${conversion}%` : "N/A"}</p>
+          <p className="text-xl font-bold tabular-nums">{conversion}%</p>
         </div>
       </header>
       <form
         onSubmit={(event) => void submit(event)}
-        onChangeCapture={draft.touch}
-        onClickCapture={(event) => { if ((event.target as HTMLElement).closest('button[type="button"]')) draft.touch(); }}
         className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6"
       >
-        {draft.available && <Button type="button" variant="outline" onClick={draft.restore}>Taslağı aç</Button>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="offer-title">{t("Teklif başlığı")}</Label>
@@ -489,9 +458,6 @@ function OffersPage() {
                     </Button>
                   )}
                 </div>
-                <OfferRevisions row={row} lines={readLines(row)}
-                  related={rows.filter((r) => String(r.payload.revision_root ?? r.id) === String(row.payload.revision_root ?? row.id))}
-                  save={(payload) => save.mutateAsync({ payload })} />
               </article>
             ))}
           </div>

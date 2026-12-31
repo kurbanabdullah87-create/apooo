@@ -19,7 +19,6 @@ import { customerBalance, formatDate, todayISO, type Tx } from "@/lib/finance";
 import { useMembers } from "@/lib/job-fields";
 import { persistWrite } from "@/lib/offline";
 import { REMIND_OPTIONS, apptStart, askNotifyPermission, notifySupported } from "@/lib/reminders";
-import { findAppointmentConflict } from "@/lib/appointment-conflicts";
 import { openWhatsApp } from "@/lib/templates";
 import { appointmentReminderText } from "@/lib/statement";
 import { useTransactions } from "@/lib/data";
@@ -227,10 +226,6 @@ function Appointments() {
     const p = edit.payload;
     if (String(p.title ?? "").length > 500 || String(p.notes ?? "").length > 500) return void toast.error("Konu ve not en fazla 500 karakter olabilir");
     if (!norm(p.name)) return void toast.error("İsim gerekli");
-    const start = apptStart(p);
-    if (!Number.isFinite(start)) return void toast.error("Geçerli bir randevu tarihi ve saati seçin.");
-    const clash = findAppointmentConflict(recs.data ?? [], p, edit.id);
-    if (clash) return void toast.error(`Bu saat aralığında ${String(clash.payload.name)} ile randevu var.`);
     const hoursJson = String(profile?.working_hours_json ?? "");
     if (hoursJson) {
       try {
@@ -268,7 +263,11 @@ function Appointments() {
     const appointment = { ...edit, payload: { ...p, customer_id: customer.id, phone: String(p.phone || customer.phone || "") } };
     const customerTxs = (transactions.data ?? []).filter((tx) => tx.customer_id === customer.id);
     const credit = customerRestriction(customer, customerTxs);
-    if (credit?.blocked && !String(p.override_reason ?? "").trim()) return void toast.error("Cari kilitli. Tahsilat alın veya yönetici istisna gerekçesini yazın.");
+    if (credit.blocked && (!credit.canOverride || !me.data?.isUsta || !String(p.override_reason ?? "").trim())) return void toast.error("Cari kilitli. Kilit ayarını veya tahsilatı kontrol edin.");
+    const clash = (recs.data ?? []).find(
+      (r) => r.id !== edit.id && !r.payload.archived && r.payload.status === "Bekliyor" && r.payload.date === p.date && r.payload.time === p.time,
+    );
+    if (clash) toast.warning(`Aynı saatte ${String(clash.payload.name)} ile randevu var.`);
     save.mutate(appointment, { onSuccess: () => setEdit(null) });
   }
 
@@ -353,7 +352,7 @@ function Appointments() {
   const upd = (k: string, v: string) => setEdit((s) => s && { ...s, payload: { ...s.payload, [k]: v } });
   const appointmentCustomer = customers.data?.find((customer) => customer.id === edit?.payload.customer_id);
   const appointmentCustomerTransactions = (transactions.data ?? []).filter((tx) => tx.customer_id === appointmentCustomer?.id);
-  const appointmentCredit = appointmentCustomer && true ? customerRestriction(appointmentCustomer, appointmentCustomerTransactions) : null;
+  const appointmentCredit = appointmentCustomer ? customerRestriction(appointmentCustomer, appointmentCustomerTransactions) : null;
 
   return (
     <div className="space-y-4">
@@ -412,7 +411,7 @@ function Appointments() {
         </Button>
         <span className="flex items-center justify-end px-2 text-xs text-muted-foreground">{rows.length} randevu gösteriliyor</span>
       </div>
-      {me.data?.isUsta && true && <Button type="button" variant="outline" className="w-full" onClick={() => void optimizeDayRoute()} disabled={recs.isLoading || view === "archive"}><Navigation/>Seçili günün rotasını sırala · en yakın konum önce</Button>}
+      {me.data?.isUsta && me.data.canUseFeature("randevu_rota") && <Button type="button" variant="outline" className="w-full" onClick={() => void optimizeDayRoute()} disabled={recs.isLoading || view === "archive"}><Navigation/>Seçili günün rotasını sırala · en yakın konum önce</Button>}
 
       {view === "month" && <section className="space-y-3 rounded-2xl border bg-card p-3 sm:p-4">
         <div className="flex items-center justify-between"><Button variant="secondary" size="icon" aria-label="Önceki ay" onClick={() => { const d = new Date(`${calendarMonth}-01T12:00:00`); d.setMonth(d.getMonth() - 1); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); }}><ChevronLeft/></Button><h2 className="font-semibold capitalize">{calendarStart.toLocaleDateString(getAppLocale(), { month: "long", year: "numeric" })}</h2><Button variant="secondary" size="icon" aria-label="Sonraki ay" onClick={() => { const d = new Date(`${calendarMonth}-01T12:00:00`); d.setMonth(d.getMonth() + 1); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`); }}><ChevronRight/></Button></div>
@@ -549,7 +548,7 @@ function Appointments() {
             </div>
             <div className="space-y-2"><Label htmlFor="ap-price">Tahmini iş tutarı (₺)</Label><Input id="ap-price" type="number" min="0" step="0.01" value={String(edit.payload.price ?? "")} onChange={(e) => upd("price", e.target.value)}/></div>
             <label className="flex min-h-12 items-center gap-3 rounded-xl border px-3"><input type="checkbox" checked={edit.payload.outdoor === true} onChange={(e) => setEdit((current) => current && ({ ...current, payload: { ...current.payload, outdoor: e.target.checked } }))}/><span className="text-sm">Açık alan randevusu</span></label>
-            {appointmentCredit?.blocked && <div role="alert" className="space-y-2 rounded-xl border-2 border-destructive/70 bg-destructive/10 p-3 text-sm"><p className="font-semibold text-destructive">Cari kilidi · {appointmentCustomer?.name}</p><ul className="list-disc pl-5 text-destructive">{appointmentCredit.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul><p className="text-xs">Randevuyu kaydetmek için tahsilat alın veya yönetici istisna gerekçesi yazın.</p><Textarea required aria-label="Yönetici istisna gerekçesi" value={String(edit.payload.override_reason ?? "")} onChange={(e) => upd("override_reason", e.target.value)} placeholder="İstisna gerekçesi"/></div>}
+            {appointmentCredit?.blocked && <div role="alert" className="space-y-2 rounded-xl border-2 border-destructive/70 bg-destructive/10 p-3 text-sm"><p className="font-semibold text-destructive">Cari kilidi · {appointmentCustomer?.name}</p><ul className="list-disc pl-5 text-destructive">{appointmentCredit.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul><p className="text-xs">Kilit ayarını değiştirin veya tahsilat alın.</p>{appointmentCredit.canOverride && me.data?.isUsta && <Textarea required aria-label="Yönetici istisna gerekçesi" value={String(edit.payload.override_reason ?? "")} onChange={(e) => upd("override_reason", e.target.value)} placeholder="İstisna gerekçesi"/>}</div>}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="ap-remind">Hatırlat</Label>

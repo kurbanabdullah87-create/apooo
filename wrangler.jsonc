@@ -1,0 +1,15 @@
+{
+  "name": "yevmiyelerim-edge-staging",
+  "main": "./cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-23",
+  "assets": {
+    "directory": "./.cloudflare-dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/*"]
+  },
+  "ratelimits": [{ "name": "AUTH_RATE_LIMITER", "namespace_id": "1837629011", "simple": { "limit": 120, "period": 60 } }],
+  "vars": {
+    "SUPABASE_ORIGIN": "https://diaefnkygcbpbzrtmank.supabase.co"
+  }
+}

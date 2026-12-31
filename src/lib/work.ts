@@ -6,16 +6,16 @@ import { useBusinessProfile } from '@/lib/work-profile-context';
 import { APP_NAME } from '@/config/app';
 import { z, type ZodType } from 'zod';
 
-export type WorkKind = 'job' | 'payroll' | 'advance' | 'payment' | 'workplace' | 'equipment' | 'maintenance' | 'shopping' | 'job_template' | 'settings' | 'appointment' | 'inventory' | 'stock_movement' | 'attendance' | 'exchange_rate' | 'offer' | 'measurement' | 'site_log' | 'plan_task' | 'supplier' | 'supplier_price' | 'contract_draft' | 'field_entry';
+export type WorkKind = 'job' | 'payroll' | 'advance' | 'payment' | 'workplace' | 'equipment' | 'maintenance' | 'shopping' | 'job_template' | 'settings' | 'appointment' | 'inventory' | 'stock_movement' | 'attendance' | 'exchange_rate' | 'offer' | 'measurement' | 'site_log' | 'plan_task' | 'supplier' | 'supplier_price' | 'contract_draft';
 export type Payload = Record<string, string | number | boolean | null | undefined> & {seconds?: string | number | boolean | null | undefined; started_at?: string | number | boolean | null | undefined; business?: string | number | boolean | null | undefined; status?: string | number | boolean | null | undefined; date?: string | number | boolean | null | undefined; title?: string | number | boolean | null | undefined; customer_id?: string | number | boolean | null | undefined; address?: string | number | boolean | null | undefined; hourly_rate?: string | number | boolean | null | undefined; price?: string | number | boolean | null | undefined; billed?: string | number | boolean | null | undefined; notes?: string | number | boolean | null | undefined; material_cost?: string | number | boolean | null | undefined; vat_rate?: string | number | boolean | null | undefined; days?: string | number | boolean | null | undefined; rate?: string | number | boolean | null | undefined; multiplier?: string | number | boolean | null | undefined; amount?: string | number | boolean | null | undefined; site?: string | number | boolean | null | undefined; name?: string | number | boolean | null | undefined; borrower?: string | number | boolean | null | undefined; borrowed_on?: string | number | boolean | null | undefined; last_service_seconds?: string | number | boolean | null | undefined; maintenance_hours?: string | number | boolean | null | undefined; purchased?: string | number | boolean | null | undefined; years?: string | number | boolean | null | undefined; code?: string | number | boolean | null | undefined; equipment_id?: string | number | boolean | null | undefined; cost?: string | number | boolean | null | undefined; done?: string | number | boolean | null | undefined; target?: string | number | boolean | null | undefined; owner_id?: string | number | boolean | null | undefined; job_seconds?: string | number | boolean | null | undefined; time?: string | number | boolean | null | undefined; planned_hours?: string | number | boolean | null | undefined; no_machine?: string | number | boolean | null | undefined; machine_applied_seconds?: string | number | boolean | null | undefined; machine_applied_to?: string | number | boolean | null | undefined;};
-export interface WorkRecord { id: string; owner_id: string; team_id: string; profile_id?: string | null; kind: WorkKind; payload: Payload; created_at: string; }
+export interface WorkRecord { id: string; owner_id: string; team_id: string; worker_id?: string | null; profile_id?: string | null; kind: WorkKind; payload: Payload; created_at: string; }
 const cachedWorkRecordSchema = z.array(z.object({
-  id: z.string(), owner_id: z.string(), team_id: z.string(), profile_id: z.string().nullable().optional(),
+  id: z.string(), owner_id: z.string(), team_id: z.string(), worker_id: z.string().nullable().optional(), profile_id: z.string().nullable().optional(),
   kind: z.enum(['job','payroll','advance','payment','workplace','equipment','maintenance','shopping','job_template','settings','appointment','inventory','stock_movement','attendance','exchange_rate']),
   payload: z.record(z.string(), z.union([z.string(), z.number().finite(), z.boolean(), z.null()])), created_at: z.string(),
 }).passthrough()) as unknown as ZodType<WorkRecord[]>;
 /** Randevular, mevcut "shopping" türünde (payload._t = 'appointment') saklanır; ek migration gerekmez. */
-const shoppingSubtypes = ['appointment', 'inventory_item', 'stock_movement', 'attendance', 'offer', 'measurement', 'site_log', 'plan_task', 'supplier', 'supplier_price', 'contract_draft', 'field_entry'] as const;
+const shoppingSubtypes = ['appointment', 'inventory_item', 'stock_movement', 'attendance', 'offer', 'measurement', 'site_log', 'plan_task', 'supplier', 'supplier_price', 'contract_draft'] as const;
 const subtypeOf = (kind: WorkKind) => kind === 'inventory' ? 'inventory_item' : shoppingSubtypes.includes(kind as typeof shoppingSubtypes[number]) ? kind : null;
 const dbKind = (k: WorkKind) => subtypeOf(k) ? 'shopping' : k;
 const visibleWorkRows = (kind: WorkKind, rows: WorkRecord[]) => {
@@ -26,19 +26,31 @@ const visibleWorkRows = (kind: WorkKind, rows: WorkRecord[]) => {
 };
 const isUnchangedSnapshot = (current: WorkRecord[] | undefined, snapshot: WorkRecord[]) =>
   current !== undefined && current.length === snapshot.length && current.every((row, index) => row === snapshot[index]);
-const activeJobs = (rows: WorkRecord[]) => rows.filter(row => !row.payload.trashed_at);
-export function useRecords(kind: WorkKind, enabled = true, includeTrash = false) {
+export function useRecords(kind: WorkKind, enabled = true) {
   const qc = useQueryClient();
   const profile = useBusinessProfile();
   const profileScoped = kind !== 'settings' && profile.isUsta;
   const scopeKey = profileScoped ? profile.activeProfileId : 'team';
   const queryKey = profileScoped ? ['work', kind, 'profile', scopeKey] as const : ['work', kind] as const;
-  return useQuery({networkMode:'always',retry:false,...(kind === 'job' && !includeTrash ? { select: activeJobs } : {}),enabled:enabled && !profile.loading && (!profileScoped || Boolean(profile.activeProfileId)),queryKey,queryFn:async ({signal}) => {
+  return useQuery({networkMode:'always',retry:false,enabled:enabled && !profile.loading && (!profileScoped || Boolean(profile.activeProfileId)),queryKey,queryFn:async ({signal}) => {
     if (profileScoped && !profile.activeProfileId) return [];
     const rows = await cachedRead('work:'+dbKind(kind)+(profileScoped?':'+profile.activeProfileId:''), async (requestSignal) => {
-      let query = supabase.from('work_records').select('*').eq('kind',dbKind(kind));
-      if (profileScoped && profile.activeProfileId) query = query.eq('profile_id', profile.activeProfileId);
-      const {data,error}=await query.order('created_at',{ascending:false}).abortSignal(requestSignal);
+      const makeQuery = () => {
+        let query = supabase.from('work_records').select('*').eq('kind',dbKind(kind));
+        if (profileScoped && profile.activeProfileId) query = query.eq('profile_id', profile.activeProfileId);
+        return query;
+      };
+      if (kind === 'payroll' || kind === 'advance' || kind === 'payment') {
+        const all: WorkRecord[] = [];
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await makeQuery().order('created_at', { ascending: false }).order('id')
+            .range(offset, offset + 499).abortSignal(requestSignal);
+          if (error) throw error;
+          all.push(...(data as unknown as WorkRecord[]));
+          if (data.length < 500) return all;
+        }
+      }
+      const {data,error}=await makeQuery().order('created_at',{ascending:false}).abortSignal(requestSignal);
       if(error) throw error; return data as unknown as WorkRecord[];
     }, (freshRows, snapshot) => {
       const visibleSnapshot = visibleWorkRows(kind, snapshot);
@@ -48,24 +60,19 @@ export function useRecords(kind: WorkKind, enabled = true, includeTrash = false)
   }});
 }
 export function useSaveRecord(kind: WorkKind) {
- const qc=useQueryClient();
  const profile=useBusinessProfile();
  return useMutation({networkMode:'always',mutationFn: async (row:{id?:string | undefined;owner_id?:string | undefined;payload:Payload}) => {
    const {data}=await supabase.auth.getSession(); if(!data.session) throw new Error('Oturum gerekli');
    if (kind !== 'settings' && profile.isUsta && (!profile.activeProfileId || profile.activeProfile?.is_archived)) throw new Error('Kayıt eklemek için etkin bir usta profili seçin.');
-   if (row.id && kind !== 'settings' && profile.isUsta) {
-     const { data: existing, error } = await supabase.from('work_records').select('profile_id').eq('id', row.id).maybeSingle();
-     if (error) throw error;
-     if (existing && existing.profile_id !== profile.activeProfileId) throw new Error('Bu kayıt başka bir usta profiline ait. Profil değişikliğiyle kaydın kapsamı değiştirilemez.');
-   }
    const id=row.id??crypto.randomUUID();
    const subtype = subtypeOf(kind);
    const wasOnline = navigator.onLine;
-   const { synced } = await persistWrite('work_records',row.id?'update':'insert',{...row,owner_id:row.owner_id??data.session.user.id,id,kind:dbKind(kind),...(kind !== 'settings' && profile.activeProfileId ? { profile_id: profile.activeProfileId } : {}),payload:subtype?{...row.payload,_t:subtype}:row.payload});
+   const worker = ['payroll','advance','payment'].includes(kind) && row.owner_id ? { worker_id: row.owner_id !== data.session.user.id ? row.owner_id : null } : {};
+   const { synced } = await persistWrite('work_records',row.id?'update':'insert',{...row,...worker,owner_id:row.owner_id??data.session.user.id,id,kind:dbKind(kind),...(kind !== 'settings' && profile.activeProfileId ? { profile_id: profile.activeProfileId } : {}),payload:subtype?{...row.payload,_t:subtype}:row.payload});
    if (synced) toast.success("Kaydedildi.");
    else toast.info(wasOnline ? "Bağlantı sorunu; kayıt cihazda bekliyor, bağlantı gelince gönderilecek." : "Bağlantı yok; kayıt cihazda bekliyor, bağlantı gelince gönderilecek.");
    return id;
- },onSuccess:()=>{qc.invalidateQueries({queryKey:['work']});},onError:(e:Error)=>toast.error(e.message)});
+ },onError:(e:Error)=>toast.error(e.message)});
 }
 export function elapsedSeconds(p:Payload, now=Date.now()) {
  return Math.max(0,Number(p.seconds??0)+(p.started_at?Math.max(0,(now-Date.parse(String(p.started_at)))/1000):0));

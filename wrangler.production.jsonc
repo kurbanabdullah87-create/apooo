@@ -1,0 +1,21 @@
+{
+  "name": "yevmiyelerim",
+  "account_id": "8893a895d411d80e68017da6dc813920",
+  "main": "./cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-23",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./.cloudflare-dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/*"]
+  },
+  "routes": [
+    { "pattern": "workorapp.com", "custom_domain": true },
+    { "pattern": "www.workorapp.com", "custom_domain": true }
+  ],
+  "ratelimits": [
+    { "name": "AUTH_RATE_LIMITER", "namespace_id": "1837629011", "simple": { "limit": 120, "period": 60 } }
+  ],
+  "vars": { "SUPABASE_ORIGIN": "https://diaefnkygcbpbzrtmank.supabase.co" }
+}

@@ -1,6 +1,20 @@
 project_id = "diaefnkygcbpbzrtmank"
 
+[auth]
+site_url = "https://workorapp.com"
+additional_redirect_urls = ["https://workorapp.com/**", "https://workorapp.com/auth/callback", "https://workorapp.com/auth/reset-password", "https://sahav2full.vercel.app/**", "https://yevmiyelerim.yevmiye-android.workers.dev/**", "com.sahav2.app://auth-callback"]
+
+[auth.rate_limit]
+sign_in_sign_ups = 30
+token_verifications = 30
+
+[auth.email]
+enable_confirmations = true
+
 [functions.create-apprentice]
+verify_jwt = true
+
+[functions.manage-apprentice]
 verify_jwt = true
 
 [functions.delete-account]
@@ -11,3 +25,5 @@ verify_jwt = true
 
 [functions.gemini-assistant]
 verify_jwt = true
+[functions.payroll-monthly]
+verify_jwt = false

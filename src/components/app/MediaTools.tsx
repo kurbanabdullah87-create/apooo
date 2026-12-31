@@ -1,7 +1,3 @@
-import { preparePdfText } from "@/lib/pdf-font";
-import { drawDocumentHeading } from "@/lib/pdf-layout";
-import { finishPdfTables } from "@/lib/pdf-table";
-import { APP_NAME } from "@/config/app";
 import { useEffect, useRef, useState } from "react";
 import SignaturePad from "signature_pad";
 import { Camera, Mic, Square, Pen, Trash2, Save, ScanLine, Download } from "lucide-react";
@@ -14,6 +10,7 @@ import { checkRateLimit } from "@/lib/security/wafGuard";
 import { useMe } from "@/hooks/use-me";
 import type { WorkRecord, Payload } from "@/lib/work";
 import { Input } from "@/components/ui/input";
+import { optimizeMediaImage } from "@/lib/media-image";
 export function MediaTools({
   record,
   onSave,
@@ -81,27 +78,10 @@ export function MediaTools({
     setBusy(true);
     try {
       const path = `${me.data.profile.team_id}/${record.id}/${key}-${crypto.randomUUID()}`;
-      let prepared = blob;
-      if (blob.type === "image/jpeg" && typeof createImageBitmap === "function") {
-        try {
-          const image = await createImageBitmap(blob);
-          try {
-            const scale = Math.min(1, 2400 / Math.max(image.width, image.height));
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, Math.round(image.width * scale));
-            canvas.height = Math.max(1, Math.round(image.height * scale));
-            const context = canvas.getContext("2d");
-            if (context) {
-              context.drawImage(image, 0, 0, canvas.width, canvas.height);
-              const smaller = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
-              if (smaller && smaller.size < blob.size) prepared = smaller;
-            }
-          } finally { image.close(); }
-        } catch { /* Keep the original when decoding fails. */ }
-      }
+      const media = blob.type.startsWith("image/") ? await optimizeMediaImage(blob, key === "before" || key === "after") : blob;
       const { error } = await supabase.storage
         .from("saha-media")
-        .upload(path, prepared, { contentType: prepared.type });
+        .upload(path, media, { contentType: media.type });
       if (error) throw error;
       await onSave({ ...record.payload, [key]: path });
       setSign(false);
@@ -161,15 +141,8 @@ export function MediaTools({
       const image = new Image(); image.src = dataUrl;
       await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("Belge açılamadı.")); });
       const { jsPDF } = await import("jspdf"); const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
-      const text = await preparePdfText(pdf);
-      const date = new Date().toLocaleDateString("sv-SE");
-      const y = drawDocumentHeading(pdf,{business:{name:APP_NAME},title:"Belge taraması",
-        number:"TARAMA-" + date,date},text);
-      const ratio = Math.min(182 / image.naturalWidth, (274-y) / image.naturalHeight);
-      const width = image.naturalWidth * ratio, height = image.naturalHeight * ratio;
-      pdf.addImage(dataUrl, dataUrl.startsWith("data:image/png") ? "PNG" : dataUrl.startsWith("data:image/webp") ? "WEBP" : "JPEG",
-        (210-width)/2, y+(274-y-height)/2, width, height, undefined, "FAST");
-      finishPdfTables(pdf,text);
+      const ratio = Math.min(186 / image.naturalWidth, 273 / image.naturalHeight); const width = image.naturalWidth * ratio; const height = image.naturalHeight * ratio;
+      pdf.addImage(dataUrl, "JPEG", (210 - width) / 2, (297 - height) / 2, width, height, undefined, "FAST");
       pdf.save(`saha-belge-taramasi-${new Date().toLocaleDateString("sv-SE")}.pdf`);
       await upload(scanFile, "scan"); toast.success("Tarama PDF olarak indirildi ve iş kaydına eklendi.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Tarama PDF'i oluşturulamadı."); }

@@ -1,5 +1,5 @@
 import { getAppLocale } from "@/lib/locale";
-import { getLiveCurrencyRates } from "@/lib/currency.functions";
+import { getLiveCurrencyRates, isValidRateDate } from "@/lib/currency.functions";
 
 export const CURRENCY_OPTIONS = [
   { code: "USD", label: "ABD Doları" },
@@ -70,7 +70,8 @@ export async function fetchPairRate(base: CurrencyCode, quote: CurrencyCode, sig
     const baseRate = live.rates[base];
     const quoteRate = live.rates[quote];
     if (!baseRate || !quoteRate) throw new Error(`${base} / ${quote} çifti canlı kur sağlayıcısında bulunamadı.`);
-    const rate = quoteRate / baseRate;
+    const { crossRate } = await import("./rate-math");
+    const rate = await crossRate(baseRate, quoteRate);
     if (!Number.isFinite(rate) || rate <= 0) throw new Error("Canlı kur verisi geçersiz.");
     const pair: PairRate = {
       base, quote, rate, date: live.lastUpdatedAt, fetchedAt: live.fetchedAt,
@@ -86,8 +87,8 @@ export async function fetchPairRate(base: CurrencyCode, quote: CurrencyCode, sig
   } catch (error) {
     if (signal?.aborted) throw error;
     try {
-      const fallback = await getJson<{ date: string; rate: number }>(`${API}/rate/${base.toLowerCase()}/${quote.toLowerCase()}`, signal);
-      if (!Number.isFinite(fallback.rate) || fallback.rate <= 0) throw new Error("Günlük referans servisi geçersiz yanıt verdi.");
+      const fallback = await getJson<{ date: string; rate: number }>(`${API}/rate/${base.toLowerCase()}/${quote.toLowerCase()}?date=${new Date().toISOString().slice(0, 10)}`, signal);
+      if (!Number.isFinite(fallback.rate) || fallback.rate <= 0 || !isValidRateDate(fallback.date)) throw new Error("Günlük referans servisi geçersiz yanıt verdi.");
       const pair: PairRate = {
         base, quote, rate: fallback.rate, date: fallback.date,
         fetchedAt: new Date().toISOString(), refreshIntervalSeconds: 86_400, source: "Frankfurter",
@@ -99,7 +100,7 @@ export async function fetchPairRate(base: CurrencyCode, quote: CurrencyCode, sig
     } catch (fallbackError) {
       if (signal?.aborted) throw fallbackError;
       const cached = readCache<PairRate>(key);
-      if (cached) return { ...cached.value, source: "Cihaz önbelleği", live: false, stale: true, warning: "Kur sağlayıcılarına ulaşılamıyor; bu cihazda daha önce alınmış değer gösteriliyor." } satisfies PairRate;
+      if (cached && isValidRateDate(cached.value.date)) return { ...cached.value, source: "Cihaz önbelleği", live: false, stale: true, warning: "Kur sağlayıcılarına ulaşılamıyor; bu cihazda daha önce alınmış değer gösteriliyor." } satisfies PairRate;
       throw new Error("Kur sağlayıcılarına ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin.");
     }
   }

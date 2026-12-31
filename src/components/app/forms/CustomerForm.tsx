@@ -9,11 +9,16 @@ import { useUpsert, type Customer } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { getPosition } from "@/lib/geo";
 import { FormDrawer } from "./FormDrawer";
-import { PermissionDisclosure } from "@/components/app/PermissionDisclosure";
-
+import { PlanUpgradeCTA } from "@/components/app/PlanUpgradeCTA";
 import { z } from "zod";
 import { useLanguage } from "@/lib/language";
 import { findSensitiveText } from "@/lib/security/sensitiveText";
+import { CUSTOMER_CREDIT_POLICIES, type CustomerCreditPolicy } from "@/lib/finance";
+
+const creditPolicyLabels: Record<CustomerCreditPolicy, string> = {
+  off: "Kapalı", warning: "Yalnız uyarı göster", manual: "Elle kilitle",
+  limit: "Limit aşılınca kilitle", overdue: "Vade geçince kilitle", limit_or_overdue: "Limit veya vade aşılınca kilitle",
+};
 
 type DeviceContact = { name?: string[]; tel?: string[]; address?: string[] };
 type DeviceContactsApi = { select: (properties: string[], options?: { multiple?: boolean }) => Promise<DeviceContact[]> };
@@ -22,11 +27,10 @@ type CustomerFormProps = { open: boolean; onOpenChange: (o: boolean) => void; cu
 
 export function CustomerForm({ open, onOpenChange, customer, trigger, presentation = "modal" }: CustomerFormProps) {
   const { t } = useLanguage();
-  const [f, setF] = useState({ name: "", email: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, latitude: null as number | null, longitude: null as number | null });
+  const [f, setF] = useState({ name: "", email: "", phone: "", address: "", notes: "", rating: 0, credit_limit: 0, payment_due_days: 15, is_blocked: false, credit_policy: "warning" as CustomerCreditPolicy, credit_allow_override: false, latitude: null as number | null, longitude: null as number | null });
   const normalizedPhone = f.phone.replace(/\D/g, "").replace(/^90/, "").replace(/^0/, "");
   const phoneValid = /^5\d{9}$/.test(normalizedPhone);
   const [locating, setLocating] = useState(false);
-  const [locationDisclosure, setLocationDisclosure] = useState(false);
   const upsert = useUpsert("customers");
   const canUseCreditControls = true;
 
@@ -60,6 +64,8 @@ export function CustomerForm({ open, onOpenChange, customer, trigger, presentati
         credit_limit: Number(customer?.credit_limit ?? 0),
         payment_due_days: Number(customer?.payment_due_days ?? 15),
         is_blocked: Boolean(customer?.is_blocked),
+        credit_policy: customer?.credit_policy ?? (customer?.is_blocked ? "manual" : "warning"),
+        credit_allow_override: Boolean(customer?.credit_allow_override),
         latitude: customer?.latitude ?? null,
         longitude: customer?.longitude ?? null,
       });
@@ -88,7 +94,9 @@ export function CustomerForm({ open, onOpenChange, customer, trigger, presentati
             address: f.address.trim() || null,
             notes: f.notes.trim() || null,
             rating: f.rating || null,
-            ...(canUseCreditControls ? { credit_limit: f.credit_limit, payment_due_days: f.payment_due_days, is_blocked: f.is_blocked } : {}),
+            ...(canUseCreditControls ? { credit_limit: f.credit_limit, payment_due_days: f.payment_due_days,
+              credit_policy: f.credit_policy, credit_allow_override: f.credit_allow_override,
+              is_blocked: !["off", "warning"].includes(f.credit_policy) && f.is_blocked } : {}),
             latitude: f.latitude,
             longitude: f.longitude,
           },
@@ -108,14 +116,24 @@ export function CustomerForm({ open, onOpenChange, customer, trigger, presentati
         <Label>{t("Telefon")}</Label>
         <div className="relative"><Input className={`h-12 ${phoneValid ? "pr-11" : ""}`} type="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />{phoneValid && <span aria-label="Telefon numarası geçerli" className="customer-phone-valid absolute right-3 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full bg-emerald-500/15 text-emerald-600">✓</span>}</div>
       </div>
-      {<div className="space-y-2">
+      {canUseCreditControls ? <div className="space-y-2">
+      <div className="space-y-3 rounded-xl border p-3">
+        <Label htmlFor="customer-credit-policy">Cari kilit kuralı</Label>
+        <select id="customer-credit-policy" className="min-h-12 w-full rounded-xl border bg-background px-3 text-sm" value={f.credit_policy} onChange={e => setF({ ...f, credit_policy: e.target.value as CustomerCreditPolicy })}>
+          {CUSTOMER_CREDIT_POLICIES.map(policy => <option key={policy} value={policy}>{t(creditPolicyLabels[policy])}</option>)}
+        </select>
+        <p className="text-xs text-muted-foreground">Yalnız uyarı seçilirse iş ve randevu kaydı engellenmez. Limit 0 ise limit kilidi uygulanmaz.</p>
+        {!["off", "warning"].includes(f.credit_policy) && <>
+          <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={f.is_blocked} onChange={e => setF({ ...f, is_blocked: e.target.checked })}/>Müşteriyi şimdi elle kilitle</label>
+          <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={f.credit_allow_override} onChange={e => setF({ ...f, credit_allow_override: e.target.checked })}/>Usta gerekçe yazarak istisna yapabilsin</label>
+        </>}
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label htmlFor="customer-credit-limit">{t("Kredi limiti (₺)")}</Label><Input id="customer-credit-limit" type="number" min="0" step="0.01" inputMode="decimal" value={f.credit_limit} onChange={(e) => setF({ ...f, credit_limit: Number(e.target.value) })}/></div>
         <div className="space-y-2"><Label htmlFor="customer-due-days">{t("Ödeme vadesi (gün)")}</Label><Input id="customer-due-days" type="number" min="0" max="3650" value={f.payment_due_days} onChange={(e) => setF({ ...f, payment_due_days: Number(e.target.value) })}/></div>
       </div>
-      <label className="flex min-h-12 items-center gap-3 rounded-xl border px-3"><input type="checkbox" checked={f.is_blocked} onChange={(e) => setF({ ...f, is_blocked: e.target.checked })}/><span className="text-sm font-medium">{t("Müşteri cari kartını bloke et")}</span></label>
-      </div>}
-      {locationDisclosure && <PermissionDisclosure title="Müşteri konumunu ekle" description="Mevcut konum bir kez okunur ve bu müşteri kaydına eklenir. Konumu eklemeden de devam edebilirsiniz." onCancel={() => setLocationDisclosure(false)} onAllow={() => { setLocationDisclosure(false); setLocating(true); void getPosition().then((p) => { setF((v) => ({ ...v, latitude: p.lat, longitude: p.lng })); toast.success("Müşteri konumu forma eklendi"); }).catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Konum alınamadı")).finally(() => setLocating(false)); }}/>}`n      <div className="space-y-2 rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-medium">Kayıtlı konum</p><p className="text-xs text-muted-foreground">{f.latitude != null && f.longitude != null ? `${f.latitude}, ${f.longitude}` : "Henüz konum kaydedilmedi"}</p></div><Button type="button" variant="secondary" size="sm" disabled={locating} onClick={() => setLocationDisclosure(true)}><MapPin/>{locating ? "Bulunuyor…" : "Mevcut konum"}</Button></div></div>
+      </div> : <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"><div className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="size-4 shrink-0 text-amber-600"/>Kredi limiti, vade ve cari bloke</div><PlanUpgradeCTA compact/></div>}
+      <div className="space-y-2 rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-medium">Kayıtlı konum</p><p className="text-xs text-muted-foreground">{f.latitude != null && f.longitude != null ? `${f.latitude}, ${f.longitude}` : "Henüz konum kaydedilmedi"}</p></div><Button type="button" variant="secondary" size="sm" disabled={locating} onClick={async () => { setLocating(true); try { const p = await getPosition(); setF((v) => ({ ...v, latitude: p.lat, longitude: p.lng })); toast.success("Müşteri konumu kaydedildi"); } catch (e) { toast.error(e instanceof Error ? e.message : "Konum alınamadı"); } finally { setLocating(false); } }}><MapPin/>{locating ? "Bulunuyor…" : "Mevcut konum"}</Button></div></div>
       <div className="space-y-2">
         <Label>{t("Adres")}</Label>
         <Textarea value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />

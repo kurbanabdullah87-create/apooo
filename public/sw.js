@@ -1,17 +1,11 @@
-const CACHE_NAME = "saha-static-v14";
+const CACHE_NAME = "saha-static-v16";
 const OFFLINE_URL = "/offline.html";
 const ASSET_PATH = /^\/assets\/.*-[\w-]+\.(?:js|css|png|svg|woff2?)$/;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil((async () => {
-    try {
-      const response = await fetch(OFFLINE_URL, { cache: "no-store" });
-      if (response.ok && !response.redirected && response.headers.get("content-type")?.includes("text/html")) {
-        await (await caches.open(CACHE_NAME)).put(OFFLINE_URL, response);
-      }
-    } catch { /* Navigation still has a built-in offline response. */ }
-    await self.skipWaiting();
-  })());
+  event.waitUntil(caches.open(CACHE_NAME)
+    .then((cache) => cache.add(OFFLINE_URL).catch(() => undefined))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener("message", (event) => {
@@ -25,7 +19,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => /^saha-static-v\d+$/.test(key) && key !== CACHE_NAME)
+            .filter((key) => key.startsWith("saha-static-") && key !== CACHE_NAME)
             .map((key) => caches.delete(key)),
         ),
       )
@@ -59,36 +53,34 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const response = await fetch(request);
-          if (response.status < 500 || attempt === 1 && response.ok) return response;
-        } catch { /* Retry once after a network failure. */ }
+          const response = await fetch(request, { cache: "no-store" });
+          if (response.status < 500) return response;
+        } catch { /* Retry once before showing the offline page. */ }
       }
-      try {
-        const cached = await (await caches.open(CACHE_NAME)).match(OFFLINE_URL);
-        if (cached) return cached;
-      } catch { /* Storage may be unavailable in Safari. */ }
-      return new Response('<!doctype html><html lang="tr"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Çevrimdışı</title><body><h1>Bağlantı kurulamadı</h1><a href="">Tekrar dene</a></body></html>', {
-        status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
-      });
+      return (await (await caches.open(CACHE_NAME)).match(OFFLINE_URL)) ??
+        new Response("Bağlantınızı kontrol edip yeniden deneyin.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     })());
     return;
   }
   if (!ASSET_PATH.test(url.pathname)) return;
 
   event.respondWith(
-    (async () => {
-      let cache;
-      try {
-        cache = await caches.open(CACHE_NAME);
-        const cached = await cache.match(request);
-        if (cached) return cached;
-      } catch { /* Cache is optional. */ }
-      const response = await fetch(request);
-      if (cache && response.ok && !response.redirected && !request.url.includes("?") &&
-          !response.headers.get("content-type")?.includes("text/html")) {
-        try { await cache.put(request, response.clone()); } catch { /* Keep the network response. */ }
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(request);
+      if (cached && !/text\/html/i.test(cached.headers.get("content-type") || "")) return cached;
+      if (cached) await cache.delete(request);
+
+      let response = await fetch(request);
+      if (/text\/html/i.test(response.headers.get("content-type") || "")) {
+        response = await fetch(request, { cache: "reload" });
+        if (/text\/html/i.test(response.headers.get("content-type") || "")) {
+          return new Response("Asset not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+        }
+      }
+      if (response.ok && !/text\/html/i.test(response.headers.get("content-type") || "")) {
+        await cache.put(request, response.clone()).catch(() => undefined);
       }
       return response;
-    })(),
+    }),
   );
 });

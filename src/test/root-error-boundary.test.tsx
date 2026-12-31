@@ -12,11 +12,11 @@ describe("runtime error boundary", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows the error and a retry action instead of an empty page", () => {
+  it("shows a safe error and a retry action instead of an empty page", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     render(<RuntimeErrorBoundary><FailingChild /></RuntimeErrorBoundary>);
-    expect(screen.getByRole("heading", { name: "Uygulama hatası" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("test render failure");
+    expect(screen.getByRole("heading", { name: "Sayfa açılamadı" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).not.toHaveTextContent("test render failure");
     expect(screen.getByRole("button", { name: "Yeniden dene" })).toBeInTheDocument();
   });
 });

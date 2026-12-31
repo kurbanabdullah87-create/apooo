@@ -1,17 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AssistantChat } from "@/components/app/AssistantChat";
-import { assistantQuestions, type AssistantQuestion } from "@/lib/assistant-insights";
+import { AiOrbitalHub } from "@/components/app/AiOrbitalHub";
 import { pageHead } from "@/lib/work";
 
 export const Route = createFileRoute("/_authenticated/yapay-zeka")({
-  validateSearch: (search: Record<string, unknown>): { soru?: AssistantQuestion } => {
-    const question = assistantQuestions.find((item) => item.id === search.soru);
-    return question ? { soru: question.id } : {};
-  },
-  head: () => pageHead("Sohbet asistanı", "İş, cari ve finans kayıtlarıyla sohbet."),
+  head: () => pageHead("Yapay Zeka Merkezi", "İş ve finans verileriniz için açıklanabilir uygulama içi asistan."),
   component: AiRoute,
 });
 
-function AiRoute() {
-  return <AssistantChat initialQuestion={Route.useSearch().soru}/>;
-}
+function AiRoute() { return <div className="space-y-3"><p className="text-xs text-muted-foreground">Yapay zekâ yanıtları hatalı olabilir; finansal, hukuki, vergi veya sağlık tavsiyesi değildir.</p><AiOrbitalHub /></div>; }

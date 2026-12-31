@@ -6,7 +6,6 @@ import {
   createRootRouteWithContext,
   useRouter,
   HeadContent,
-  type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { ArrowLeft, Compass, House } from "lucide-react";
@@ -20,46 +19,7 @@ import { clearQueriesForIdentityChange, shouldRefreshRouterAfterAuthChange } fro
 import { markUserActivity } from "@/lib/auth-activity";
 import { clearClientStorage } from "@/lib/security/appGuard";
 import { LanguageProvider } from "@/lib/language";
-import { shouldReloadAfterChunkFailure } from "@/lib/chunk-recovery";
-
-function saveAuthTrace(event: string, hasUser: boolean) {
-  try {
-    const previous = JSON.parse(localStorage.getItem("saha-auth-trace") ?? "[]") as Array<{ event: string; user: boolean; time: string }>;
-    const trace = [...previous.slice(-29), { event, user: hasUser, time: new Date().toISOString() }];
-    localStorage.setItem("saha-auth-trace", JSON.stringify(trace));
-    window.dispatchEvent(new Event("saha-auth-trace-updated"));
-  } catch { /* Diagnostics are optional when device storage is unavailable. */ }
-}
-
-type CrashRecord = {
-  kind: string;
-  message: string;
-  stack: string;
-  date: string;
-  location: string;
-  events: Array<{ kind: string; message: string; stack: string; date: string; location: string }>;
-};
-
-function recordCrash(kind: string, error: unknown, stack = "") {
-  try {
-    const structured = error && typeof error === "object" ? error as { name?: unknown; message?: unknown; stack?: unknown } : undefined;
-    const message = error instanceof Error ? `${error.name}: ${error.message}` : typeof structured?.message === "string" ? structured.message : String(error);
-    const detailStack = error instanceof Error ? error.stack ?? stack : typeof structured?.stack === "string" ? structured.stack : stack;
-    const entry = { kind, message, stack: detailStack, date: new Date().toISOString(), location: window.location.href };
-    let events: CrashRecord["events"] = [];
-    try {
-      const old = JSON.parse(localStorage.getItem("saha-last-crash") ?? "null") as CrashRecord | null;
-      if (Array.isArray(old?.events)) events = old.events;
-    } catch { /* Ignore a malformed or blocked prior diagnostic. */ }
-    const record: CrashRecord = { ...entry, events: [...events, entry].slice(-20) };
-    localStorage.setItem("saha-last-crash", JSON.stringify(record));
-  } catch { /* Diagnostics must never interrupt rendering. */ }
-}
-
-function readCrashRecord() {
-  try { return localStorage.getItem("saha-last-crash"); }
-  catch { return null; }
-}
+import { claimChunkReload, isChunkLoadError } from "@/lib/chunk-recovery";
 
 function NotFoundComponent() {
   return (
@@ -79,80 +39,74 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error }: ErrorComponentProps) {
-  const router = useRouter();
+function RecoveryScreen({ retry }: { retry: () => void }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold text-foreground">Sayfa yüklenemedi</h1>
-        <pre role="alert" className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-left text-xs text-muted-foreground">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre>
-        {readCrashRecord() && <details className="text-left"><summary className="cursor-pointer text-sm">Son hata ve performans kaydı</summary><pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-[10px]">{readCrashRecord()}</pre></details>}
-        <button type="button"
-          onClick={() => {
-            router.invalidate();
-            window.location.reload();
-          }}
-          className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-        >
-          Yeniden dene
-        </button>
-      </div>
-    </div>
+    <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: 20, background: "#101923", color: "#f1f5f9", fontFamily: "system-ui, sans-serif", boxSizing: "border-box" }}>
+      <section role="alert" style={{ width: "100%", maxWidth: 400, boxSizing: "border-box", padding: 24, border: "1px solid #334155", borderRadius: 18, background: "#192532" }}>
+        <h1 style={{ margin: "0 0 12px", fontSize: 22, color: "#f1f5f9" }}>Sayfa açılamadı</h1>
+        <p style={{ margin: "0 0 20px", lineHeight: 1.5, color: "#cbd5e1" }}>Bağlantınızı kontrol edip sayfayı yeniden açabilirsiniz. Kayıtlı verileriniz bu işlemle silinmez.</p>
+        <button type="button" onClick={retry} style={{ minHeight: 48, width: "100%", border: 0, borderRadius: 12, background: "#4bc9ad", color: "#09221c", font: "600 16px system-ui, sans-serif", cursor: "pointer" }}>Yeniden dene</button>
+      </section>
+    </main>
   );
+}
+
+function ErrorComponent() {
+  const router = useRouter();
+  return <RecoveryScreen retry={() => { void router.invalidate(); window.location.reload(); }} />;
 }
 
 export class RuntimeErrorBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
   override state: { error: unknown } = { error: null };
 
+  private recoverChunk = () => {
+    if (claimChunkReload()) {
+      window.location.reload();
+      return;
+    }
+    this.setState({ error: new Error("Uygulama dosyaları yüklenemedi. Yeniden deneyin.") });
+  };
+
+  private handlePreloadError = (event: Event) => {
+    event.preventDefault();
+    this.recoverChunk();
+  };
+
   private handleRuntimeError = (event: ErrorEvent) => {
-    recordCrash("error", event.error ?? event.message, event.error?.stack ?? "");
-    if (event.error) console.error("Uygulama çalışma zamanı hatası:", event.error);
-    if (shouldReloadAfterChunkFailure(`${event.message} ${event.error?.message ?? ""}`)) window.location.reload();
+    if (import.meta.env.DEV && event.error) console.error("Uygulama çalışma zamanı hatası:", event.error);
+    if (isChunkLoadError(`${event.message} ${event.error?.message ?? ""}`)) this.recoverChunk();
   };
 
   private handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-    recordCrash("unhandledrejection", event.reason);
-    console.error("Uygulamada tamamlanmamış işlem:", event.reason);
-    if (shouldReloadAfterChunkFailure(event.reason)) window.location.reload();
+    if (import.meta.env.DEV) console.error("Uygulamada tamamlanmamış işlem:", event.reason);
+    if (isChunkLoadError(event.reason)) this.recoverChunk();
   };
 
-  private performanceObserver: PerformanceObserver | undefined;
 
   static getDerivedStateFromError(error: unknown) {
     return { error };
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo) {
-    recordCrash("react-boundary", error, info.componentStack ?? "");
-    console.error("Uygulama çalışma zamanı hatası:", error, info.componentStack);
+    if (import.meta.env.DEV) console.error("Uygulama çalışma zamanı hatası:", error, info.componentStack);
+    if (isChunkLoadError(error)) this.recoverChunk();
   }
 
   override componentDidMount() {
+    window.addEventListener("vite:preloadError", this.handlePreloadError);
     window.addEventListener("error", this.handleRuntimeError);
     window.addEventListener("unhandledrejection", this.handleUnhandledRejection);
-    if (typeof PerformanceObserver !== "undefined") {
-      try {
-        this.performanceObserver = new PerformanceObserver((list) => {
-          for (const entry of list.getEntries()) {
-            if (entry.duration <= 200) continue;
-            recordCrash("longtask", { message: `${entry.duration.toFixed(1)}ms ${entry.name}`, stack: `startTime=${entry.startTime.toFixed(1)}ms` });
-          }
-        });
-        this.performanceObserver.observe({ entryTypes: ["longtask"] });
-      } catch { this.performanceObserver = undefined; }
-    }
   }
 
   override componentWillUnmount() {
+    window.removeEventListener("vite:preloadError", this.handlePreloadError);
     window.removeEventListener("error", this.handleRuntimeError);
     window.removeEventListener("unhandledrejection", this.handleUnhandledRejection);
-    this.performanceObserver?.disconnect();
   }
 
   override render() {
     if (this.state.error) {
-      const error = this.state.error;
-      return <main className="flex min-h-dvh items-center justify-center bg-background px-4 text-foreground"><section className="w-full max-w-2xl space-y-4 rounded-2xl border bg-card p-6"><h1 className="text-xl font-semibold">Uygulama hatası</h1><pre role="alert" className="max-h-[30dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-xs">{error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}</pre>{readCrashRecord() && <details><summary className="cursor-pointer text-sm font-medium">Son hata ve performans kaydı</summary><pre className="mt-2 max-h-[25dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-[10px]">{readCrashRecord()}</pre></details>}<button type="button" className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground" onClick={() => window.location.reload()}>Yeniden dene</button></section></main>;
+      return <RecoveryScreen retry={() => window.location.reload()} />;
     }
     return this.props.children;
   }
@@ -205,10 +159,9 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-  const withoutComponents = typeof window === "undefined" ? [] : (new URLSearchParams(window.location.search).get("without") ?? "").split(",");
-  const minimalShell = withoutComponents.includes("MinimalShell");
 
   useEffect(() => {
+    window.dispatchEvent(new Event("saha-app-ready"));
     try {
       document.documentElement.dataset.fieldMode = localStorage.getItem("saha-field-mode") === "sunlight" ? "sunlight" : "standard";
     } catch { /* Device storage can be disabled. */ }
@@ -216,7 +169,6 @@ function RootComponent() {
     let currentUserId: string | null | undefined;
     let invalidateTimer = 0;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      saveAuthTrace(event, Boolean(session?.user));
       if (event === "INITIAL_SESSION") {
         currentUserId = session?.user.id ?? null;
         return;
@@ -244,15 +196,11 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {minimalShell || withoutComponents.includes("LanguageProvider") ? <>
+      <LanguageProvider>
         <RuntimeErrorBoundary><Outlet /></RuntimeErrorBoundary>
-        {!minimalShell && <PwaUpdateButton />}
+        <PwaUpdateButton />
         <Toaster position="top-center" theme="dark" richColors />
-      </> : <LanguageProvider>
-        <RuntimeErrorBoundary><Outlet /></RuntimeErrorBoundary>
-        {!withoutComponents.includes("PwaUpdateButton") && <PwaUpdateButton />}
-        <Toaster position="top-center" theme="dark" richColors />
-      </LanguageProvider>}
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }

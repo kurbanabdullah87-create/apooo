@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useStructuredDraft } from "@/lib/form-draft";
 import { useMemo, useState, type FormEvent } from "react";
 import { CalendarClock, Check, Pause, Play, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -64,7 +63,6 @@ function RecurringPage() {
     nextDue: todayISO(),
     customerId: "",
   });
-  const draft = useStructuredDraft(true, "Tekrarlayan işlem", form, setForm);
   const ready =
     !templateQuery.isLoading &&
     !transactions.isLoading &&
@@ -119,7 +117,6 @@ function RecurringPage() {
         active: true,
       },
     });
-    draft.clear();
     setForm((current) => ({ ...current, title: "", amount: "", customerId: "" }));
   };
 
@@ -194,10 +191,8 @@ function RecurringPage() {
       </header>
       <form
         onSubmit={(event) => void createTemplate(event)}
-        onChangeCapture={draft.touch}
         className="grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        {draft.available && <button type="button" className="text-primary" onClick={draft.restore}>Taslağı aç</button>}
         <div className="space-y-1 lg:col-span-2">
           <Label htmlFor="repeat-title">{t("Kayıt adı")}</Label>
           <Input

@@ -16,19 +16,47 @@ type Pending = {
 let flushing = false;
 let flushRequested = false;
 let queueChain: Promise<unknown> = Promise.resolve();
+let queueRetryAt = 0;
+let queueRetryDelay = 5_000;
+let queueRetryTimer: number | undefined;
+function deferQueueRetry() {
+  if (queueRetryTimer !== undefined) return;
+  queueRetryAt = Date.now() + queueRetryDelay;
+  queueRetryTimer = window.setTimeout(() => {
+    queueRetryTimer = undefined;
+    queueRetryAt = 0;
+    if (navigator.onLine) void flushQueue();
+  }, queueRetryDelay);
+  queueRetryDelay = Math.min(queueRetryDelay * 2, 60_000);
+}
 let queueMigration: Promise<void> | undefined;
-let cacheRefreshes = 0;
-export const getCacheRefreshCount = () => cacheRefreshes;
-export function subscribeCacheRefresh(listener: () => void) {
-  if (typeof window === "undefined") return () => {};
-  window.addEventListener("saha-cache-refresh", listener);
-  return () => window.removeEventListener("saha-cache-refresh", listener);
-}
-function changeCacheRefresh(delta: number) {
-  cacheRefreshes += delta;
-  if (typeof window !== "undefined") window.dispatchEvent(new Event("saha-cache-refresh"));
-}
 const CACHE_STEP_TIMEOUT_MS = 2_500;
+const READ_FRESH_MS = 5 * 60_000;
+const readTimes = new Map<string, number>();
+const refreshingReads = new Map<string, Promise<unknown>>();
+const invalidatedReads = new Map<string, number>();
+let forceReadAfter = 0;
+export function refreshCachedReads() { forceReadAfter = Date.now(); }
+function invalidateTableReads(user: string, table: string, row?: Record<string, unknown>) {
+  const prefix = table === "work_records" ? `work:${String(row?.kind ?? "")}` : table;
+  invalidatedReads.set(`cache:${user}:${prefix}`, Date.now());
+}
+function changeLabels(item: Pending) {
+  if (item.table !== "work_records" || typeof item.row.kind !== "string") return [item.table];
+  const subtype = (item.row.payload as Record<string, unknown> | undefined)?._t;
+  const kind = subtype === "inventory_item" ? "inventory" : typeof subtype === "string" ? subtype : item.row.kind;
+  return [item.table, `work:${kind}`];
+}
+function invalidatedAt(cache: string) {
+  let time = forceReadAfter;
+  for (const [prefix, at] of invalidatedReads) if (cache.startsWith(prefix)) time = Math.max(time, at);
+  return time;
+}
+async function saveRemoteCache<T>(user: string, cache: string, value: T) {
+  const now = Date.now();
+  await setMany([[cache, await encryptUserCache(user, sanitizePayload(value))], [`read-time:${cache}`, now]]);
+  readTimes.set(cache, now);
+}
 function boundedCacheStep<T>(operation: Promise<T>, label: string): Promise<T> {
   return Promise.race([
     operation,
@@ -109,21 +137,31 @@ export async function cachedRead<T>(
   const online = typeof navigator === "undefined" || navigator.onLine;
   if (saved !== undefined) {
     if (online && cacheAvailable) {
+      let lastRead = readTimes.get(cache);
+      if (lastRead === undefined) {
+        try { lastRead = await boundedCacheStep(get<number>(`read-time:${cache}`), "güncellik bilgisini okuması"); }
+        catch { return saved; }
+        if (lastRead !== undefined) readTimes.set(cache, lastRead);
+      }
+      if (lastRead !== undefined && lastRead >= invalidatedAt(cache) && Date.now() - lastRead < READ_FRESH_MS) return saved;
       let revision: string | undefined;
       try { revision = await boundedCacheStep(get<string>(revisionKey), "sürüm bilgisini okuması"); }
       catch { return saved; }
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(new DOMException("Supabase yenilemesi zaman aşımına uğradı.", "TimeoutError")), 12_000);
-      const abort = () => controller.abort(signal?.reason);
-      if (signal?.aborted) abort(); else signal?.addEventListener("abort", abort, { once: true });
-      changeCacheRefresh(1);
-      void Promise.resolve().then(() => read(controller.signal)).then((value) => schema ? schema.parse(value) : value).then(async (data) => {
+      let request = refreshingReads.get(cache) as Promise<T> | undefined;
+      if (!request) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(new DOMException("Supabase yenilemesi zaman aşımına uğradı.", "TimeoutError")), 12_000);
+        request = read(controller.signal).then((value) => schema ? schema.parse(value) : value);
+        refreshingReads.set(cache, request);
+        void request.finally(() => { clearTimeout(timeout); refreshingReads.delete(cache); }).catch(() => {});
+      }
+      void request.then(async (data) => {
         if ((await get<string>(revisionKey)) !== revision) return;
-        await boundedCacheStep(saveCache(uid, cache, data), "yenileme verisini yazması");
+        await boundedCacheStep(saveRemoteCache(uid, cache, data), "yenileme verisini yazması");
         onRefresh?.(data, saved);
       }).catch(() => {
         // Keep the last known data visible when a background refresh fails.
-      }).finally(() => { clearTimeout(timeout); signal?.removeEventListener("abort", abort); changeCacheRefresh(-1); });
+      });
     }
     return saved;
   }
@@ -140,7 +178,7 @@ export async function cachedRead<T>(
     }
     finally { clearTimeout(timeout); signal?.removeEventListener("abort", abort); }
     if (cacheAvailable) {
-      try { await boundedCacheStep(saveCache(uid, cache, data), "veriyi yazması"); }
+      try { await boundedCacheStep(saveRemoteCache(uid, cache, data), "veriyi yazması"); }
       catch (error) {
         if (typeof navigator !== "undefined" && !navigator.onLine) throw error;
         // The online result remains useful when IndexedDB is unavailable.
@@ -184,27 +222,31 @@ function reportQueueError(error: unknown) {
 
 async function execute(p: Pending) {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 12_000);
+  const timeout = window.setTimeout(() => controller.abort(), 8_000);
   const db = supabase.from(p.table as "work_records");
   try {
-    const r =
-      p.action === "delete"
-        ? await db.delete().eq("id", String(p.row["id"])).abortSignal(controller.signal)
-        : p.action === "update"
-          ? await db
-              .update(p.row as never)
-              .eq("id", String(p.row["id"]))
-              .select("id")
-              .abortSignal(controller.signal)
-          : await db.upsert(p.row as never, { onConflict: "id" }).select("id").abortSignal(controller.signal);
+    const profileId = typeof p.row.profile_id === "string" ? p.row.profile_id : undefined;
+    let r;
+    if (p.action === "delete") {
+      let query = db.delete().eq("id", String(p.row.id));
+      if (profileId) query = query.eq("profile_id", profileId);
+      r = await query.select("id").abortSignal(controller.signal);
+    } else if (p.action === "update") {
+      let query = db.update(p.row as never).eq("id", String(p.row.id));
+      if (profileId) query = query.eq("profile_id", profileId);
+      r = await query.select("*").abortSignal(controller.signal);
+    } else {
+      r = await db.upsert(p.row as never, { onConflict: "id" }).select("*").abortSignal(controller.signal);
+    }
     if (r.error) throw new QueueRequestError(r.error.message, r.status, r.error.code);
-    if (p.action !== "delete" && !r.data?.length)
+    if (!r.data?.length)
       throw new QueueRequestError("Kayıt güncellenemedi; erişiminizi kontrol edin.", 403, "42501");
+    return p.action === "delete" ? undefined : r.data[0] as unknown as Record<string, unknown>;
   } finally {
     window.clearTimeout(timeout);
   }
 }
-async function updateCachedRows(user: string, item: Pending) {
+async function updateCachedRows(user: string, item: Pending, serverRow?: Record<string, unknown>) {
   const profileId = String(item.row["profile_id"] ?? "");
   const suffix = profileId ? (item.table === "work_records" ? ":" : ":profile:") + profileId : "";
   const key = item.table === "work_records" ? `work:${String(item.row["kind"])}${suffix}` : item.table + suffix;
@@ -215,7 +257,7 @@ async function updateCachedRows(user: string, item: Pending) {
   const existing = rows.find((row) => row["id"] === item.row["id"]);
   const next = item.action === "delete"
     ? rows.filter((row) => row["id"] !== item.row["id"])
-    : [{ ...existing, ...item.row, created_at: existing?.["created_at"] ?? new Date().toISOString() }, ...rows.filter((row) => row["id"] !== item.row["id"])]
+    : [{ ...existing, ...item.row, ...serverRow, created_at: serverRow?.["created_at"] ?? existing?.["created_at"] ?? new Date().toISOString() }, ...rows.filter((row) => row["id"] !== item.row["id"])]
   await saveCache(user, cache, next);
 }
 export async function persistWrite(
@@ -241,12 +283,14 @@ export async function persistWrite(
   };
   const result = queueChain.then(async () => {
     let synced = false;
+    let serverRow: Record<string, unknown> | undefined;
     if (navigator.onLine) {
       try {
-        await execute(item);
+        serverRow = await execute(item);
         synced = true;
       } catch (error) {
         if (isPermanentQueueError(error)) throw error;
+        deferQueueRetry();
       }
     }
     if (!synced) {
@@ -254,19 +298,22 @@ export async function persistWrite(
       await saveQueueFor(user, [...all, item]);
     }
     try {
-      await updateCachedRows(user, item);
+      await updateCachedRows(user, item, serverRow);
     } catch (error) {
+      invalidateTableReads(user, table, item.row);
       console.error("Yerel kayıt önbelleği güncellenemedi", error);
     }
+    if (table === "customers" && action === "delete") invalidateTableReads(user, "transactions");
     if (document.documentElement.dataset.nativeShell === "true") void import("@/lib/native/androidBridge").then(({ triggerHaptic }) => triggerHaptic("success"));
     return { synced };
   });
   queueChain = result.catch(() => {});
   const outcome = await result;
   if (outcome.synced) {
-    window.dispatchEvent(new CustomEvent("saha-synced", { detail: [table] }));
+    window.dispatchEvent(new CustomEvent("saha-synced", { detail: changeLabels(item) }));
   } else {
     window.dispatchEvent(new Event("saha-queue"));
+    window.dispatchEvent(new CustomEvent("saha-local-changed", { detail: changeLabels(item) }));
     if (navigator.onLine) void flushQueue();
   }
   return outcome;
@@ -281,10 +328,12 @@ async function readFailedQueueFor(user: string) {
 
 export async function flushQueue() {
   if (!navigator.onLine) return;
+  if (Date.now() < queueRetryAt) return;
   if (flushing) { flushRequested = true; return; }
   flushing = true;
   const syncedTables = new Set<string>();
   let quarantined = false;
+  let deferred = false;
   try {
     const user = await userId();
     await queueChain;
@@ -295,7 +344,7 @@ export async function flushQueue() {
         await execute(item);
       } catch (error) {
         reportQueueError(error);
-        if (!isPermanentQueueError(error)) break;
+        if (!isPermanentQueueError(error)) { deferred = true; deferQueueRetry(); break; }
         permanentFailure = true;
       }
       const change = queueChain.then(async () => {
@@ -314,11 +363,15 @@ export async function flushQueue() {
       queueChain = change.catch(() => {});
       await change;
       if (permanentFailure) quarantined = true;
-      else syncedTables.add(item.table);
+      else {
+        invalidateTableReads(user, item.table, item.row);
+        for (const label of changeLabels(item)) syncedTables.add(label);
+      }
     }
   } catch (e) {
     reportQueueError(e);
   } finally {
+    if (!deferred && queueRetryTimer === undefined) { queueRetryDelay = 5_000; queueRetryAt = 0; }
     if (quarantined) window.dispatchEvent(new Event("saha-queue"));
     if (syncedTables.size > 0) {
       window.dispatchEvent(new CustomEvent("saha-synced", { detail: [...syncedTables] }));

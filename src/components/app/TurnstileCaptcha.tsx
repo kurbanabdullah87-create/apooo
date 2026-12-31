@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { Capacitor } from "@capacitor/core";
+import { useEffect, useRef, useState } from "react";
+import { turnstileSiteKey } from "@/config/turnstile";
 
 declare global {
   interface Window {
@@ -44,12 +44,12 @@ function loadTurnstile(): Promise<void> {
 
 export function TurnstileCaptcha({ onToken, resetKey }: { onToken: (token: string) => void; resetKey: number }) {
   const container = useRef<HTMLDivElement>(null);
-  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim();
-  const nativePlatform = Capacitor.isNativePlatform();
-  const localOrigin = typeof window !== "undefined" && ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+  const siteKey = turnstileSiteKey;
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (!siteKey || nativePlatform || localOrigin || !container.current) return;
+    if (!siteKey || !container.current) return;
     let disposed = false;
     let widgetId: string | undefined;
     void loadTurnstile().then(() => {
@@ -57,18 +57,28 @@ export function TurnstileCaptcha({ onToken, resetKey }: { onToken: (token: strin
       widgetId = window.turnstile.render(container.current, {
         sitekey: siteKey,
         theme: "auto",
-        callback: (token) => onToken(token),
+        callback: (token) => { setFailed(false); onToken(token); },
         "expired-callback": () => onToken(""),
-        "error-callback": () => onToken(""),
+        "error-callback": () => { setFailed(true); onToken(""); },
       });
-    }).catch(() => onToken(""));
+    }).catch(() => {
+      if (!disposed) {
+        scriptPromise = undefined;
+        document.querySelector('script[data-turnstile="true"]')?.remove();
+        setFailed(true);
+        onToken("");
+      }
+    });
     return () => {
       disposed = true;
       onToken("");
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
     };
-  }, [siteKey, nativePlatform, localOrigin, resetKey, onToken]);
+  }, [siteKey, resetKey, retry, onToken]);
 
-  if (!siteKey || nativePlatform || localOrigin) return null;
-  return <div className="min-h-[66px]" aria-label="Güvenlik doğrulaması" ref={container} />;
+  if (!siteKey) return null;
+  return <div>
+    <div className="min-h-[66px]" aria-label="Güvenlik doğrulaması" ref={container} />
+    {failed && <button type="button" className="text-sm text-primary underline" onClick={() => { setFailed(false); setRetry((value) => value + 1); }}>Doğrulamayı tekrar dene</button>}
+  </div>;
 }

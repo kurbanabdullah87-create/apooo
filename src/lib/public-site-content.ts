@@ -1,0 +1,94 @@
+export const publicGuides = [
+  {
+    slug: "yevmiye-takibi",
+    title: "Yevmiye takibi nasıl yapılır?",
+    description: "Günlük ücret, çalışılan gün ve avans kayıtlarını düzenlemek için pratik adımlar.",
+    sections: [
+      { title: "Çalışma gününü kaydedin", text: "Önce çalışanı ve ilgili işi belirleyin. Çalışma tarihini, gün sayısını ve günlük ücreti kontrol edin. Aynı gün için daha önce kayıt girilip girilmediğine bakın." },
+      { title: "Avansı ayrı izleyin", text: "Verilen avansı tarih ve açıklamasıyla kaydedin. Örneğin üç gün için günlük 1.500 TL üzerinden 4.500 TL hak ediş oluşur. 1.000 TL avans düşüldüğünde kalan 3.500 TL olur." },
+      { title: "Dönem sonunda kontrol edin", text: "Çalışan bazında günleri ve ödemeleri karşılaştırın. Eksik günleri veya yanlış ücretleri düzeltmeden önce ilgili kaydı ve tarihi doğrulayın." },
+    ],
+  },
+  {
+    slug: "cari-hesap-takibi",
+    title: "Cari hesap ve tahsilat takibi",
+    description: "Müşteri borçlarını, alınan ödemeleri ve kalan bakiyeyi birbirinden ayırmanın yolu.",
+    sections: [
+      { title: "Müşteri kaydını düzenleyin", text: "Her müşteri için ayrı bir cari kayıt kullanın. İşleri doğru müşteriyle ilişkilendirmek, aynı kişinin borcunu iki ayrı kayda bölmenizi önler." },
+      { title: "Tahsilatı işleyin", text: "Ödeme geldiğinde tutarı, tarihi ve varsa ödeme yöntemini kaydedin. Kısmi tahsilatta kalan borcu kontrol edin. Örneğin 8.000 TL borcun 3.000 TL'si ödendiyse kalan 5.000 TL'dir." },
+      { title: "Ekstreyi karşılaştırın", text: "Tarih aralığını seçip borç ve alacak hareketlerini sırayla inceleyin. Farklı para birimlerindeki tutarları doğrudan toplamayın; kur ve işlem tarihini ayrı kontrol edin." },
+    ],
+  },
+  {
+    slug: "gider-ve-kasa",
+    title: "Giderler ve kasa hareketleri nasıl izlenir?",
+    description: "Tahsilat ve gider kayıtlarından günlük nakit akışını kontrol etmek için bir rehber.",
+    sections: [
+      { title: "Gideri sınıflandırın", text: "Malzeme, ulaşım veya işçilik gibi giderleri tarih ve ilgili işle birlikte kaydedin. Açıklamaya yalnızca kaydı daha sonra tanımanıza yardımcı olacak bilgileri ekleyin." },
+      { title: "Giriş ve çıkışı ayırın", text: "Tahsilat kasaya giriş, ödeme ise çıkıştır. Seçtiğiniz dönemin toplamlarını ve hareketlerin tarih sırasını inceleyin. Kasa uygulama içindeki kayıtlara dayanır; banka hesabınızdan otomatik döküm almaz." },
+      { title: "Dövizli kayıtları kontrol edin", text: "İşlemin para birimini kaydetmeden önce doğrulayın. Farklı birimlerdeki tutarları ayrı inceleyin ve dönüşüm gerekiyorsa kullanılan kuru ve tarihi kontrol edin." },
+    ],
+  },
+  {
+    slug: "is-planlama",
+    title: "Saha işleri ve randevular nasıl planlanır?",
+    description: "Müşteri, iş durumu ve randevu tarihlerini düzenleyerek günlük işleri takip edin.",
+    sections: [
+      { title: "İşi tanımlayın", text: "İş için müşteriyi, kısa bir başlığı ve planlanan tarihi belirleyin. Aynı müşteriye ait farklı işleri ayırt edecek açıklamalar kullanın." },
+      { title: "Takvimi kontrol edin", text: "Yeni randevu eklemeden önce o günkü kayıtları inceleyin. Başlangıç ve bitiş saatleri çakışıyorsa ekip ile yeni bir saat belirleyin." },
+      { title: "Durumu güncelleyin", text: "İş ilerledikçe durumunu güncelleyin. Tamamlanan işte yapılanları not etmek, sonraki ziyaretlerde ve müşteri görüşmelerinde geçmişi bulmayı kolaylaştırır." },
+    ],
+  },
+] as const;
+
+export const publicQuestions = [
+  { q: "Yevmiyelerim ne işe yarar?", a: "İş, müşteri, cari hesap, tahsilat, gider ve günlük ücret kayıtlarını düzenlemeye yardımcı olur." },
+  { q: "Kasa banka hesabıma bağlanır mı?", a: "Hayır. Kasa, uygulama içinde kaydedilen para giriş ve çıkışlarını gösterir. Banka parolası veya hesap dökümü istemez." },
+  { q: "Ekip üyeleri bütün kayıtları görebilir mi?", a: "Erişim, verilen ekip rolüne ve kayıt yetkilerine bağlıdır. Ekip üyelerine yalnızca işleri için gereken erişimi verin." },
+  { q: "Raporumu nasıl kontrol ederim?", a: "İlgili rapor ekranında tarih aralığını seçin, kayıtları ve para birimlerini kontrol edin. Sunulan indirme seçeneğini kullanmadan önce toplamları gözden geçirin." },
+] as const;
+
+export const siteDescription = "Yevmiyelerim ile saha işlerinizi, günlük ücretleri, müşteri carilerini, tahsilat ve giderleri tek yerde takip edin. Kullanım rehberlerini inceleyin.";
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function siteNav(): string {
+  return `<header class="ps-header"><a class="ps-brand" href="/">Yevmiyelerim</a><nav aria-label="Ana menü"><a href="/blog/">Yazılar</a><a href="/rehber/">Rehber</a><a href="/sss/">Sık sorulanlar</a><a href="/hakkimizda/">Hakkımızda</a><a class="ps-login" href="/auth">Giriş yap</a></nav></header>`;
+}
+
+function guideLinks(): string {
+  return `<div class="ps-grid">${publicGuides.map((guide) => `<article class="ps-card"><h3><a href="/rehber/${guide.slug}/">${escapeHtml(guide.title)}</a></h3><p>${escapeHtml(guide.description)}</p><a class="ps-read" href="/rehber/${guide.slug}/">Rehberi oku →</a></article>`).join("")}</div>`;
+}
+
+function siteFrame(body: string): string {
+  if (body.includes('class="ps-hero"')) body += `<section class="ps-section ps-article"><h2>İlk kaydınızı nasıl oluşturursunuz?</h2><p>Önce müşteriyi cari hesabınıza ekleyin, ardından işi bu müşteriyle ilişkilendirin. Çalışanların günlerini yevmiye ekranına girin. Tahsilat geldiğinde tutarı ve tarihi kaydedin; kalan bakiyeyi cari ekstrede kontrol edin.</p><h2>Kasa ile cari arasındaki fark</h2><p>Cari hesap müşterinin borç ve alacağını izler. Kasa ise kaydettiğiniz para giriş ve çıkışlarını gösterir. Örneğin kısmi tahsilat hem müşterinin kalan borcunu azaltır hem de kasaya giriş olarak görünür.</p><p><a href="/blog/">Tüm kullanım yazılarını okuyun</a> · <a href="https://wa.me/905540246132">WhatsApp destek</a></p></section>`;
+  return `<div class="public-site">${siteNav()}<main id="main-content">${body}</main><footer class="ps-footer"><span>Yevmiyelerim · Saha ve ücret takibi</span><a href="/rehber/">Kullanım rehberi</a><a href="/sss/">Sık sorulanlar</a><a href="https://wa.me/905540246132">WhatsApp destek</a></footer></div>`;
+}
+
+export function renderPublicHome(): string {
+  return siteFrame(`<section class="ps-hero"><p class="ps-kicker">USTALAR VE SAHA EKİPLERİ İÇİN</p><h1>İşlerinizi ve yevmiyelerinizi bir arada takip edin</h1><p class="ps-lead">Yevmiyelerim, günlük çalışma kayıtlarını, müşteri carilerini, tahsilatları ve giderleri düzenlemenize yardımcı olur. Saha işlerinizi planlayın, ödemeleri ve kalan bakiyeleri kontrol edin.</p><div class="ps-actions"><a class="ps-primary" href="/auth">Giriş yap / Hesap oluştur</a><a class="ps-secondary" href="/rehber/">Kullanım rehberini incele</a></div></section><section class="ps-section"><h2>Neler yapabilirsiniz?</h2><div class="ps-grid"><article class="ps-card"><h3>Yevmiye kaydı</h3><p>Çalışanların günlerini, ücretlerini ve avanslarını takip edin.</p></article><article class="ps-card"><h3>Cari ve kasa</h3><p>Müşteri borçlarını, tahsilatları ve giderleri kayıtları üzerinden izleyin.</p></article><article class="ps-card"><h3>İş planlama</h3><p>İşleri, randevuları ve durum güncellemelerini düzenleyin.</p></article></div></section><section class="ps-section"><h2>Pratik kullanım rehberleri</h2><p>İlk kayıttan dönem sonu kontrolüne kadar adım adım örnekler.</p>${guideLinks()}</section>`);
+}
+
+export function renderGuideIndex(): string {
+  return siteFrame(`<section class="ps-section"><p class="ps-kicker">KULLANIM REHBERİ</p><h1>Yevmiyelerim rehberleri</h1><p class="ps-lead">Yevmiye, cari hesap, kasa ve iş planlama kayıtlarını düzenlemek için kısa ve uygulanabilir rehberler.</p>${guideLinks()}</section>`);
+}
+
+export function renderGuide(guide: (typeof publicGuides)[number]): string {
+  return siteFrame(`<article class="ps-section ps-article"><p class="ps-kicker"><a href="/rehber/">REHBERLER</a></p><h1>${escapeHtml(guide.title)}</h1><p class="ps-lead">${escapeHtml(guide.description)}</p><p>Yayınlayan · Yevmiyelerim</p>${guide.sections.map((section) => `<section><h2>${escapeHtml(section.title)}</h2><p>${escapeHtml(section.text)}</p></section>`).join("")}<p><a href="/rehber/">← Tüm rehberler</a></p></article>`);
+}
+
+export function renderPublicFaq(): string {
+  return siteFrame(`<section class="ps-section ps-article"><h1>Sık sorulan sorular</h1>${publicQuestions.map(({ q, a }) => `<section><h2>${escapeHtml(q)}</h2><p>${escapeHtml(a)}</p></section>`).join("")}</section>`);
+}
+
+export function renderPublicAbout(): string {
+  return siteFrame(`<article class="ps-section ps-article"><h1>Yevmiyelerim hakkında</h1><p class="ps-lead">Yevmiyelerim, ustalar ve saha ekipleri için iş, çalışma günü ve para hareketlerini düzenleyen bir uygulamadır.</p><section><h2>Hangi kayıtları tutar?</h2><p>İş planlarını, müşteri cari hesaplarını, tahsilatları, giderleri ve çalışanların yevmiyelerini aynı çalışma alanında takip edebilirsiniz. Kasa, uygulamaya girilen hareketleri gösterir.</p></section><section><h2>Nasıl başlanır?</h2><p>Hesap oluşturduktan sonra ilk işinizi ve müşterinizi kaydedin. Çalışma günlerini ve ödemeleri ilgili ekranlardan ekleyin. Ayrıntılı örnekler için <a href="/rehber/">kullanım rehberlerine</a> bakın.</p></section><section><h2>Destek ve iletişim</h2><p>Hesap veya kullanım sorularınızı <a href="https://wa.me/905540246132">WhatsApp destek hattına</a> iletebilirsiniz. Şifrenizi veya doğrulama kodunuzu paylaşmayın.</p></section><p><a href="/sss/">Sık sorulan soruları inceleyin</a></p></article>`);
+}
+
+export function renderPublicBlog(): string {
+  return siteFrame(`<section class="ps-section"><p class="ps-kicker">YEVMİYELERİM YAZILARI</p><h1>Saha işi ve ücret takibi yazıları</h1><p class="ps-lead">Günlük ücret hesaplama, cari hesap takibi, gider sınıflandırma ve iş planlama konusunda uygulamalı yazılarımızı okuyun.</p>${guideLinks()}</section>`);
+}
+
+export function escapePublicHtml(value: string): string { return escapeHtml(value); }

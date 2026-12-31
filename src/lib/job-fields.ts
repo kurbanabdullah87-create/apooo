@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMe } from "@/hooks/use-me";
 import type { Field } from "@/components/app/RecordFields";
 import type { Customer } from "@/lib/data";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,11 +7,18 @@ import { supabase } from "@/integrations/supabase/client";
 export type Member = { id: string; username: string };
 
 export function useMembers() {
-  const [members, setMembers] = useState<Member[]>([]);
-  useEffect(() => {
-    supabase.from("profiles").select("id,username").then(({ data }) => setMembers(data ?? []));
-  }, []);
-  return members;
+  const id = useMe().data?.id;
+  const members = useQuery({
+    queryKey: ["members", id],
+    enabled: Boolean(id),
+    staleTime: 60_000,
+    queryFn: async ({ signal }): Promise<Member[]> => {
+      const { data, error } = await supabase.from("profiles").select("id,username").abortSignal(signal);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  return members.data ?? [];
 }
 
 /** "İş ekle" formunun alanları; İşler ve Randevu sayfaları ortak kullanır. */

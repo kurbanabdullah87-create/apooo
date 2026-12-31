@@ -32,8 +32,8 @@ function readFrankfurterRate(code: "USD" | "EUR"): FrankfurterRate | null {
 }
 async function fetchFrankfurterRates(signal: AbortSignal) {
   const entries = await Promise.all(([
-    ["USD", "https://api.frankfurter.app/latest?from=USD&to=TRY"],
-    ["EUR", "https://api.frankfurter.app/latest?from=EUR&to=TRY"],
+    ["USD", "https://api.frankfurter.dev/v1/latest?from=USD&to=TRY"],
+    ["EUR", "https://api.frankfurter.dev/v1/latest?from=EUR&to=TRY"],
   ] as const).map(async ([code, url]) => {
     const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error(`Frankfurter HTTP ${response.status}`);
@@ -80,14 +80,6 @@ export function CurrencyConverter() {
   }, []);
 
   useEffect(() => {
-    setRate(null);
-    setRateDate("");
-    setRateFetchedAt("");
-    setRateSource("");
-    setRateLive(false);
-    setRateDataType("");
-    setLatencyMs(null);
-    setPoints([]);
     const controller = new AbortController();
     let active = true;
     const load = async () => {
@@ -97,7 +89,6 @@ export function CurrencyConverter() {
       if (cachedPair) {
         setRate(cachedPair.rate);
         setRateDate(cachedPair.date);
-        setRateFetchedAt(new Date(cachedPair.savedAt).toISOString());
         setRateSource("Frankfurter");
         setRateDataType("mid-market referans");
         setRateLive(Date.now() - cachedPair.savedAt <= FRANKFURTER_CACHE_TTL);
@@ -129,7 +120,7 @@ export function CurrencyConverter() {
           setRefreshIntervalSeconds(pair.refreshIntervalSeconds);
           const isDailyReference = pair.dataType === "günlük referans harmanı";
           const ageMs = Date.now() - Date.parse(pair.date);
-          const fresh = isDailyReference ? !pair.stale : Number.isFinite(ageMs) && ageMs <= pair.refreshIntervalSeconds * 1000 + 5 * 60_000;
+          const fresh = Number.isFinite(ageMs) && ageMs >= 0 && (isDailyReference ? !pair.stale && ageMs <= 5 * 86_400_000 : ageMs <= pair.refreshIntervalSeconds * 1000 + 5 * 60_000);
           setRateLive(Boolean(pair.live) && !pair.stale && fresh);
           setLatencyMs(currentResult.value.latency);
           setError(pair.warning ?? (!fresh ? "Kur sağlayıcısının son veri zamanı beklenen yenileme aralığını aştı." : ""));

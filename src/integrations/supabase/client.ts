@@ -30,7 +30,15 @@ function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof f
     else upstream?.addEventListener('abort', abortFromUpstream, { once: true });
     const timeout = setTimeout(() => controller.abort(new DOMException('Supabase isteği zaman aşımına uğradı.', 'TimeoutError')), 12_000);
     try {
-      return await fetch(input, { ...init, headers, signal: controller.signal });
+      let target = input;
+      if (import.meta.env['VITE_CLOUDFLARE_GATEWAY'] === 'true' && typeof window !== 'undefined') {
+        const url = new URL(input instanceof Request ? input.url : String(input), window.location.origin);
+        if (url.origin === new URL(supabaseUrl).origin) {
+          const gateway = new URL(`/__supabase${url.pathname}${url.search}`, window.location.origin);
+          target = input instanceof Request ? new Request(gateway, input) : gateway;
+        }
+      }
+      return await fetch(target, { ...init, headers, signal: controller.signal });
     } finally {
       clearTimeout(timeout);
       upstream?.removeEventListener('abort', abortFromUpstream);

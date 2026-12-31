@@ -1,11 +1,8 @@
-import { FieldShortcuts } from "@/core/FieldShortcuts";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Capacitor } from "@capacitor/core";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/language";
-import { useFormDraft } from "@/lib/form-draft";
 
 export function FormDrawer({
   open,
@@ -34,205 +31,89 @@ export function FormDrawer({
 }) {
   const { t } = useLanguage();
   const formRef = useRef<HTMLFormElement>(null);
-  const draft = useFormDraft(open, title, formRef);
+  const titleId = useId();
   const backdropRef = useRef<HTMLDivElement>(null);
-  const dirty = useRef(false);
-  const closeRef = useRef<() => void>(() => {});
-  closeRef.current = () => {
-    if (!busy && (!dirty.current || window.confirm("Kaydedilmemiş değişiklikler var. Pencereyi kapatmak istiyor musunuz?"))) {
-      draft.keepDraft();
-      dirty.current = false;
-      onOpenChange(false);
-    }
-  };
-  useEffect(() => { if (!open) dirty.current = false; }, [open]);
+  const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open || presentation !== "modal") return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    backdropRef.current?.querySelector<HTMLElement>("[role=dialog]")?.focus({ preventScroll: true });
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-    };
+    panelRef.current?.focus();
+    return () => { document.body.style.overflow = previousOverflow; previousFocus?.focus(); };
   }, [open, presentation]);
   useEffect(() => {
-    if (!open || presentation !== "modal") return;
+    if (!open || presentation !== "modal" || !window.visualViewport) return;
     const viewport = window.visualViewport;
-    const resize = () => {
-      const node = backdropRef.current;
-      if (!node || !viewport) return;
-      node.style.setProperty("--form-viewport-height", viewport.height + "px");
-      node.style.setProperty("--form-viewport-top", viewport.offsetTop + "px");
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && formRef.current?.contains(active)) active.scrollIntoView?.({ block: "nearest" });
+    const update = () => {
+      backdropRef.current?.style.setProperty("--form-viewport-height", `${viewport.height}px`);
+      backdropRef.current?.style.setProperty("--form-viewport-top", `${viewport.offsetTop}px`);
     };
-    resize();
-    viewport?.addEventListener("resize", resize);
-    viewport?.addEventListener("scroll", resize);
-    let disposed = false;
-    let removeBack: (() => void) | undefined;
-    if (Capacitor.isNativePlatform()) {
-      void import("@capacitor/app").then(({ App }) => App.addListener("backButton", () => closeRef.current()))
-        .then((handle) => { if (disposed) void handle.remove(); else removeBack = () => void handle.remove(); });
-    }
-    return () => {
-      disposed = true;
-      removeBack?.();
-      viewport?.removeEventListener("resize", resize);
-      viewport?.removeEventListener("scroll", resize);
-    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); };
   }, [open, presentation]);
-  const titleId = useId();
-  const [field, setField] = useState<HTMLInputElement | null>(null);
-  const drag = useRef<{ start: number; pointer: number } | null>(null);
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && !busy) {
       event.preventDefault();
-      closeRef.current();
+      onOpenChange(false);
     }
     if (event.key === "Tab" && presentation === "modal") {
-      const items = Array.from(backdropRef.current?.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
-      ) ?? []).filter(el => el.getClientRects().length > 0);
-      const first = items[0], last = items[items.length - 1];
+      const elements = Array.from(panelRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])'
+      ) ?? []).filter(element => element.getClientRects().length > 0);
+      const first = elements[0], last = elements[elements.length - 1];
       if (!first || !last) { event.preventDefault(); return; }
-      if (event.shiftKey && (document.activeElement === first || document.activeElement?.getAttribute("role") === "dialog")) {
-        event.preventDefault(); last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault(); first.focus();
-      }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
   };
 
-  const renderDrawer = () => (
-        <div
-          ref={backdropRef}
-          style={presentation === "modal" ? { top: "var(--form-viewport-top, 0px)", bottom: "auto", height: "var(--form-viewport-height, 100dvh)" } : undefined}
-          className={
-            presentation === "page"
-              ? "mx-auto w-full max-w-3xl"
-              : "app-dialog-backdrop fixed inset-0 z-[1000] flex items-center justify-center bg-black/55 p-2 sm:p-4"
-          }
-          onClick={(event) => {
-            if (presentation === "modal" && event.target === event.currentTarget && !busy)
-              closeRef.current();
+  const content = open && <div ref={backdropRef} className={presentation === "page" ? "mx-auto w-full max-w-3xl" : "app-dialog-backdrop app-form-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-2 sm:p-4"} onClick={(event) => { if (presentation === "modal" && event.target === event.currentTarget && !busy) onOpenChange(false); }} onKeyDown={handleKeyDown}>
+      <section ref={panelRef} tabIndex={presentation === "modal" ? -1 : undefined} {...(presentation === "modal" ? { role: "dialog", "aria-modal": true } : {})} aria-labelledby={titleId} className={`relative flex w-full flex-col gap-0 rounded-3xl border bg-background p-0 text-foreground shadow-2xl outline-none ${presentation === "modal" ? "app-dialog-panel min-h-0 max-h-[calc(100dvh-1rem)] max-w-3xl overflow-hidden" : "max-w-3xl"}`}>
+        <header className="shrink-0 p-4 pr-12">
+          <h2 id={titleId} className="text-lg font-semibold leading-none tracking-tight">{title}</h2>
+          <button type="button" aria-label={t("Kapat")} disabled={busy} onClick={() => onOpenChange(false)} className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring"><span aria-hidden="true">×</span></button>
+        </header>
+        <form
+          ref={formRef}
+          className={presentation === "modal" ? "modal-scroll-area min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-4 pb-4 pt-2" : "min-w-0 space-y-4 px-4 pb-4 pt-2"}
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmit();
           }}
-          onKeyDown={handleKeyDown}
+          onFocusCapture={(event) => { const target = event.target; if (target instanceof HTMLInputElement && target.type === "number") target.dataset.quickNumber = "true"; }}
         >
-          <section
-            {...(presentation === "modal" ? { role: "dialog", "aria-modal": true, tabIndex: -1 } : {})}
-            aria-labelledby={titleId}
-            className={`relative flex w-full flex-col gap-0 overflow-hidden rounded-3xl border bg-background p-0 text-foreground shadow-2xl ${presentation === "modal" ? "app-dialog-panel max-h-full max-w-3xl outline-none" : "max-w-3xl"}`}
-          >
-            {presentation === "modal" && (
-              <div
-                aria-hidden="true"
-                className="flex h-7 shrink-0 touch-none justify-center pt-3 sm:hidden"
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  drag.current = { start: e.clientY, pointer: e.pointerId };
-                }}
-                onPointerMove={(e) => {
-                  if (drag.current?.pointer === e.pointerId)
-                    e.currentTarget.parentElement!.style.translate =
-                      "0 " + Math.max(0, e.clientY - drag.current.start) + "px";
-                }}
-                onPointerCancel={(e) => {
-                  e.currentTarget.parentElement!.style.translate = "";
-                  drag.current = null;
-                }}
-                onPointerUp={(e) => {
-                  e.currentTarget.parentElement!.style.translate = "";
-                  if (
-                    drag.current?.pointer === e.pointerId &&
-                    e.clientY - drag.current.start > 100 &&
-                    !busy
-                  )
-                    closeRef.current();
-                  drag.current = null;
-                }}
-              >
-                <div className="h-1 w-10 rounded-full bg-muted-foreground/50" />
-              </div>
-            )}
-            <header className="shrink-0 p-4 pr-12">
-              <h2 id={titleId} className="text-lg font-semibold leading-none tracking-tight">
-                {title}
-              </h2>
-              {draft.available && <Button type="button" variant="outline" size="sm" onClick={draft.restore}>Taslağı aç</Button>}
-              <button
-                type="button"
-                aria-label={t("Kapat")}
-                disabled={busy}
-                onClick={() => closeRef.current()}
-                className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <span aria-hidden="true">×</span>
-              </button>
-            </header>
-            <form
-              ref={formRef}
-              className="modal-scroll-area min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4 pt-2"
-              onChangeCapture={() => { dirty.current = true; draft.record(); }}
-              onSubmit={(e) => {
-                e.preventDefault();
-                draft.markSubmitted();
-                onSubmit();
-              }}
-              onFocusCapture={(event) => {
-                const target = event.target;
-                if (target instanceof HTMLElement) requestAnimationFrame(() => target.scrollIntoView?.({ block: "nearest" }));
-                setField(
-                  target instanceof HTMLInputElement &&
-                    ["number", "date"].includes(target.type) &&
-                    !target.readOnly
-                    ? target
-                    : null,
-                );
-              }}
-            >
-              {children}
-            </form>
-            <div className="z-20 shrink-0 space-y-2 border-t bg-background/95 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3">
-              {field && field.isConnected && formRef.current?.contains(field) && (
-                <FieldShortcuts
-                  key={String(Array.from(formRef.current.elements).indexOf(field))}
-                  field={field}
-                />
-              )}
-              {!canSubmit && submitHint && (
-                <p role="alert" className="text-center text-xs text-destructive">
-                  {submitHint}
-                </p>
-              )}
-              <Button
-                type="submit"
-                form={undefined}
-                className="h-12 w-full text-base"
-                disabled={busy || !canSubmit}
-                onClick={() => {
-                  const form = formRef.current;
-                  if (form) {
-                    if (!form.reportValidity()) return;
-                    form.requestSubmit();
-                  }
-                }}
-              >
-                {busy && <Loader2 className="animate-spin" />}
-                {submitLabel}
-              </Button>
-            </div>
-          </section>
+          {children}
+          <details className="rounded-xl border px-3 py-2 text-sm">
+            <summary className="cursor-pointer py-1 font-medium text-muted-foreground">{t("Hızlı miktar")}</summary>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t("Hızlı miktar artırma")}>
+            {[["+500 ₺", 500], ["+1.000 ₺", 1000], ["+1 Saat", 1], ["+0,5 Saat", 0.5]].map(([label, amount], index) => <Button key={String(label)} type="button" variant="secondary" className="h-9 px-1 text-[11px]" onClick={(event) => {
+              const form = formRef.current;
+              const target = form?.querySelector<HTMLInputElement>('input[type="number"]:focus') ?? form?.querySelector<HTMLInputElement>('input[type="number"][data-quick-number="true"]');
+              if (!target) return;
+              const labelText = target.id ? document.querySelector(`label[for="${CSS.escape(target.id)}"]`)?.textContent?.toLocaleLowerCase("tr-TR") ?? "" : "";
+              const isHours = /saat|süre|hours|duration/i.test(`${target.id} ${labelText}`);
+              const value = Number(target.value || 0) + Number(amount) * (isHours ? 1 : index < 2 ? 1 : 0);
+              const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+              setter?.call(target, String(Math.round(value * 100) / 100)); target.dispatchEvent(new Event("input", { bubbles: true })); target.dispatchEvent(new Event("change", { bubbles: true })); target.focus();
+            }}>{t(String(label))}</Button>)}
+          </div>
+          </details>
+        </form>
+        <div className="z-20 shrink-0 space-y-2 border-t bg-background/95 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3">
+          {!canSubmit && submitHint && <p role="alert" className="text-center text-xs text-destructive">{submitHint}</p>}
+          <Button type="submit" form={undefined} className="h-12 w-full text-base" disabled={busy || !canSubmit} onClick={() => {
+            const form = formRef.current; if (form) { if (!form.reportValidity()) return; form.requestSubmit(); }
+          }}>
+            {busy && <Loader2 className="animate-spin" />}{submitLabel}
+          </Button>
         </div>
-  );
-  return (
-    <>
-      {trigger && <span className="contents" onClick={() => onOpenChange(true)}>{trigger}</span>}
-      {open && (presentation === "modal" && typeof document !== "undefined"
-        ? createPortal(renderDrawer(), document.body)
-        : renderDrawer())}
-    </>
-  );
+      </section>
+      </div>;
+  return <>
+    {trigger && <span className="contents" onClick={() => onOpenChange(true)}>{trigger}</span>}
+    {presentation === "modal" && typeof document !== "undefined" && content ? createPortal(content, document.body) : content}
+  </>;
 }

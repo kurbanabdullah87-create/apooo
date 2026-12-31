@@ -1,17 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, Plus, ScanLine } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatTL, todayISO } from "@/lib/finance";
 import { isCriticalStock, stockBalance } from "@/lib/stock";
-import { StockCount } from "@/components/app/StockCount";
-import { CodeScanner } from "@/components/app/CodeScanner";
 import { pageHead, useRecords, useSaveRecord, type WorkRecord } from "@/lib/work";
 import { useLanguage } from "@/lib/language";
 import { toast } from "sonner";
-import { useStructuredDraft } from "@/lib/form-draft";
 
 export const Route = createFileRoute("/_authenticated/stok")({
   head: () => pageHead("Malzeme ve Stok", "Stok seviyelerini ve malzeme hareketlerini takip edin."),
@@ -46,17 +43,6 @@ function StockPage() {
   const items = useMemo(() => (itemsQuery.data ?? []) as StockRow[], [itemsQuery.data]);
   const movements = useMemo(() => (movementsQuery.data ?? []) as StockRow[], [movementsQuery.data]);
   const jobs = jobsQuery.data ?? [];
-  const [search, setSearch] = useState("");
-  const [scanned, setScanned] = useState(false);
-  const [scannerOpen, setScannerOpen] = useState(false);
-  const query = search.trim();
-  const searchText = query.toLocaleLowerCase("tr-TR");
-  const filteredItems = items.filter(({ payload }) => {
-    const barcode = payload.barcode?.trim() ?? "";
-    if (scanned) return barcode === query;
-    return !query || barcode.toLowerCase().includes(query.toLowerCase())
-      || String(payload.name ?? "").toLocaleLowerCase("tr-TR").includes(searchText);
-  });
   const [product, setProduct] = useState({
     name: "",
     unit: "adet",
@@ -73,8 +59,6 @@ function StockPage() {
     jobId: "",
     notes: "",
   });
-  const productDraft = useStructuredDraft(true, "Stok ürünü", product, setProduct);
-  const movementDraft = useStructuredDraft(true, "Stok hareketi", movement, setMovement);
   const ready =
     !itemsQuery.isLoading &&
     !movementsQuery.isLoading &&
@@ -136,7 +120,6 @@ function StockPage() {
         created_on: todayISO(),
       },
     });
-    productDraft.clear();
     setProduct({ name: "", unit: "adet", cost: "", initial: "0", critical: "", barcode: "" });
   };
 
@@ -163,13 +146,11 @@ function StockPage() {
         date: todayISO(),
       },
     });
-    movementDraft.clear();
     setMovement((current) => ({ ...current, quantity: "1", notes: "" }));
   };
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 pb-24">
-      <StockCount items={items} movements={movements} save={(payload) => saveMovement.mutateAsync({ payload })} />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">
@@ -203,10 +184,8 @@ function StockPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <form
           onSubmit={(event) => void addProduct(event)}
-          onChangeCapture={productDraft.touch}
           className="space-y-3 rounded-2xl border bg-card p-4"
         >
-          {productDraft.available && <button type="button" className="text-primary" onClick={productDraft.restore}>Taslağı aç</button>}
           <h2 className="flex items-center gap-2 font-semibold">
             <Boxes className="size-4 text-primary" />
             {t("Ürün kartı")}
@@ -283,10 +262,8 @@ function StockPage() {
         </form>
         <form
           onSubmit={(event) => void addMovement(event)}
-          onChangeCapture={movementDraft.touch}
           className="space-y-3 rounded-2xl border bg-card p-4"
         >
-          {movementDraft.available && <button type="button" className="text-primary" onClick={movementDraft.restore}>Taslağı aç</button>}
           <h2 className="font-semibold">{t("Stok hareketi")}</h2>
           <div className="space-y-1">
             <Label htmlFor="movement-item">{t("Ürün")}</Label>
@@ -381,32 +358,6 @@ function StockPage() {
           </Button>
         </form>
       </div>
-      <div className="flex items-center gap-2">
-        <Input
-          type="search"
-          aria-label={t("Stokta ara")}
-          placeholder={t("Ürün adı veya barkod ara")}
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setScanned(false);
-          }}
-        />
-        <Button type="button" variant="outline" onClick={() => setScannerOpen(true)}>
-          <ScanLine aria-hidden="true" className="size-4" />
-          {t("Tara")}
-        </Button>
-      </div>
-      {scannerOpen && (
-        <CodeScanner
-          onRead={(code) => {
-            setSearch(code.trim());
-            setScanned(true);
-            setScannerOpen(false);
-          }}
-          onClose={() => setScannerOpen(false)}
-        />
-      )}
       {!ready ? (
         <div
           className="h-32 animate-pulse rounded-2xl bg-muted"
@@ -422,13 +373,13 @@ function StockPage() {
         >
           {t("Stok kayıtları yüklenemedi.")}
         </p>
-      ) : filteredItems.length === 0 ? (
+      ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {t(query ? "Ürün bulunamadı" : "Henüz stok ürünü yok. İlk ürün kartını oluşturun.")}
+          {t("Henüz stok ürünü yok. İlk ürün kartını oluşturun.")}
         </div>
       ) : (
         <section className="grid gap-3 md:grid-cols-2">
-          {filteredItems.map((item) => {
+          {items.map((item) => {
             const balance = stockBalance(item, movements);
             const history = movements.filter((row) => row.payload.item_id === item.id).slice(0, 4);
             const critical = isCriticalStock(item, movements);

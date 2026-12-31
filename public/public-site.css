@@ -1,0 +1,30 @@
+.public-site{--ps-bg:#f6f8f7;--ps-ink:#172b30;--ps-muted:#40575c;--ps-line:#d7e4e0;--ps-accent:#08766b;box-sizing:border-box;background:var(--ps-bg);color:var(--ps-ink);font:400 16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;text-align:left;overflow-wrap:anywhere;color-scheme:light}
+.public-site *{box-sizing:border-box}
+.public-site a{color:var(--ps-accent);text-decoration:none}
+.public-site a:hover{text-decoration:underline}
+.public-site a:focus-visible{outline:3px solid var(--ps-accent);outline-offset:4px}
+.public-site .ps-header,.public-site .ps-footer{max-width:1120px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;flex-wrap:wrap}
+.public-site .ps-header{border-bottom:1px solid var(--ps-line)}
+.public-site .ps-brand{font-size:22px;font-weight:700;letter-spacing:-.04em;color:var(--ps-ink)}
+.public-site nav,.public-site .ps-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.public-site nav a,.public-site .ps-actions a{display:inline-flex;align-items:center;min-height:44px}
+.public-site .ps-login,.public-site .ps-primary{background:#08766b;color:white;border-radius:12px;padding:10px 18px;font-weight:650}
+.public-site .ps-secondary{border:1px solid var(--ps-line);border-radius:12px;padding:10px 18px;font-weight:600}
+.public-site main{max-width:1120px;margin:auto;padding:24px 24px 56px}
+.public-site .ps-hero{background:linear-gradient(125deg,#e2f4ed,#f6faf7);border:1px solid var(--ps-line);border-radius:24px;padding:clamp(24px,5vw,64px);margin:8px 0 32px}
+.public-site h1,.public-site h2,.public-site h3,.public-site p{margin:0;color:inherit}
+.public-site h1{font-size:clamp(32px,5vw,56px);line-height:1.12;letter-spacing:-.045em;font-weight:700;max-width:780px;margin:8px 0 16px}
+.public-site h2{font-size:clamp(23px,3vw,32px);line-height:1.25;letter-spacing:-.025em;font-weight:700;margin:0 0 12px}
+.public-site h3{font-size:20px;line-height:1.35;font-weight:650;margin:0 0 8px}
+.public-site .ps-kicker{font-size:12px;letter-spacing:.12em;font-weight:700;color:var(--ps-accent)}
+.public-site .ps-lead{font-size:clamp(17px,2vw,20px);color:var(--ps-muted);max-width:760px}
+.public-site .ps-actions{margin-top:24px}
+.public-site .ps-section{margin:32px 0}
+.public-site .ps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin-top:18px}
+.public-site .ps-card{background:#fff;border:1px solid var(--ps-line);border-radius:16px;padding:20px;min-width:0}
+.public-site .ps-card p,.public-site .ps-article p,.public-site .ps-section>p:not(.ps-kicker){color:var(--ps-muted)}
+.public-site .ps-read{display:inline-block;margin-top:12px;font-weight:650}
+.public-site .ps-article{max-width:760px}
+.public-site .ps-article section{margin:28px 0}
+.public-site .ps-footer{border-top:1px solid var(--ps-line);color:var(--ps-muted);font-size:14px}
+@media(max-width:520px){.public-site .ps-header,.public-site .ps-footer{padding:12px 16px}.public-site main{padding:12px 16px 32px}.public-site nav{gap:10px}.public-site .ps-actions a{width:100%;justify-content:center}}

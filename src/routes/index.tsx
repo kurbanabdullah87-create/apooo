@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
 import { APP_NAME } from "@/config/app";
 
-/** Open the installed PWA directly at the application entry instead of a marketing page. */
+/** Open the application directly at its sign-in screen or panel. */
 export const Route = createFileRoute("/")({
   ssr: false,
   beforeLoad: async () => {

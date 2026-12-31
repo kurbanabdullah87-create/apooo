@@ -119,17 +119,24 @@ export function receivableAging(txs: Tx[], today: Date = new Date()) {
   return Object.fromEntries(Object.entries(result).map(([key, value]) => [key, { amount: value.amount, customers: value.customers.size, invoices: value.invoices }])) as Record<ReceivableAgeBucket, { amount: number; customers: number; invoices: number }>;
 }
 
-export function customerRestriction(customer: { is_blocked?: boolean; credit_limit?: number; payment_due_days?: number }, txs: Tx[]) {
+export const CUSTOMER_CREDIT_POLICIES = ["off", "warning", "manual", "limit", "overdue", "limit_or_overdue"] as const;
+export type CustomerCreditPolicy = typeof CUSTOMER_CREDIT_POLICIES[number];
+export function customerRestriction(customer: { is_blocked?: boolean; credit_limit?: number; payment_due_days?: number; credit_policy?: CustomerCreditPolicy; credit_allow_override?: boolean }, txs: Tx[]) {
   const balance = customerBalance(txs);
   const overdue = overdueAmount(txs, new Date(), customer.payment_due_days ?? 15);
   const creditLimit = Number(customer.credit_limit ?? 0);
-  const blocked = Boolean(customer.is_blocked) || balance > creditLimit || overdue > 0;
+  const policy = customer.credit_policy ?? "warning";
+  const limitExceeded = creditLimit > 0 && balance > creditLimit;
+  const manual = policy !== "off" && policy !== "warning" && Boolean(customer.is_blocked);
+  const limit = (policy === "limit" || policy === "limit_or_overdue") && limitExceeded;
+  const late = (policy === "overdue" || policy === "limit_or_overdue") && overdue > 0;
+  const blocked = manual || limit || late;
   const reasons = [
-    customer.is_blocked ? "Cari kartı yönetici tarafından bloke edilmiş" : "",
-    balance > creditLimit ? `Bakiye ${formatTL(balance)} kredi limitini (${formatTL(creditLimit)}) aşıyor` : "",
-    overdue > 0 ? `${formatTL(overdue)} tutarında vadesi geçmiş alacak var` : "",
+    manual ? "Cari kartı elle kilitlenmiş" : "",
+    (policy === "warning" || limit) && limitExceeded ? `Bakiye ${formatTL(balance)} kredi limitini (${formatTL(creditLimit)}) aşıyor` : "",
+    (policy === "warning" || late) && overdue > 0 ? `${formatTL(overdue)} tutarında vadesi geçmiş alacak var` : "",
   ].filter(Boolean);
-  return { blocked, balance, creditLimit, overdue, reasons };
+  return { blocked, canOverride: Boolean(customer.credit_allow_override), balance, creditLimit, overdue, reasons };
 }
 
 export function monthKey(date: string) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { customerBalance, profitBreakdown, overdueAmount, monthSummary, type Tx } from "./finance";
+import { customerBalance, customerRestriction, profitBreakdown, overdueAmount, monthSummary, type Tx } from "./finance";
 import { fillTemplate, normalizePhone } from "./templates";
 import { usernameToEmail } from "./username";
 
@@ -15,6 +15,15 @@ const tx = (p: Partial<Tx>): Tx => ({
 });
 
 describe("finance rules", () => {
+  it("cari kilidini seçilen kurala göre uygular", () => {
+    const rows = [tx({ kind: "debt", amount: 100, occurred_on: "2000-01-01" })];
+    expect(customerRestriction({ credit_policy: "warning", credit_limit: 50 }, rows).blocked).toBe(false);
+    expect(customerRestriction({ credit_policy: "limit", credit_limit: 50 }, rows).blocked).toBe(true);
+    expect(customerRestriction({ credit_policy: "limit", credit_limit: 0 }, rows).blocked).toBe(false);
+    expect(customerRestriction({ credit_policy: "manual", is_blocked: true }, rows).blocked).toBe(true);
+    expect(customerRestriction({ credit_policy: "overdue", payment_due_days: 15 }, rows).blocked).toBe(true);
+    expect(customerRestriction({ credit_policy: "off", is_blocked: true }, rows).blocked).toBe(false);
+  });
   it("5000 borç - 2000 nakit = 3000 kalan", () => {
     expect(customerBalance([tx({ kind: "debt", amount: 5000 }), tx({ kind: "payment", amount: 2000 })])).toBe(3000);
   });

@@ -1,4 +1,5 @@
 import type { Payload } from "@/lib/work";
+import { confirmPermissionPrimer } from "@/components/app/PermissionPrimer";
 
 export interface Coords { lat: number; lng: number }
 
@@ -12,6 +13,7 @@ export function distanceMeters(a: Coords, b: Coords) {
 export function getPosition(timeoutMs = 10_000): Promise<Coords> {
   return new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) return reject(new Error("Konum desteklenmiyor"));
+    if (!confirmPermissionPrimer("location")) return reject(new Error("Konum izni verilmedi"));
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }),
       (e) => reject(new Error(e.code === 1 ? "Konum izni verilmedi" : "Konum alınamadı")),

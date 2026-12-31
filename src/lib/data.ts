@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import type { Expense, Tx } from "@/lib/finance";
+import { CUSTOMER_CREDIT_POLICIES, type CustomerCreditPolicy, type Expense, type Tx } from "@/lib/finance";
 import { DEFAULT_TEMPLATES } from "@/lib/templates";
 import { haptic } from "@/lib/haptic";
 import { cachedRead, persistWrite } from "@/lib/offline";
@@ -19,6 +19,8 @@ export interface Customer {
   credit_limit: number;
   payment_due_days: number;
   is_blocked: boolean;
+  credit_policy?: CustomerCreditPolicy;
+  credit_allow_override?: boolean;
   latitude: number | null;
   longitude: number | null;
   created_at: string;
@@ -34,6 +36,7 @@ const cachedCustomerSchema = z.array(z.object({
   id: z.string(), name: z.string(), email: z.string().nullable(), phone: z.string().nullable(),
   address: z.string().nullable(), rating: z.number().nullable(), notes: z.string().nullable(),
   credit_limit: z.number(), payment_due_days: z.number(), is_blocked: z.boolean(),
+  credit_policy: z.enum(CUSTOMER_CREDIT_POLICIES).optional(), credit_allow_override: z.boolean().optional(),
   latitude: z.number().nullable(), longitude: z.number().nullable(), created_at: z.string(),
 }).passthrough()) as unknown as ZodType<Customer[]>;
 const cachedTransactionSchema = z.array(z.object({
@@ -117,11 +120,9 @@ export const useTemplates = () =>
   useQuery({
     queryKey: ["templates"],
     queryFn: async () => {
-      let rows = check(await supabase.from("message_templates").select("id,title,body").order("created_at"));
-      if (rows.length === 0) {
-        rows = check(await supabase.from("message_templates").insert(DEFAULT_TEMPLATES).select("id,title,body"));
-      }
-      return rows as Template[];
+      const rows = check(await supabase.from("message_templates").select("id,title,body").order("created_at")) as Template[];
+      return [...rows, ...DEFAULT_TEMPLATES.flatMap((template, index) =>
+        rows.some((row) => row.title === template.title) ? [] : [{ ...template, id: `default:${index}` }])];
     },
   });
 
@@ -134,22 +135,20 @@ const KEY: Record<Table, string> = {
 };
 
 export function useUpsert(table: Table, options: { insertOnly?: boolean } = {}) {
-  const qc = useQueryClient();
   const profile = useBusinessProfile();
   return useMutation({
     networkMode: "always",
     mutationFn: async (row: Record<string, unknown>) => {
       const { id, ...rest } = row;
       if ((table === "transactions" || table === "expenses") && profile.isUsta && (!profile.activeProfileId || profile.activeProfile?.is_archived)) throw new Error("Finans kaydı için etkin bir usta profili seçin.");
-      const action = options.insertOnly || !id ? "insert" : "update";
+      const defaultTemplate = table === "message_templates" && typeof id === "string" && id.startsWith("default:");
+      const action = options.insertOnly || !id || defaultTemplate ? "insert" : "update";
       const wasOnline = navigator.onLine;
-      const { synced } = await persistWrite(table, action, { ...rest, ...(action === "insert" && profile.isUsta && profile.activeProfileId && (table === "transactions" || table === "expenses") ? { profile_id: profile.activeProfileId } : {}), id: id ?? crypto.randomUUID() });
+      const { synced } = await persistWrite(table, action, { ...rest, ...(action === "insert" && profile.isUsta && profile.activeProfileId && (table === "transactions" || table === "expenses") ? { profile_id: profile.activeProfileId } : {}), id: defaultTemplate ? crypto.randomUUID() : id ?? crypto.randomUUID() });
       return { synced, wasOnline };
     },
     onSuccess: ({ synced, wasOnline }) => {
       haptic();
-      qc.invalidateQueries({ queryKey: [KEY[table]] });
-      if (table === "customers") qc.invalidateQueries({ queryKey: ["transactions"] });
       if (synced) toast.success("Kaydedildi.");
       else toast.info(wasOnline ? "Bağlantı sorunu; kayıt cihazda bekliyor, bağlantı gelince gönderilecek." : "Bağlantı yok; kayıt cihazda bekliyor, bağlantı gelince gönderilecek.");
     },
@@ -182,8 +181,7 @@ export function useUndoableDelete(target: DeleteTarget) {
         toast.error("Silinemedi: " + error.message);
         if (prev) qc.setQueryData(key, prev);
       }
-      qc.invalidateQueries({ queryKey: key });
-      if (target === "customers") qc.invalidateQueries({ queryKey: ["transactions"] });
+      if (error) qc.invalidateQueries({ queryKey: key });
     }, 5000);
     toast(label, {
       duration: 5000,

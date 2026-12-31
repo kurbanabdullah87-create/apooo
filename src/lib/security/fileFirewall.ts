@@ -1,3 +1,5 @@
+import { optimizeMediaImage } from "@/lib/media-image";
+
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const signatures: Record<string, number[][]> = {
   "image/jpeg": [[0xff, 0xd8, 0xff]],
@@ -17,16 +19,9 @@ export async function validateReceiptImage(file: File): Promise<{ file: File; sh
 
   let safeFile = file;
   if (file.type.startsWith("image/")) {
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const canvas = document.createElement("canvas");
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const context = canvas.getContext("2d");
-    if (!context) { bitmap.close(); throw new Error("Görsel güvenli biçimde işlenemedi."); }
-    context.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Görsel dönüştürülemedi.")), file.type));
-    safeFile = new File([blob], `${crypto.randomUUID()}.${file.type === "image/jpeg" ? "jpg" : file.type.slice(6)}`, { type: file.type });
+    const blob = await optimizeMediaImage(file);
+    const type = blob.type || file.type;
+    safeFile = new File([blob], `${crypto.randomUUID()}.${type === "image/jpeg" ? "jpg" : type.slice(6)}`, { type });
   }
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");

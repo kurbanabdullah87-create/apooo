@@ -1,11 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const auth = vi.hoisted(() => ({ getSession: vi.fn(), getUser: vi.fn(), onAuthStateChange: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSession: vi.fn(), getUser: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
 
 import { getAuthenticatedUserWithin } from "./auth-bounded";
 
 describe("getAuthenticatedUserWithin", () => {
+  it("reuses verification only within the same session", async () => {
+    const user = { id: "member" };
+    auth.getSession.mockResolvedValue({ data: { session: { user, access_token: "session-a" } } });
+    auth.getUser.mockResolvedValue({ data: { user }, error: null });
+    await getAuthenticatedUserWithin();
+    await getAuthenticatedUserWithin();
+    expect(auth.getUser).toHaveBeenCalledTimes(1);
+    auth.getSession.mockResolvedValue({ data: { session: { user, access_token: "session-b" } } });
+    auth.getUser.mockResolvedValue({ data: { user: null }, error: new Error("revoked") });
+    await expect(getAuthenticatedUserWithin()).resolves.toBeNull();
+    expect(auth.getUser).toHaveBeenCalledTimes(2);
+  });
+
   beforeEach(() => {
     auth.getSession.mockReset();
     auth.getUser.mockReset();

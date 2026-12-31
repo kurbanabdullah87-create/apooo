@@ -18,10 +18,8 @@ import { Route as HesapSilRouteImport } from './routes/hesap-sil'
 import { Route as HesapSilmeRouteImport } from './routes/hesap-silme'
 import { Route as KullanimKosullariRouteImport } from './routes/kullanim-kosullari'
 import { Route as KullanimSartlariRouteImport } from './routes/kullanim-sartlari'
-import { Route as PaylasimRouteImport } from './routes/paylasim'
 import { Route as SssRouteImport } from './routes/sss'
 import { Route as AuthenticatedAlimRouteImport } from './routes/_authenticated/alim'
-import { Route as AuthenticatedAtolyeRouteImport } from './routes/_authenticated/atolye'
 import { Route as AuthenticatedAyarlarRouteImport } from './routes/_authenticated/ayarlar'
 import { Route as AuthenticatedBankaRouteImport } from './routes/_authenticated/banka'
 import { Route as AuthenticatedBorcRouteImport } from './routes/_authenticated/borc'
@@ -29,14 +27,13 @@ import { Route as AuthenticatedDovizRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedEkipmanRouteImport } from './routes/_authenticated/ekipman'
 import { Route as AuthenticatedGarantiRouteImport } from './routes/_authenticated/garanti'
 import { Route as AuthenticatedGiderlerRouteImport } from './routes/_authenticated/giderler'
-import { Route as AuthenticatedGorevlerRouteImport } from './routes/_authenticated/gorevler'
 import { Route as AuthenticatedGunlukRouteImport } from './routes/_authenticated/gunluk'
 import { Route as AuthenticatedHavaRouteImport } from './routes/_authenticated/hava'
 import { Route as AuthenticatedHesaplayiciRouteImport } from './routes/_authenticated/hesaplayici'
 import { Route as AuthenticatedIslerRouteImport } from './routes/_authenticated/isler'
-import { Route as AuthenticatedKarlilikRouteImport } from './routes/_authenticated/karlilik'
 import { Route as AuthenticatedKasaRouteImport } from './routes/_authenticated/kasa'
 import { Route as AuthenticatedMetrajRouteImport } from './routes/_authenticated/metraj'
+import { Route as AuthenticatedOdemelerimRouteImport } from './routes/_authenticated/odemelerim'
 import { Route as AuthenticatedPanelRouteImport } from './routes/_authenticated/panel'
 import { Route as AuthenticatedPlanRouteImport } from './routes/_authenticated/plan'
 import { Route as AuthenticatedPremiumRouteImport } from './routes/_authenticated/premium'
@@ -52,7 +49,6 @@ import { Route as AuthenticatedTeklifRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedTekrarlayanRouteImport } from './routes/_authenticated/tekrarlayan'
 import { Route as AuthenticatedYapayZekaRouteImport } from './routes/_authenticated/yapay-zeka'
 import { Route as AuthenticatedYevmiyeRouteImport } from './routes/_authenticated/yevmiye'
-import { Route as AuthenticatedZarflarRouteImport } from './routes/_authenticated/zarflar'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthenticatedCariIndexRouteImport } from './routes/_authenticated/cari.index'
@@ -103,11 +99,6 @@ const KullanimSartlariRoute = KullanimSartlariRouteImport.update({
   path: '/kullanim-sartlari',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PaylasimRoute = PaylasimRouteImport.update({
-  id: '/paylasim',
-  path: '/paylasim',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SssRoute = SssRouteImport.update({
   id: '/sss',
   path: '/sss',
@@ -116,11 +107,6 @@ const SssRoute = SssRouteImport.update({
 const AuthenticatedAlimRoute = AuthenticatedAlimRouteImport.update({
   id: '/alim',
   path: '/alim',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedAtolyeRoute = AuthenticatedAtolyeRouteImport.update({
-  id: '/atolye',
-  path: '/atolye',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAyarlarRoute = AuthenticatedAyarlarRouteImport.update({
@@ -158,11 +144,6 @@ const AuthenticatedGiderlerRoute = AuthenticatedGiderlerRouteImport.update({
   path: '/giderler',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedGorevlerRoute = AuthenticatedGorevlerRouteImport.update({
-  id: '/gorevler',
-  path: '/gorevler',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedGunlukRoute = AuthenticatedGunlukRouteImport.update({
   id: '/gunluk',
   path: '/gunluk',
@@ -184,11 +165,6 @@ const AuthenticatedIslerRoute = AuthenticatedIslerRouteImport.update({
   path: '/isler',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedKarlilikRoute = AuthenticatedKarlilikRouteImport.update({
-  id: '/karlilik',
-  path: '/karlilik',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedKasaRoute = AuthenticatedKasaRouteImport.update({
   id: '/kasa',
   path: '/kasa',
@@ -197,6 +173,11 @@ const AuthenticatedKasaRoute = AuthenticatedKasaRouteImport.update({
 const AuthenticatedMetrajRoute = AuthenticatedMetrajRouteImport.update({
   id: '/metraj',
   path: '/metraj',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOdemelerimRoute = AuthenticatedOdemelerimRouteImport.update({
+  id: '/odemelerim',
+  path: '/odemelerim',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPanelRoute = AuthenticatedPanelRouteImport.update({
@@ -275,11 +256,6 @@ const AuthenticatedYevmiyeRoute = AuthenticatedYevmiyeRouteImport.update({
   path: '/yevmiye',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedZarflarRoute = AuthenticatedZarflarRouteImport.update({
-  id: '/zarflar',
-  path: '/zarflar',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/callback',
   path: '/callback',
@@ -315,10 +291,8 @@ export interface FileRoutesByFullPath {
   '/hesap-silme': typeof HesapSilmeRoute
   '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
-  '/paylasim': typeof PaylasimRoute
   '/sss': typeof SssRoute
   '/alim': typeof AuthenticatedAlimRoute
-  '/atolye': typeof AuthenticatedAtolyeRoute
   '/ayarlar': typeof AuthenticatedAyarlarRoute
   '/banka': typeof AuthenticatedBankaRoute
   '/borc': typeof AuthenticatedBorcRoute
@@ -326,14 +300,13 @@ export interface FileRoutesByFullPath {
   '/ekipman': typeof AuthenticatedEkipmanRoute
   '/garanti': typeof AuthenticatedGarantiRoute
   '/giderler': typeof AuthenticatedGiderlerRoute
-  '/gorevler': typeof AuthenticatedGorevlerRoute
   '/gunluk': typeof AuthenticatedGunlukRoute
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/isler': typeof AuthenticatedIslerRoute
-  '/karlilik': typeof AuthenticatedKarlilikRoute
   '/kasa': typeof AuthenticatedKasaRoute
   '/metraj': typeof AuthenticatedMetrajRoute
+  '/odemelerim': typeof AuthenticatedOdemelerimRoute
   '/panel': typeof AuthenticatedPanelRoute
   '/plan': typeof AuthenticatedPlanRoute
   '/premium': typeof AuthenticatedPremiumRoute
@@ -349,7 +322,6 @@ export interface FileRoutesByFullPath {
   '/tekrarlayan': typeof AuthenticatedTekrarlayanRoute
   '/yapay-zeka': typeof AuthenticatedYapayZekaRoute
   '/yevmiye': typeof AuthenticatedYevmiyeRoute
-  '/zarflar': typeof AuthenticatedZarflarRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/cari/$id': typeof AuthenticatedCariIdRoute
@@ -365,10 +337,8 @@ export interface FileRoutesByTo {
   '/hesap-silme': typeof HesapSilmeRoute
   '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
-  '/paylasim': typeof PaylasimRoute
   '/sss': typeof SssRoute
   '/alim': typeof AuthenticatedAlimRoute
-  '/atolye': typeof AuthenticatedAtolyeRoute
   '/ayarlar': typeof AuthenticatedAyarlarRoute
   '/banka': typeof AuthenticatedBankaRoute
   '/borc': typeof AuthenticatedBorcRoute
@@ -376,14 +346,13 @@ export interface FileRoutesByTo {
   '/ekipman': typeof AuthenticatedEkipmanRoute
   '/garanti': typeof AuthenticatedGarantiRoute
   '/giderler': typeof AuthenticatedGiderlerRoute
-  '/gorevler': typeof AuthenticatedGorevlerRoute
   '/gunluk': typeof AuthenticatedGunlukRoute
   '/hava': typeof AuthenticatedHavaRoute
   '/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/isler': typeof AuthenticatedIslerRoute
-  '/karlilik': typeof AuthenticatedKarlilikRoute
   '/kasa': typeof AuthenticatedKasaRoute
   '/metraj': typeof AuthenticatedMetrajRoute
+  '/odemelerim': typeof AuthenticatedOdemelerimRoute
   '/panel': typeof AuthenticatedPanelRoute
   '/plan': typeof AuthenticatedPlanRoute
   '/premium': typeof AuthenticatedPremiumRoute
@@ -399,7 +368,6 @@ export interface FileRoutesByTo {
   '/tekrarlayan': typeof AuthenticatedTekrarlayanRoute
   '/yapay-zeka': typeof AuthenticatedYapayZekaRoute
   '/yevmiye': typeof AuthenticatedYevmiyeRoute
-  '/zarflar': typeof AuthenticatedZarflarRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/cari/$id': typeof AuthenticatedCariIdRoute
@@ -417,10 +385,8 @@ export interface FileRoutesById {
   '/hesap-silme': typeof HesapSilmeRoute
   '/kullanim-kosullari': typeof KullanimKosullariRoute
   '/kullanim-sartlari': typeof KullanimSartlariRoute
-  '/paylasim': typeof PaylasimRoute
   '/sss': typeof SssRoute
   '/_authenticated/alim': typeof AuthenticatedAlimRoute
-  '/_authenticated/atolye': typeof AuthenticatedAtolyeRoute
   '/_authenticated/ayarlar': typeof AuthenticatedAyarlarRoute
   '/_authenticated/banka': typeof AuthenticatedBankaRoute
   '/_authenticated/borc': typeof AuthenticatedBorcRoute
@@ -428,14 +394,13 @@ export interface FileRoutesById {
   '/_authenticated/ekipman': typeof AuthenticatedEkipmanRoute
   '/_authenticated/garanti': typeof AuthenticatedGarantiRoute
   '/_authenticated/giderler': typeof AuthenticatedGiderlerRoute
-  '/_authenticated/gorevler': typeof AuthenticatedGorevlerRoute
   '/_authenticated/gunluk': typeof AuthenticatedGunlukRoute
   '/_authenticated/hava': typeof AuthenticatedHavaRoute
   '/_authenticated/hesaplayici': typeof AuthenticatedHesaplayiciRoute
   '/_authenticated/isler': typeof AuthenticatedIslerRoute
-  '/_authenticated/karlilik': typeof AuthenticatedKarlilikRoute
   '/_authenticated/kasa': typeof AuthenticatedKasaRoute
   '/_authenticated/metraj': typeof AuthenticatedMetrajRoute
+  '/_authenticated/odemelerim': typeof AuthenticatedOdemelerimRoute
   '/_authenticated/panel': typeof AuthenticatedPanelRoute
   '/_authenticated/plan': typeof AuthenticatedPlanRoute
   '/_authenticated/premium': typeof AuthenticatedPremiumRoute
@@ -451,7 +416,6 @@ export interface FileRoutesById {
   '/_authenticated/tekrarlayan': typeof AuthenticatedTekrarlayanRoute
   '/_authenticated/yapay-zeka': typeof AuthenticatedYapayZekaRoute
   '/_authenticated/yevmiye': typeof AuthenticatedYevmiyeRoute
-  '/_authenticated/zarflar': typeof AuthenticatedZarflarRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/_authenticated/cari/$id': typeof AuthenticatedCariIdRoute
@@ -469,10 +433,8 @@ export interface FileRouteTypes {
     | '/hesap-silme'
     | '/kullanim-kosullari'
     | '/kullanim-sartlari'
-    | '/paylasim'
     | '/sss'
     | '/alim'
-    | '/atolye'
     | '/ayarlar'
     | '/banka'
     | '/borc'
@@ -480,14 +442,13 @@ export interface FileRouteTypes {
     | '/ekipman'
     | '/garanti'
     | '/giderler'
-    | '/gorevler'
     | '/gunluk'
     | '/hava'
     | '/hesaplayici'
     | '/isler'
-    | '/karlilik'
     | '/kasa'
     | '/metraj'
+    | '/odemelerim'
     | '/panel'
     | '/plan'
     | '/premium'
@@ -503,7 +464,6 @@ export interface FileRouteTypes {
     | '/tekrarlayan'
     | '/yapay-zeka'
     | '/yevmiye'
-    | '/zarflar'
     | '/auth/callback'
     | '/auth/reset-password'
     | '/cari/$id'
@@ -519,10 +479,8 @@ export interface FileRouteTypes {
     | '/hesap-silme'
     | '/kullanim-kosullari'
     | '/kullanim-sartlari'
-    | '/paylasim'
     | '/sss'
     | '/alim'
-    | '/atolye'
     | '/ayarlar'
     | '/banka'
     | '/borc'
@@ -530,14 +488,13 @@ export interface FileRouteTypes {
     | '/ekipman'
     | '/garanti'
     | '/giderler'
-    | '/gorevler'
     | '/gunluk'
     | '/hava'
     | '/hesaplayici'
     | '/isler'
-    | '/karlilik'
     | '/kasa'
     | '/metraj'
+    | '/odemelerim'
     | '/panel'
     | '/plan'
     | '/premium'
@@ -553,7 +510,6 @@ export interface FileRouteTypes {
     | '/tekrarlayan'
     | '/yapay-zeka'
     | '/yevmiye'
-    | '/zarflar'
     | '/auth/callback'
     | '/auth/reset-password'
     | '/cari/$id'
@@ -570,10 +526,8 @@ export interface FileRouteTypes {
     | '/hesap-silme'
     | '/kullanim-kosullari'
     | '/kullanim-sartlari'
-    | '/paylasim'
     | '/sss'
     | '/_authenticated/alim'
-    | '/_authenticated/atolye'
     | '/_authenticated/ayarlar'
     | '/_authenticated/banka'
     | '/_authenticated/borc'
@@ -581,14 +535,13 @@ export interface FileRouteTypes {
     | '/_authenticated/ekipman'
     | '/_authenticated/garanti'
     | '/_authenticated/giderler'
-    | '/_authenticated/gorevler'
     | '/_authenticated/gunluk'
     | '/_authenticated/hava'
     | '/_authenticated/hesaplayici'
     | '/_authenticated/isler'
-    | '/_authenticated/karlilik'
     | '/_authenticated/kasa'
     | '/_authenticated/metraj'
+    | '/_authenticated/odemelerim'
     | '/_authenticated/panel'
     | '/_authenticated/plan'
     | '/_authenticated/premium'
@@ -604,7 +557,6 @@ export interface FileRouteTypes {
     | '/_authenticated/tekrarlayan'
     | '/_authenticated/yapay-zeka'
     | '/_authenticated/yevmiye'
-    | '/_authenticated/zarflar'
     | '/auth/callback'
     | '/auth/reset-password'
     | '/_authenticated/cari/$id'
@@ -622,7 +574,6 @@ export interface RootRouteChildren {
   HesapSilmeRoute: typeof HesapSilmeRoute
   KullanimKosullariRoute: typeof KullanimKosullariRoute
   KullanimSartlariRoute: typeof KullanimSartlariRoute
-  PaylasimRoute: typeof PaylasimRoute
   SssRoute: typeof SssRoute
 }
 
@@ -691,13 +642,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KullanimSartlariRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/paylasim': {
-      id: '/paylasim'
-      path: '/paylasim'
-      fullPath: '/paylasim'
-      preLoaderRoute: typeof PaylasimRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/sss': {
       id: '/sss'
       path: '/sss'
@@ -710,13 +654,6 @@ declare module '@tanstack/react-router' {
       path: '/alim'
       fullPath: '/alim'
       preLoaderRoute: typeof AuthenticatedAlimRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/atolye': {
-      id: '/_authenticated/atolye'
-      path: '/atolye'
-      fullPath: '/atolye'
-      preLoaderRoute: typeof AuthenticatedAtolyeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ayarlar': {
@@ -768,13 +705,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGiderlerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/gorevler': {
-      id: '/_authenticated/gorevler'
-      path: '/gorevler'
-      fullPath: '/gorevler'
-      preLoaderRoute: typeof AuthenticatedGorevlerRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/gunluk': {
       id: '/_authenticated/gunluk'
       path: '/gunluk'
@@ -803,13 +733,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIslerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/karlilik': {
-      id: '/_authenticated/karlilik'
-      path: '/karlilik'
-      fullPath: '/karlilik'
-      preLoaderRoute: typeof AuthenticatedKarlilikRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/kasa': {
       id: '/_authenticated/kasa'
       path: '/kasa'
@@ -822,6 +745,13 @@ declare module '@tanstack/react-router' {
       path: '/metraj'
       fullPath: '/metraj'
       preLoaderRoute: typeof AuthenticatedMetrajRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/odemelerim': {
+      id: '/_authenticated/odemelerim'
+      path: '/odemelerim'
+      fullPath: '/odemelerim'
+      preLoaderRoute: typeof AuthenticatedOdemelerimRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/panel': {
@@ -929,13 +859,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedYevmiyeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/zarflar': {
-      id: '/_authenticated/zarflar'
-      path: '/zarflar'
-      fullPath: '/zarflar'
-      preLoaderRoute: typeof AuthenticatedZarflarRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/callback'
@@ -976,7 +899,6 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAlimRoute: typeof AuthenticatedAlimRoute
-  AuthenticatedAtolyeRoute: typeof AuthenticatedAtolyeRoute
   AuthenticatedAyarlarRoute: typeof AuthenticatedAyarlarRoute
   AuthenticatedBankaRoute: typeof AuthenticatedBankaRoute
   AuthenticatedBorcRoute: typeof AuthenticatedBorcRoute
@@ -984,14 +906,13 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEkipmanRoute: typeof AuthenticatedEkipmanRoute
   AuthenticatedGarantiRoute: typeof AuthenticatedGarantiRoute
   AuthenticatedGiderlerRoute: typeof AuthenticatedGiderlerRoute
-  AuthenticatedGorevlerRoute: typeof AuthenticatedGorevlerRoute
   AuthenticatedGunlukRoute: typeof AuthenticatedGunlukRoute
   AuthenticatedHavaRoute: typeof AuthenticatedHavaRoute
   AuthenticatedHesaplayiciRoute: typeof AuthenticatedHesaplayiciRoute
   AuthenticatedIslerRoute: typeof AuthenticatedIslerRoute
-  AuthenticatedKarlilikRoute: typeof AuthenticatedKarlilikRoute
   AuthenticatedKasaRoute: typeof AuthenticatedKasaRoute
   AuthenticatedMetrajRoute: typeof AuthenticatedMetrajRoute
+  AuthenticatedOdemelerimRoute: typeof AuthenticatedOdemelerimRoute
   AuthenticatedPanelRoute: typeof AuthenticatedPanelRoute
   AuthenticatedPlanRoute: typeof AuthenticatedPlanRoute
   AuthenticatedPremiumRoute: typeof AuthenticatedPremiumRoute
@@ -1007,7 +928,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTekrarlayanRoute: typeof AuthenticatedTekrarlayanRoute
   AuthenticatedYapayZekaRoute: typeof AuthenticatedYapayZekaRoute
   AuthenticatedYevmiyeRoute: typeof AuthenticatedYevmiyeRoute
-  AuthenticatedZarflarRoute: typeof AuthenticatedZarflarRoute
   AuthenticatedCariIdRoute: typeof AuthenticatedCariIdRoute
   AuthenticatedCariYeniRoute: typeof AuthenticatedCariYeniRoute
   AuthenticatedCariIndexRoute: typeof AuthenticatedCariIndexRoute
@@ -1015,7 +935,6 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAlimRoute: AuthenticatedAlimRoute,
-  AuthenticatedAtolyeRoute: AuthenticatedAtolyeRoute,
   AuthenticatedAyarlarRoute: AuthenticatedAyarlarRoute,
   AuthenticatedBankaRoute: AuthenticatedBankaRoute,
   AuthenticatedBorcRoute: AuthenticatedBorcRoute,
@@ -1023,14 +942,13 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEkipmanRoute: AuthenticatedEkipmanRoute,
   AuthenticatedGarantiRoute: AuthenticatedGarantiRoute,
   AuthenticatedGiderlerRoute: AuthenticatedGiderlerRoute,
-  AuthenticatedGorevlerRoute: AuthenticatedGorevlerRoute,
   AuthenticatedGunlukRoute: AuthenticatedGunlukRoute,
   AuthenticatedHavaRoute: AuthenticatedHavaRoute,
   AuthenticatedHesaplayiciRoute: AuthenticatedHesaplayiciRoute,
   AuthenticatedIslerRoute: AuthenticatedIslerRoute,
-  AuthenticatedKarlilikRoute: AuthenticatedKarlilikRoute,
   AuthenticatedKasaRoute: AuthenticatedKasaRoute,
   AuthenticatedMetrajRoute: AuthenticatedMetrajRoute,
+  AuthenticatedOdemelerimRoute: AuthenticatedOdemelerimRoute,
   AuthenticatedPanelRoute: AuthenticatedPanelRoute,
   AuthenticatedPlanRoute: AuthenticatedPlanRoute,
   AuthenticatedPremiumRoute: AuthenticatedPremiumRoute,
@@ -1046,7 +964,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTekrarlayanRoute: AuthenticatedTekrarlayanRoute,
   AuthenticatedYapayZekaRoute: AuthenticatedYapayZekaRoute,
   AuthenticatedYevmiyeRoute: AuthenticatedYevmiyeRoute,
-  AuthenticatedZarflarRoute: AuthenticatedZarflarRoute,
   AuthenticatedCariIdRoute: AuthenticatedCariIdRoute,
   AuthenticatedCariYeniRoute: AuthenticatedCariYeniRoute,
   AuthenticatedCariIndexRoute: AuthenticatedCariIndexRoute,
@@ -1077,7 +994,6 @@ const rootRouteChildren: RootRouteChildren = {
   HesapSilmeRoute: HesapSilmeRoute,
   KullanimKosullariRoute: KullanimKosullariRoute,
   KullanimSartlariRoute: KullanimSartlariRoute,
-  PaylasimRoute: PaylasimRoute,
   SssRoute: SssRoute,
 }
 export const routeTree = rootRouteImport

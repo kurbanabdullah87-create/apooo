@@ -1,16 +1,11 @@
-import { preparePdfText } from "@/lib/pdf-font";
-import { drawDocumentHeading } from "@/lib/pdf-layout";
-import { finishPdfTables } from "@/lib/pdf-table";
-import { APP_NAME } from "@/config/app";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { jsPDF } from "jspdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FieldCamera } from "@/components/app/FieldCamera";
 import { FieldDataTools } from "@/components/app/FieldDataTools";
 import { FieldMeasurements } from "@/components/app/FieldMeasurements";
 import { FieldPhotoMarkup } from "@/components/app/FieldPhotoMarkup";
-import { FieldPdfPreview } from "@/components/app/FieldPdfPreview";
-import { FieldTagFinder } from "@/components/app/FieldTagFinder";
 
 function download(data: string, name: string) {
   const link = document.createElement("a"); link.href = data; link.download = name; link.click();
@@ -30,19 +25,7 @@ function SignatureTool() {
       onPointerMove={(event) => { if (!drawing.current) return; const [x, y] = point(event); const ctx = event.currentTarget.getContext("2d"); ctx?.lineTo(x, y); ctx?.stroke(); setInk(true); }}
       onPointerUp={() => { drawing.current = false; }} onPointerCancel={() => { drawing.current = false; }} />
     <div className="mt-2 flex flex-wrap gap-2"><Button variant="outline" onClick={() => { canvas.current?.getContext("2d")?.clearRect(0, 0, 900, 320); setInk(false); }}>Temizle</Button>
-      <Button disabled={!ink} onClick={async () => {
-        if (!canvas.current) return;
-        const signature = canvas.current.toDataURL("image/png");
-        const { jsPDF } = await import("jspdf");
-        const pdf = new jsPDF();
-        const pdfText = await preparePdfText(pdf);
-        const y = drawDocumentHeading(pdf, { business:{name:APP_NAME}, title:"İmza",
-          number:"İMZA-" + Date.now(), date:new Date().toLocaleDateString("tr-TR") }, pdfText);
-        pdf.setDrawColor("#dce5eb"); pdf.roundedRect(14,y,182,72,2,2,"S");
-        pdf.addImage(signature, "PNG", 15, y+4, 180, 64);
-        finishPdfTables(pdf,pdfText);
-        pdf.save("imza.pdf");
-      }}>PDF indir</Button></div>
+      <Button disabled={!ink} onClick={() => { if (!canvas.current) return; const pdf = new jsPDF(); pdf.text("Imza", 15, 18); pdf.addImage(canvas.current.toDataURL("image/png"), "PNG", 15, 25, 180, 64); pdf.save("imza.pdf"); }}>PDF indir</Button></div>
   </details>;
 }
 
@@ -72,6 +55,6 @@ function DurationTool() {
 
 export function FieldTools() {
   return <section className="space-y-2 rounded-2xl border bg-card p-4" aria-label="Saha araçları">
-    <h2 className="font-semibold">Saha araçları</h2><DurationTool /><FieldMeasurements /><SignatureTool /><ComparisonTool /><FieldPhotoMarkup /><FieldPdfPreview /><FieldTagFinder /><FieldCamera /><FieldDataTools />
+    <h2 className="font-semibold">Saha araçları</h2><DurationTool /><FieldMeasurements /><SignatureTool /><ComparisonTool /><FieldPhotoMarkup /><FieldCamera /><FieldDataTools />
   </section>;
 }

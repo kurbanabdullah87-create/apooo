@@ -1,0 +1,133 @@
+const API_PATH = /^\/(auth|rest|storage|functions)\/v1(?:\/|$)/;
+const FORWARDED_HEADERS = [
+  "accept", "accept-profile", "apikey", "authorization", "content-type",
+  "content-profile", "prefer", "range", "range-unit", "if-match", "if-none-match",
+  "x-client-info", "x-upsert", "x-metadata", "content-disposition", "cache-control", "x-retry-count",
+];
+
+export function gatewayTarget(requestUrl, origin) {
+  const upstream = new URL(origin);
+  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(upstream.origin) ||
+      upstream.pathname !== "/" || upstream.search || upstream.hash) {
+    throw new Error("Invalid Supabase origin");
+  }
+  const incoming = new URL(requestUrl);
+  if (!incoming.pathname.startsWith("/__supabase/")) return null;
+  const path = incoming.pathname.slice("/__supabase".length);
+  if (!API_PATH.test(path)) return null;
+  upstream.pathname = path;
+  upstream.search = incoming.search;
+  return upstream;
+}
+
+export async function handleGateway(request, env, send = fetch) {
+  const url = new URL(request.url);
+  if (request.headers.has("upgrade")) return new Response("Unsupported upgrade", { status: 400 });
+  const origin = request.headers.get("origin");
+  if (origin && origin !== url.origin) return new Response("Forbidden", { status: 403 });
+  let target;
+  try { target = gatewayTarget(request.url, env.SUPABASE_ORIGIN); }
+  catch { return new Response("Gateway unavailable", { status: 503 }); }
+  if (!target) return new Response("Not found", { status: 404 });
+  if (!["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].includes(request.method))
+    return new Response("Method not allowed", { status: 405 });
+  const sensitiveAuth = /^\/auth\/v1\/(?:token|signup|recover|otp|verify|resend)(?:\/|$)/.test(target.pathname);
+  if (sensitiveAuth && env.AUTH_RATE_LIMITER) {
+    try {
+      const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+      const { success } = await env.AUTH_RATE_LIMITER.limit({ key: `${ip}:${target.pathname}` });
+      if (!success) return new Response("Too many requests", { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
+    } catch {
+      return new Response("Authentication temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+  }
+  const headers = new Headers();
+  for (const name of FORWARDED_HEADERS) {
+    const value = request.headers.get(name);
+    if (value !== null) headers.set(name, value);
+  }
+  if (origin) headers.set("origin", origin);
+  try {
+    const forwarded = new Request(target, request);
+    const response = await send(new Request(forwarded, { headers, redirect: "manual" }));
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      return new Response("Unexpected upstream redirect", { status: 502 });
+    }
+    const result = new Response(response.body, response);
+    for (const name of [...result.headers.keys()]) {
+      if (name.startsWith("access-control-") ||
+          ["set-cookie", "clear-site-data", "refresh", "link", "service-worker-allowed"].includes(name)) {
+        result.headers.delete(name);
+      }
+    }
+    result.headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; sandbox");
+    result.headers.set("X-Content-Type-Options", "nosniff");
+    result.headers.set("Cache-Control", "private, no-store");
+    return result;
+  } catch {
+    return new Response("Upstream unavailable", { status: 502 });
+  }
+}
+
+export async function handleAsset(request, assets) {
+  const path = new URL(request.url).pathname;
+  try {
+    const response = await assets.fetch(request);
+    const type = response.headers.get("content-type") ?? "";
+    // SPA fallback must never masquerade as a missing JavaScript or CSS file.
+    if (path.startsWith("/assets/") && (/text\/html/i.test(type) || (!response.ok && response.status !== 304))) {
+      return new Response("Asset not found", { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+    }
+    if (/text\/html/i.test(type)) {
+      const result = new Response(response.body, response);
+      result.headers.set("Cache-Control", "no-store");
+      return result;
+    }
+    return response;
+  } catch {
+    return new Response("Connection unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
+  }
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.hostname === "www.workorapp.com") {
+      url.hostname = "workorapp.com";
+      url.protocol = "https:";
+      return new Response(null, { status: 308, headers: { Location: url.toString() } });
+    }
+    if (url.protocol === "http:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
+      url.protocol = "https:";
+      return new Response(null, { status: 308, headers: { Location: url.toString(), "Cache-Control": "no-store" } });
+    }
+    const response = await routeRequest(request, env, ctx);
+    const secured = new Response(response.body, response);
+    secured.headers.set("Strict-Transport-Security", "max-age=31536000");
+    secured.headers.set("X-Content-Type-Options", "nosniff");
+    return secured;
+  },
+};
+
+function routeRequest(request, env, ctx) {
+    const path = new URL(request.url).pathname;
+    if ((path === "/" || path === "/index.html") && ["GET", "HEAD"].includes(request.method)) {
+      const target = new URL(request.url);
+      target.pathname = "/auth";
+      return new Response(null, { status: 302, headers: { Location: target.toString(), "Cache-Control": "no-store" } });
+    }
+    if (path === "/__rates") return handlePublicRates(request, env, ctx);
+    if (/^\/(?:blog|news|insights|articles|resources|learn)$/.test(path) && ["GET", "HEAD"].includes(request.method)) {
+      return Response.redirect(new URL("/blog/", request.url), 301);
+    }
+    if (/^\/(?:blog|rehber|sss|hakkimizda)(?:\/|$)/.test(path) && ["GET", "HEAD"].includes(request.method)) {
+      return env.ASSETS.fetch(request).then((response) => {
+        const result = new Response(response.body, response);
+        result.headers.set("Cache-Control", "no-store");
+        return result;
+      });
+    }
+    if (!path.startsWith("/__supabase/")) return handleAsset(request, env.ASSETS);
+    return handleGateway(request, env);
+}
+import { handlePublicRates } from "./public-rates.mjs";

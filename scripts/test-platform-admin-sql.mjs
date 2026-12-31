@@ -1,0 +1,60 @@
+import { pathToFileURL } from "node:url";
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+const { PGlite } = await import(process.env.PGLITE_MODULE ? pathToFileURL(process.env.PGLITE_MODULE).href : "@electric-sql/pglite");
+const db = new PGlite();
+await db.exec(`
+create role anon; create role authenticated; create role service_role bypassrls;
+create schema auth;
+create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
+grant usage on schema auth to authenticated, anon;
+create table public.authorized_emails(email text primary key, enabled boolean, is_admin boolean, created_at timestamptz default now(), updated_at timestamptz default now());
+create table public.app_branding(id integer primary key);
+create function public.audit_business_profile_change() returns trigger language plpgsql as $$ begin return new; end; $$;
+create function public.get_plan_catalog() returns integer language sql as $$ select 1 $$;
+grant execute on function public.get_plan_catalog() to authenticated;
+alter table public.app_branding enable row level security;
+create policy branding_public on public.app_branding for select to anon, authenticated using (true);
+create table public.example_rows(id integer primary key, owner_id uuid);
+create table public.ai_reports(id uuid primary key, scope text, reason text, note text, answer_excerpt text, created_at timestamptz);
+insert into public.ai_reports values ('00000000-0000-0000-0000-000000000010','work','test','','test',now());
+alter table public.example_rows enable row level security;
+create policy own_rows on public.example_rows for all to public using (owner_id=auth.uid()) with check (owner_id=auth.uid());
+insert into auth.users values
+ ('00000000-0000-0000-0000-000000000001','abdullahkurban670@gmail.com',now()),
+ ('00000000-0000-0000-0000-000000000002','user@example.invalid',now()),
+ ('00000000-0000-0000-0000-000000000003','former@example.invalid',now());
+insert into public.authorized_emails(email,enabled,is_admin) values ('former@example.invalid',true,true);
+`);
+const migration = await readFile(process.argv[2] ?? "supabase/migrations/20261227000100_platform_admin_security.sql", "utf8");
+await db.exec(migration);
+assert.equal((await db.query("select has_function_privilege('anon','public.audit_business_profile_change()','execute') as ok")).rows[0].ok, false);
+assert.equal((await db.query("select has_function_privilege('anon','public.get_plan_catalog()','execute') as ok")).rows[0].ok, false);
+await db.exec(await readFile(process.argv[3] ?? "supabase/migrations/20261227000200_ai_report_moderation.sql", "utf8"));
+await db.exec("set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false)");
+const q = async (sql) => (await db.query(sql)).rows;
+assert.equal((await q("select public.is_admin() as ok"))[0].ok,false);
+assert.equal((await q("select * from public.platform_user_roles")).length,1);
+await assert.rejects(db.query("update public.platform_user_roles set role='admin'"));
+await assert.rejects(db.query("select * from public.admin_list_authorized_emails()"), e => e.code === "42501");
+await assert.rejects(db.query("select * from public.admin_list_ai_reports()"), e => e.code === "42501");
+await assert.rejects(db.query("select public.admin_review_ai_report('00000000-0000-0000-0000-000000000001')"), e => e.code === "42501");
+await db.exec("select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false)");
+assert.equal((await q("select public.is_admin() as ok"))[0].ok,true);
+assert.ok((await q("select * from public.admin_list_authorized_emails()")).length);
+assert.equal((await q("select * from public.admin_list_ai_reports()")).length,1);
+await db.query("select public.admin_review_ai_report('00000000-0000-0000-0000-000000000010')");
+assert.equal((await q("select * from public.platform_user_roles")).length,3);
+await db.exec("reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false); set role authenticated");
+assert.equal((await q("select public.is_admin() as ok"))[0].ok,false);
+await db.exec("reset role; insert into auth.users values ('00000000-0000-0000-0000-000000000004','new@example.invalid',null); update public.authorized_emails set is_admin=true where email='new@example.invalid'");
+await db.exec("insert into public.authorized_emails(email,enabled,is_admin) values ('new@example.invalid',true,true)");
+assert.equal((await q("select role from public.platform_user_roles where user_id='00000000-0000-0000-0000-000000000004'"))[0].role, "user");
+await db.exec("update auth.users set email_confirmed_at=now() where id='00000000-0000-0000-0000-000000000004'");
+assert.equal((await q("select role from public.platform_user_roles where user_id='00000000-0000-0000-0000-000000000004'"))[0].role, "admin");
+await db.exec("update public.authorized_emails set enabled=false where email='new@example.invalid'");
+assert.equal((await q("select role from public.platform_user_roles where user_id='00000000-0000-0000-0000-000000000004'"))[0].role, "user");
+console.log("PASS: migration, role read/write isolation, 42501, admin access, demotion.");
+await db.close();
+

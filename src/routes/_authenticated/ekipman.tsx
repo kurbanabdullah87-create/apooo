@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { FuelLog } from "@/components/app/FuelLog";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Play, Pause, Wrench, ScanLine, Check, ArrowRightLeft, AlertTriangle, Clock, Package, PackagePlus, PackageMinus, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -61,11 +60,6 @@ function Equipment() {
   const [editing, setEditing] = useState<WorkRecord>();
   const [form, setForm] = useState<Payload>({});
   const [selected, setSelected] = useState<string>();
-  useEffect(() => {
-    const id = sessionStorage.getItem("saha.open-equipment");
-    if (id) { sessionStorage.removeItem("saha.open-equipment"); setSelected(id); setTab("Ekipman"); }
-  }, []);
-
   const [tab, setTab] = useState("Ekipman");
   const [scan, setScan] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -425,7 +419,6 @@ function Equipment() {
                 )}
                 {selected === item.id && (
                   <div className="space-y-4 border-t pt-3">
-                    <FuelLog payload={p} save={(payload) => save.mutateAsync({ id: item.id, owner_id: item.owner_id, payload })} />
                     <p className="text-sm">
                       Alış: {p.purchased ? formatDate(String(p.purchased)) : "—"} ·{" "}
                       {formatTL(Number(p.price ?? 0))}

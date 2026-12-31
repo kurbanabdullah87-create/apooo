@@ -141,9 +141,10 @@ function HavaDurumu() {
 
   return (
     <div className={`-mx-4 -mt-4 min-h-screen bg-gradient-to-b ${bgGrad}`}>
+      <h1 className="sr-only">Hava Durumu</h1>
       {/* Header */}
       <div className="flex items-center gap-3 px-4 pt-4 pb-2">
-        <Link to="/panel" className="rounded-full p-1.5 bg-white/20 text-white">
+        <Link to="/panel" aria-label="Panele dön" className="rounded-full p-1.5 bg-white/20 text-white">
           <ArrowLeft className="size-4" />
         </Link>
         {/* Arama Kutusu */}
@@ -201,12 +202,13 @@ function HavaDurumu() {
         ><MapPin className="size-4" /></button>
         <button type="button"
           onClick={() => void load(loc.lat, loc.lon, loc.name)}
+          aria-label="Hava durumunu yenile"
           className="rounded-full p-1.5 bg-white/20 text-white active:scale-95"
         >
           <RefreshCw className="size-4" />
         </button>
       </div>
-      {showLocationDisclosure && <PermissionDisclosure title="Hava durumunu konumuna göre göster" description="Mevcut konumun yalnızca bu istekte hava durumunu bulmak için okunur. Arka planda konum takibi yapılmaz; konumunu paylaşmadan şehir aramasını kullanabilirsin." onCancel={() => setShowLocationDisclosure(false)} onAllow={locateCurrent} />}
+      {showLocationDisclosure && <PermissionDisclosure title="Hava durumunu konumuna göre göster" description="Koordinatların bu istekte hava durumunu bulmak için Open-Meteo'ya gönderilir. Arka planda konum takibi yapılmaz; konumunu paylaşmadan şehir aramasını kullanabilirsin." onCancel={() => setShowLocationDisclosure(false)} onAllow={locateCurrent} />}
 
       {/* Ana Kart */}
       <div className="px-4 pt-2 pb-4 text-white text-center">

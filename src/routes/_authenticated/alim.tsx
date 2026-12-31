@@ -14,6 +14,7 @@ import { pageHead, useRecords, useSaveRecord } from "@/lib/work";
 import { formatTL, formatDate, todayISO } from "@/lib/finance";
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/language";
+import { z } from "zod";
 
 export const Route = createFileRoute("/_authenticated/alim")({
   head: () => pageHead("Alım Defteri", "Makine ve ekipman alım takibi, taksit planı."),
@@ -43,28 +44,24 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
   nakit: "Nakit", kredi: "Kredi Kartı", taksit: "Taksit", leasing: "Leasing",
 };
 
-const DEMO: Purchase[] = [
-  {
-    id: "p1",
-    name: "İnek Süt Sağma Makinesi",
-    description: "Yeni alınan süt sağma makinesi - 2 başlıklı",
-    totalAmount: 31050,
-    paidAmount: 3450,
-    date: todayISO(),
-    method: "taksit",
-    installments: 9,
-    paidInstallments: 1,
-    monthlyAmount: 3450,
-    supplier: "Tarım Makine Ltd.",
-    notes: "İlk taksit kaydı",
-    payments: Array.from({ length: 9 }, (_, i) => ({
-      date: new Date(new Date().setMonth(new Date().getMonth() + i)).toISOString().slice(0, 10),
-      amount: 3450,
-      status: (i === 0 ? "odendi" : "bekliyor") as InstallmentStatus,
-      note: i === 0 ? "İlk taksit ödendi" : "",
-    })),
-  },
-];
+const purchaseSchema = z.object({
+  name: z.string(), description: z.string(), totalAmount: z.number().finite(),
+  paidAmount: z.number().finite(), date: z.string(),
+  method: z.enum(["nakit", "kredi", "taksit", "leasing"]),
+  installments: z.number(), paidInstallments: z.number(), monthlyAmount: z.number().finite(),
+  supplier: z.string(), notes: z.string(),
+  payments: z.array(z.object({ date: z.string(), amount: z.number().finite(), status: z.enum(["odendi", "bekliyor", "gecikti"]), note: z.string() })),
+});
+
+function installmentDate(date: string, offset: number): string {
+  const base = new Date(`${date}T12:00:00Z`);
+  const day = base.getUTCDate();
+  base.setUTCDate(1);
+  base.setUTCMonth(base.getUTCMonth() + offset);
+  const last = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate();
+  base.setUTCDate(Math.min(day, last));
+  return base.toISOString().slice(0, 10);
+}
 
 function AlimDefteri() {
   const { t } = useLanguage();
@@ -73,7 +70,13 @@ function AlimDefteri() {
   const saveStockNeed = useSaveRecord("shopping");
   const saveStockMovement = useSaveRecord("stock_movement");
   const stockNeedRows = (stockNeeds.data ?? []).filter((row) => row.payload.source === "inventory" || row.payload.source === "metraj" || row.payload.source === "supplier");
-  const [items, setItems] = useState<Purchase[]>(DEMO);
+  const items = useMemo<Purchase[]>(() => (stockNeeds.data ?? []).flatMap((row) => {
+    if (row.payload.source !== "purchase_ledger") return [];
+    try {
+      const parsed = purchaseSchema.safeParse({ ...row.payload, payments: JSON.parse(String(row.payload.payments_json ?? "[]")) });
+      return parsed.success ? [{ id: row.id, ...parsed.data }] : [];
+    } catch { return []; }
+  }), [stockNeeds.data]);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Purchase | null>(null);
   const [form, setForm] = useState<Partial<Purchase>>({ method: "taksit", installments: 1 });
@@ -118,19 +121,35 @@ function AlimDefteri() {
     }
   }
 
-  function save() {
+  async function persistPurchase(item: Purchase, existing: boolean) {
+    const { id, payments, ...fields } = item;
+    await saveStockNeed.mutateAsync({
+      ...(existing ? { id } : {}),
+      payload: { ...fields, source: "purchase_ledger", payments_json: JSON.stringify(payments) },
+    });
+  }
+
+  async function save() {
     if (!form.name || !form.totalAmount) { toast.error("Ad ve tutar zorunludur"); return; }
     const total = Number(form.totalAmount);
     const inst = Number(form.installments ?? 1);
-    const monthly = form.method === "taksit" ? Math.ceil(total / inst) : total;
-    const payments = form.method === "taksit"
+    if (!Number.isFinite(total) || total <= 0 || !Number.isInteger(inst) || inst < 1 || inst > 120) {
+      toast.error("Geçerli bir tutar ve taksit sayısı girin."); return;
+    }
+    const installmentPlan = form.method === "taksit" || form.method === "leasing";
+    const monthly = installmentPlan ? Math.floor(total * 100 / inst) / 100 : total;
+    const purchaseDate = form.date ?? todayISO();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate) || !Number.isFinite(Date.parse(`${purchaseDate}T12:00:00Z`))) {
+      toast.error("Geçerli bir alım tarihi girin."); return;
+    }
+    const payments = installmentPlan
       ? Array.from({ length: inst }, (_, i) => ({
-          date: new Date(new Date().setMonth(new Date().getMonth() + i)).toISOString().slice(0, 10),
-          amount: i === inst - 1 ? total - monthly * (inst - 1) : monthly,
+          date: installmentDate(purchaseDate, i),
+          amount: i === inst - 1 ? Math.round((total - monthly * (inst - 1)) * 100) / 100 : monthly,
           status: "bekliyor" as InstallmentStatus,
           note: "",
         }))
-      : [{ date: form.date ?? todayISO(), amount: total, status: "bekliyor" as InstallmentStatus, note: "" }];
+      : [{ date: purchaseDate, amount: total, status: "bekliyor" as InstallmentStatus, note: "" }];
     const item: Purchase = {
       id: crypto.randomUUID(),
       name: form.name ?? "",
@@ -146,21 +165,18 @@ function AlimDefteri() {
       notes: form.notes ?? "",
       payments,
     };
-    setItems(prev => [item, ...prev]);
+    try { await persistPurchase(item, false); } catch { return; }
     setForm({ method: "taksit", installments: 1 });
     setOpen(false);
-    toast.success("Alım kaydedildi");
   }
 
-  function payInstallment(purchaseId: string, idx: number) {
-    setItems(prev => prev.map(p => {
-      if (p.id !== purchaseId) return p;
+  async function payInstallment(purchaseId: string, idx: number) {
+    const p = items.find((item) => item.id === purchaseId);
+    if (!p || p.payments[idx]?.status !== "bekliyor") return;
       const payments = p.payments.map((pay, i) => i === idx ? { ...pay, status: "odendi" as InstallmentStatus } : pay);
       const paidAmount = payments.filter(x => x.status === "odendi").reduce((s, x) => s + x.amount, 0);
       const paidInstallments = payments.filter(x => x.status === "odendi").length;
-      return { ...p, payments, paidAmount, paidInstallments };
-    }));
-    toast.success("Taksit ödendi olarak işaretlendi");
+    try { await persistPurchase({ ...p, payments, paidAmount, paidInstallments }, true); } catch { return; }
   }
 
   if (tab === "detay" && selected) {
@@ -222,7 +238,7 @@ function AlimDefteri() {
                     : pay.status === "gecikti"
                     ? <AlertCircle className="size-4 text-red-500" />
                     : (
-                      <button type="button" onClick={() => payInstallment(p.id, i)} className="text-xs rounded-lg bg-primary text-primary-foreground px-2.5 py-1 active:scale-95">
+                      <button type="button" disabled={saveStockNeed.isPending} onClick={() => void payInstallment(p.id, i)} className="text-xs rounded-lg bg-primary text-primary-foreground px-2.5 py-1 active:scale-95">
                         Öde
                       </button>
                     )}
@@ -348,9 +364,9 @@ function AlimDefteri() {
         <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Yeni Alım Kaydı</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div><Label>Ürün / Makine Adı *</Label><Input placeholder="İnek Süt Sağma Makinesi" value={form.name ?? ""} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+            <div><Label>Ürün / Makine Adı *</Label><Input placeholder="Ürün veya makine adı" value={form.name ?? ""} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
             <div><Label>Açıklama</Label><Textarea placeholder="Detaylı açıklama..." rows={2} value={form.description ?? ""} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
-            <div><Label>Tedarikçi / Satıcı</Label><Input placeholder="Tarım Makine Ltd." value={form.supplier ?? ""} onChange={e => setForm(f => ({ ...f, supplier: e.target.value }))} /></div>
+            <div><Label>Tedarikçi / Satıcı</Label><Input placeholder="Tedarikçi adı" value={form.supplier ?? ""} onChange={e => setForm(f => ({ ...f, supplier: e.target.value }))} /></div>
             <div><Label>Alım Tarihi</Label><Input type="date" value={form.date ?? todayISO()} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
             <div><Label>Toplam Tutar (TL) *</Label><Input type="number" placeholder="0.00" value={form.totalAmount ?? ""} onChange={e => setForm(f => ({ ...f, totalAmount: Number(e.target.value) }))} /></div>
             <div><Label>Ödeme Yöntemi</Label>
@@ -363,7 +379,7 @@ function AlimDefteri() {
               <div><Label>Taksit Sayısı</Label><Input type="number" min={1} max={120} value={form.installments ?? 1} onChange={e => setForm(f => ({ ...f, installments: Number(e.target.value) }))} /></div>
             )}
             <div><Label>Notlar</Label><Textarea rows={2} placeholder="Ek notlar..." value={form.notes ?? ""} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
-            <Button className="w-full" onClick={save}>Kaydet</Button>
+            <Button className="w-full" disabled={saveStockNeed.isPending} onClick={() => void save()}>Kaydet</Button>
           </div>
         </DialogContent>
       </Dialog>
