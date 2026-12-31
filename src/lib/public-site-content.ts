@@ -4,6 +4,36 @@ const SUPPORT_EMAIL = "abdullahkurban670@gmail.com";
 
 export const publicGuides = [
   {
+    slug: "cirak-odeme-takibi",
+    title: "Çırak ödeme takibi nasıl yapılır?",
+    description: "Çırağın çalışma günlerini, avanslarını ve yapılan ödemeleri ayrı izleyerek dönem sonu bakiyesini kontrol edin.",
+    sections: [
+      { title: "Her çalışan için ayrı dönem açın", text: "Çırağın adını ve dönemin başlangıç tarihini belirleyin. Çalışılan günleri tarih bazında kaydedin. İzinli veya çalışılmayan günleri çalışılmış gün olarak saymayın." },
+      { title: "Avans ile ödemeyi ayırın", text: "Avansı verildiği tarihle kaydedin. Son ödeme yapılırken daha önce verilen avansın yeniden ödenmemesi için kayıtları karşılaştırın. Örneğin 10.000 TL hak edişten 2.000 TL avans düşülürse 8.000 TL kalır." },
+      { title: "Ay sonunda kontrol edin", text: "Çalışma günleri, avanslar ve ödemeler toplamını karşılaştırın. Çırak bazındaki kayıtlara bakarak eksik veya çift girilmiş hareketleri düzeltin. Bu basit bakiye hesabı bordro ve yasal kesinti hesabının yerine geçmez." },
+    ],
+  },
+  {
+    slug: "puantaj-tutma",
+    title: "Puantaj nasıl tutulur? Günlük çalışma örneği",
+    description: "Usta ve saha ekipleri için tarih, çalışan, çalışma günü ve mesai bilgileriyle pratik puantaj kontrolü.",
+    sections: [
+      { title: "Günlük kayıtları oluşturun", text: "Her çalışan için tarihi ve çalışılan gün miktarını yazın. Yarım gün çalışılmışsa tam gün olarak işaretlemeyin. Aynı tarihte ikinci kayıt açmadan önce mevcut satırı kontrol edin." },
+      { title: "Mesaiyi ayrıca izleyin", text: "Fazla çalışma varsa saatini ve ilgili işi ayrı not edin. Ücret hesabında kullanılan yöntemi işletmenizin kayıtlarıyla karşılaştırın. Mesai tutarını doğrulamadan otomatik olarak eklemeyin." },
+      { title: "Dönemi kapatın", text: "Örneğin 18 tam ve 2 yarım gün, toplam 19 gün eder. Günlük ücret 1.000 TL ise temel tutar 19.000 TL olur. Avans, ödeme ve diğer geçerli kalemleri ayrıca kontrol edin." },
+    ],
+  },
+  {
+    slug: "esnaf-cari-hesap",
+    title: "Esnaf için cari hesap takibi ve tahsilat örneği",
+    description: "Müşteri borçlarını, kısmi tahsilatları ve kalan bakiyeyi örnek bir cari hesap üzerinden izlemeyi öğrenin.",
+    sections: [
+      { title: "Borcu doğru müşteriyle ilişkilendirin", text: "Müşteri için tek cari kayıt oluşturun. İş teslimi veya borç kaydını tarih ve açıklamayla ilişkilendirin. Aynı isimli müşterileri ayırt etmek için kayıtları kontrol edin." },
+      { title: "Kısmi tahsilatı hesaplayın", text: "12.000 TL borcu olan müşteriden 4.500 TL tahsil edildiğinde kalan 7.500 TL olur. Tahsilatı tarih ve ödeme yöntemiyle kaydedin. Farklı para birimlerini kur bilgisi olmadan toplamayın." },
+      { title: "Ekstreyi kontrol edin", text: "Dönem başı bakiyesini, yeni borçları ve tahsilatları tarih sırasıyla inceleyin. Müşteriye göndermeden önce açıklamaları ve kalan tutarı kontrol edin." },
+    ],
+  },
+  {
     slug: "yevmiye-takibi",
     title: "Yevmiye takibi nasıl yapılır?",
     description: "Günlük ücret, çalışılan gün ve avans kayıtlarını düzenlemek için pratik adımlar.",
@@ -59,7 +89,7 @@ function escapeHtml(value: string): string {
 }
 
 function siteNav(): string {
-  return `<header class="ps-header"><a class="ps-brand" href="/"><img src="/brand-mark-v3.webp" width="36" height="36" alt="" decoding="async"> Yevmiyelerim</a><nav aria-label="Ana menü"><a href="/blog/">Yazılar</a><a href="/rehber/">Rehber</a><a href="/sss/">Sık sorulanlar</a><a href="/hakkimizda/">Hakkımızda</a><a class="ps-login" href="/auth">Giriş yap</a></nav></header>`;
+  return `<header class="ps-header"><a class="ps-brand" href="/"><img src="/brand-mark-v3.webp" width="36" height="36" alt="" decoding="async"> Yevmiyelerim</a><nav aria-label="Ana menü"><a href="/yevmiye-hesaplama/">Yevmiye hesapla</a><a href="/blog/">Yazılar</a><a href="/rehber/">Rehber</a><a href="/sss/">Sık sorulanlar</a><a href="/hakkimizda/">Hakkımızda</a><a class="ps-login" href="/auth">Giriş yap</a></nav></header>`;
 }
 
 function guideLinks(): string {
@@ -80,7 +110,27 @@ export function renderGuideIndex(): string {
 }
 
 export function renderGuide(guide: (typeof publicGuides)[number]): string {
-  return siteFrame(`<article class="ps-section ps-article"><p class="ps-kicker"><a href="/rehber/">REHBERLER</a></p><h1>${escapeHtml(guide.title)}</h1><p class="ps-lead">${escapeHtml(guide.description)}</p><p>Yayınlayan · Yevmiyelerim</p>${guide.sections.map((section) => `<section><h2>${escapeHtml(section.title)}</h2><p>${escapeHtml(section.text)}</p></section>`).join("")}<p><a href="/rehber/">← Tüm rehberler</a></p></article>`);
+  const related = publicGuides.filter((entry) => entry.slug !== guide.slug).slice(0, 3);
+  return siteFrame(`<article class="ps-section ps-article"><p class="ps-kicker"><a href="/rehber/">REHBERLER</a></p><h1>${escapeHtml(guide.title)}</h1><p class="ps-lead">${escapeHtml(guide.description)}</p><p>Yayınlayan · Yevmiyelerim</p>${guide.sections.map((section) => `<section><h2>${escapeHtml(section.title)}</h2><p>${escapeHtml(section.text)}</p></section>`).join("")}<p><a href="/yevmiye-hesaplama/">Yevmiye hesaplama aracını kullanın</a></p><section><h2>İlgili rehberler</h2><ul>${related.map((entry) => `<li><a href="/rehber/${entry.slug}/">${escapeHtml(entry.title)}</a></li>`).join("")}</ul></section><p><a href="/rehber/">← Tüm rehberler</a></p></article>`);
+}
+
+export function renderWageCalculator(): string {
+  return siteFrame(`<article class="ps-section ps-article"><p class="ps-kicker">ÜCRET HESAPLAMA ARACI</p><h1>Yevmiye hesaplama</h1><p class="ps-lead">Günlük ücret, çalışılan gün, ek ücret, avans ve ödemeye göre kalan tutarı hesaplayın. Hesaplama cihazınızda yapılır.</p>
+  <form id="wage-calculator" class="ps-calculator">
+    <label>Günlük ücret (TL)<input name="daily" type="number" min="0" max="100000000" step="0.01" value="1500" required></label>
+    <label>Çalışılan gün<input name="days" type="number" min="0" max="366" step="0.25" value="20" required></label>
+    <label>Ek ücret toplamı (TL)<input name="extra" type="number" min="0" max="100000000" step="0.01" value="0" required></label>
+    <label>Avans (TL)<input name="advance" type="number" min="0" max="100000000" step="0.01" value="3000" required></label>
+    <label>Yapılan diğer ödemeler (TL)<input name="paid" type="number" min="0" max="100000000" step="0.01" value="5000" required></label>
+    <button type="button" id="wage-calculate">Hesapla</button>
+    <output id="wage-result" aria-live="polite">Örnek kalan tutar: 22.000 TL</output>
+  </form>
+  <script type="module" src="/yevmiye-hesaplama.js"></script>
+  <noscript><p>Hesaplama düğmesi için JavaScript'i etkinleştirin. Aşağıda elle hesaplama örneği yer alır.</p></noscript>
+  <section><h2>Hesaplama nasıl yapılır?</h2><p>Günlük ücret çalışılan günle çarpılır, ek ücretler eklenir. Avans ve daha önce yapılan ödemeler düşülür. Sonuç eksi ise girilen ödemeler hak edişi aşmıştır.</p></section>
+  <section><h2>Örnek yevmiye hesabı</h2><p>1.500 TL günlük ücret × 20 gün = 30.000 TL. 3.000 TL avans ve 5.000 TL ödeme düşüldüğünde kalan 22.000 TL olur. Avansı diğer ödemelere tekrar yazmayın.</p></section>
+  <p>Bu araç basit tutar hesabı yapar. Vergi, SGK ve yasal bordro kesintilerini hesaplamaz.</p>
+  <p><a href="/rehber/cirak-odeme-takibi/">Çırak ödeme takibi</a> · <a href="/rehber/puantaj-tutma/">Puantaj rehberi</a></p></article>`);
 }
 
 export function renderPublicFaq(): string {

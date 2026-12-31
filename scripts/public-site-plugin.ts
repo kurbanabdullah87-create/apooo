@@ -1,6 +1,6 @@
 import { loadEnv, type Plugin } from "vite";
 import { SITE_ORIGIN, SITE_NAME, SITE_ALTERNATE_NAME } from "../src/lib/site-seo";
-import { escapePublicHtml, publicGuides, publicQuestions, renderGuide, renderGuideIndex, renderPublicAbout, renderPublicBlog, renderPublicFaq, renderPublicHome, renderPublicLegal, siteDescription } from "../src/lib/public-site-content";
+import { escapePublicHtml, publicGuides, publicQuestions, renderGuide, renderGuideIndex, renderPublicAbout, renderPublicBlog, renderPublicFaq, renderPublicHome, renderPublicLegal, renderWageCalculator, siteDescription } from "../src/lib/public-site-content";
 
 function publicOrigin(): string {
   return SITE_ORIGIN;
@@ -17,6 +17,7 @@ function structuredData(path: string): string {
   if (path === "/blog/") graph.push({ "@type": "Blog", name: "Yevmiyelerim yazıları", url: `${origin}/blog/`, publisher: { "@id": `${origin}/#publisher` }, blogPost: publicGuides.map((entry) => ({ "@type": "BlogPosting", headline: entry.title, url: `${origin}/rehber/${entry.slug}/` })) });
   if (guide) graph.push({ "@type": "BlogPosting", headline: guide.title, description: guide.description, mainEntityOfPage: `${origin}${path}`, inLanguage: "tr", publisher: { "@id": `${origin}/#publisher` } });
   if (path === "/sss/") graph.push({ "@type": "FAQPage", mainEntity: publicQuestions.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
+  if (path === "/yevmiye-hesaplama/") graph.push({ "@type": "WebPage", "@id": `${origin}${path}#page`, url: `${origin}${path}`, name: "Yevmiye hesaplama", inLanguage: "tr", isPartOf: { "@id": `${origin}/#website` } });
   const json = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
   return `<script type="application/ld+json">${JSON.stringify(publisher).replace(/</g, "\\u003c")}</script><script type="application/ld+json">${json}</script>`;
 }
@@ -32,6 +33,7 @@ function pageHtml(title: string, description: string, path: string, content: str
 
 function publicPages() {
   return [
+    { path: "/yevmiye-hesaplama/", title: "Yevmiye hesaplama", description: "Günlük ücret, çalışılan gün, avans ve ödemelerle kalan yevmiyeyi ücretsiz hesaplayın.", content: renderWageCalculator() },
     { path: "/gizlilik", title: "Gizlilik ve KVKK", description: "Kişisel verilerin işlenmesi ve gizlilik tercihleri.", content: renderPublicLegal("privacy") },
     { path: "/kullanim-sartlari", title: "Kullanıcı sözleşmesi", description: "Yevmiyelerim kullanım şartları.", content: renderPublicLegal("terms") },
     { path: "/hesap-sil", title: "Hesap ve veri silme", description: "Hesap silme ve veri silme talebi adımları.", content: renderPublicLegal("deletion") },
