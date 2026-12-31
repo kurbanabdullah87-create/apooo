@@ -82,7 +82,16 @@ export async function handleAsset(request, assets) {
       return new Response("Asset not found", { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
     }
     if (/text\/html/i.test(type)) {
-      const result = new Response(response.body, response);
+      let body = response.body;
+      const headers = new Headers(response.headers);
+      if (path !== "/" && response.status === 200 && request.method !== "HEAD") {
+        const html = await response.text();
+        body = html.replace(/<!--public-home-start-->[\s\S]*?<!--public-home-end-->/, "");
+        headers.delete("Content-Length");
+        headers.delete("Content-Encoding");
+        headers.delete("ETag");
+      }
+      const result = new Response(body, { status: response.status, statusText: response.statusText, headers });
       result.headers.set("Cache-Control", path === "/" ? "public, max-age=0, s-maxage=300, stale-while-revalidate=60" : "no-store");
       return result;
     }
