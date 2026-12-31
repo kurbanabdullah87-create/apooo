@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="base" x1="12" y1="4" x2="115" y2="124" gradientUnits="userSpaceOnUse"><stop stop-color="#205346"/><stop offset=".55" stop-color="#10372e"/><stop offset="1" stop-color="#09231e"/></linearGradient>
+    <linearGradient id="edge" x1="22" y1="8" x2="110" y2="121" gradientUnits="userSpaceOnUse"><stop stop-color="#79dcb9"/><stop offset="1" stop-color="#287a65"/></linearGradient>
+    <linearGradient id="paper" x1="29" y1="34" x2="94" y2="96" gradientUnits="userSpaceOnUse"><stop stop-color="#f3fff8"/><stop offset="1" stop-color="#a4e5cc"/></linearGradient>
+    <linearGradient id="bars" x1="72" y1="80" x2="95" y2="49" gradientUnits="userSpaceOnUse"><stop stop-color="#38c79d"/><stop offset="1" stop-color="#c9f58a"/></linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#base)"/>
+  <rect x="1.5" y="1.5" width="125" height="125" rx="28.5" stroke="url(#edge)" stroke-width="3"/>
+  <path d="M64 42c-12-8-24-10-37-4v52c13-6 25-4 37 4V42Z" fill="#12372d" stroke="url(#paper)" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M64 42c12-8 24-10 37-4v52c-13-6-25-4-37 4V42Z" fill="#174536" stroke="url(#paper)" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M43 34v10M85 34v10" stroke="#e6fff1" stroke-width="5" stroke-linecap="round"/>
+  <path d="M37 52h17M37 63h17M37 74h12" stroke="#87cdb1" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M72 81h22" stroke="#8acdb1" stroke-width="3" stroke-linecap="round"/>
+  <path d="M75 75v-7M83 75V61M91 75V52" stroke="url(#bars)" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

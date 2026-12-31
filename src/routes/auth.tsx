@@ -46,17 +46,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthBrandMark() {
-  return <span className="auth-brand-mark" aria-hidden="true">
-    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M8 12.5c5.6-2.5 11-1.5 16 2.2v22c-5-3.7-10.4-4.7-16-2.2v-22Z" fill="url(#brand-left)" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>
-      <path d="M40 12.5c-5.6-2.5-11-1.5-16 2.2v22c5-3.7 10.4-4.7 16-2.2v-22Z" fill="url(#brand-right)" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>
-      <path d="m28.5 25 3 3 6-7" stroke="#9FFFE0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M11.5 18.5c2.4-.6 4.7-.4 7 .7M11.5 23c2.4-.6 4.7-.4 7 .7M11.5 27.5c2.4-.6 4.7-.4 7 .7" stroke="#B7F7E4" strokeOpacity=".7" strokeWidth="1.4" strokeLinecap="round"/>
-      <circle cx="35.5" cy="13" r="5.5" fill="#D8B66F" stroke="#17170F" strokeWidth="1.5"/>
-      <path d="M35.5 10.5v5M37 11.4c-.4-.6-2.8-.8-3 0-.3 1.2 3.5.8 3 2.5-.3 1-2.5 1.2-3.3.2" stroke="#272015" strokeWidth=".85" strokeLinecap="round"/>
-      <defs><linearGradient id="brand-left" x1="8" y1="12" x2="25" y2="38" gradientUnits="userSpaceOnUse"><stop stopColor="#1A4437"/><stop offset="1" stopColor="#10251F"/></linearGradient><linearGradient id="brand-right" x1="40" y1="12" x2="24" y2="39" gradientUnits="userSpaceOnUse"><stop stopColor="#37C7A0"/><stop offset="1" stopColor="#126F59"/></linearGradient></defs>
-    </svg>
-  </span>;
+  return <span className="auth-brand-mark" aria-hidden="true"><img src="/brand-mark-v4.svg" alt="" width={48} height={48}/></span>;
 }
 
 function GoogleMark() {

@@ -877,6 +877,22 @@ html[data-native-shell="true"] :is(button, a, [role="button"]):active:not(:disab
 .auth-shell .auth-brand-mark { position: relative; display: grid; width: 3rem; height: 3rem; flex: 0 0 3rem; place-items: center; overflow: visible; border: 1px solid rgb(91 224 187 / .3); border-radius: 1rem; background: radial-gradient(circle at 70% 15%, rgb(91 224 187 / .24), transparent 54%), linear-gradient(145deg, #123328, #0a1713); color: #bcffe9; box-shadow: 0 10px 28px -17px rgb(57 212 173 / .65), inset 0 1px 0 rgb(255 255 255 / .12); animation: brand-mark-arrive 620ms cubic-bezier(.16,1,.3,1) both; }
 .auth-brand-mark::after { position: absolute; inset: -4px; border: 1px solid rgb(91 224 187 / .24); border-radius: 1.2rem; content: ""; animation: brand-mark-ring 1.1s cubic-bezier(.16,1,.3,1) both; }
 .auth-brand-mark svg { width: 2.65rem; height: 2.65rem; }
+.auth-shell .auth-brand-mark { border: 0; background: none; box-shadow: none; overflow: hidden; border-radius: .9rem; animation: none; }
+.auth-shell .auth-brand-mark::after { content: none; }
+.auth-brand-mark img { display: block; width: 100%; height: 100%; }
+.auth-shell > div.relative > div > .auth-card { max-width: 424px; }
+@media (min-width: 1024px) {
+  .auth-shell > div.relative {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 424px);
+    gap: clamp(1.5rem, 3vw, 3rem);
+    max-width: 1456px !important;
+    padding: 1rem clamp(1.5rem, 3vw, 3rem);
+    align-items: stretch;
+  }
+  .auth-shell > div.relative > .auth-intro { min-height: calc(100dvh - 2rem); padding: clamp(2rem, 5vw, 5rem); border-radius: 1.5rem; }
+  .auth-shell > div.relative > div { min-height: 0; padding: 0; }
+  .auth-shell .auth-intro h2 { letter-spacing: -.02em; }
+}
 @keyframes brand-mark-arrive { from { opacity: 0; transform: translateY(8px) scale(.86) rotate(-5deg); } 72% { opacity: 1; transform: translateY(-1px) scale(1.03) rotate(1deg); } to { transform: translateY(0) scale(1) rotate(0); } }
 @keyframes brand-mark-ring { from { opacity: .85; transform: scale(.82); } to { opacity: 0; transform: scale(1.18); } }
 .auth-shell .auth-feature-card { background: rgb(255 255 255 / .045); border-color: rgb(255 255 255 / .085); }
