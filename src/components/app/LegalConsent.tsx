@@ -9,7 +9,7 @@ import { LegalPreferencesProvider, type LegalPreferences } from "@/lib/legal-pre
 import { getLegalStatus, recordLegalAcceptance, recordLegalPreference, type LegalStatus, type OptionalPurpose } from "@/lib/legal-consent";
 import { LEGAL_VERSION } from "@/lib/legal-documents";
 import { readRevocations, revocationPrefix, storeRevocation, RevocationPendingError } from "@/lib/legal-revocations";
-import { clearSignupConsent, hasSignupConsent } from "@/lib/legal-intent";
+import { clearSignupConsent, hasSignupConsent, rememberLegalAcceptance } from "@/lib/legal-intent";
 
 export function LegalConsentFields({ privacy, terms, setPrivacy, setTerms }: {
   privacy: boolean; terms: boolean; setPrivacy: (value: boolean) => void; setTerms: (value: boolean) => void;
@@ -49,7 +49,10 @@ export function LegalConsentGate({ user, children }: { user: User; children: Rea
     for (const purpose of pending.current ?? []) masked[purpose] = false;
     setStatus(masked);
     try {
-      if (next.terms && next.privacy) localStorage.setItem(cacheKey, "true");
+      if (next.terms && next.privacy) {
+        localStorage.setItem(cacheKey, "true");
+        rememberLegalAcceptance(user.email ?? "");
+      }
       else localStorage.removeItem(cacheKey);
     } catch { /* Offline cache is optional. */ }
   }
@@ -83,6 +86,17 @@ export function LegalConsentGate({ user, children }: { user: User; children: Rea
         next = await recordLegalAcceptance();
         if (next.terms && next.privacy) clearSignupConsent();
       }
+      if ((!next.terms || !next.privacy) && user.email?.endsWith("@saha.local")) {
+        const { data: roles, error: roleError } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+        if (roleError) throw roleError;
+        if (roles?.some((row) => row.role === "cirak")) {
+          const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+          if (signOutError) throw signOutError;
+          window.location.replace("/auth?account=apprentice");
+          return;
+        }
+      }
+      if (next.terms && next.privacy && hasSignupConsent(user.email ?? "", provider)) clearSignupConsent();
       verifiedAt.current = Date.now();
       if (request === sequence.current) apply(next);
     } catch {
@@ -155,6 +169,7 @@ export function LegalConsentGate({ user, children }: { user: User; children: Rea
   const createdAt = Date.parse(user.created_at);
   const newAccount = Number.isFinite(createdAt) && Date.now() - createdAt >= 0 && Date.now() - createdAt < 15 * 60_000;
   if (!newAccount) return <LegalPreferencesProvider value={preferences}>{children}</LegalPreferencesProvider>;
+  if (!status && !error) return <div role="status" className="grid min-h-dvh place-items-center bg-background text-sm text-muted-foreground">{t("Onay bilgisi kontrol ediliyor…")}</div>;
   return <main className="grid min-h-dvh place-items-center bg-background px-4 py-8">
     <section className="w-full max-w-md space-y-5 rounded-3xl border bg-card p-5 shadow-xl sm:p-8">
       <div><p className="text-sm font-semibold text-primary">{APP_NAME}</p><h1 className="mt-1 text-2xl font-bold">{t("Devam etmek için sözleşmeyi onayla")}</h1>

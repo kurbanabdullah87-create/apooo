@@ -1,6 +1,13 @@
 import { LEGAL_VERSION } from "@/lib/legal-documents";
 
 const KEY = "saha-signup-legal-intent";
+const VERIFIED = "saha-legal-verified-email:";
+export function hasLocalLegalAcceptance(email: string) {
+  try { return localStorage.getItem(VERIFIED + email.toLowerCase()) === LEGAL_VERSION; } catch { return false; }
+}
+export function rememberLegalAcceptance(email: string) {
+  try { if (email) localStorage.setItem(VERIFIED + email.toLowerCase(), LEGAL_VERSION); } catch { /* Optional device cache. */ }
+}
 export function saveSignupConsent(target: string) {
   try { localStorage.setItem(KEY, JSON.stringify({ target: target.toLowerCase(), version: LEGAL_VERSION, at: Date.now() })); } catch { /* Storage may be unavailable. */ }
 }

@@ -20,6 +20,7 @@ import { normalizeUsername, USERNAME_RE, usernameToEmail } from "@/lib/username"
 import { authRedirectTo } from "@/lib/auth-redirect";
 import { useAuthProviders } from "@/lib/auth-providers";
 import { clearAuthBounce, consumeAuthBounceStop } from "@/lib/auth-bounce";
+import { hasLocalLegalAcceptance } from "@/lib/legal-intent";
 
 function AuthBrandMark() {
   return <span className="auth-brand-mark" aria-hidden="true"><img src="/brand-mark-v5.svg" alt="" width={48} height={48}/></span>;
@@ -42,13 +43,14 @@ export function AuthPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [resetMode, setResetMode] = useState(false);
-  const [legacy, setLegacy] = useState(false);
-  const [apprentice, setApprentice] = useState(false);
+  const [legacy, setLegacy] = useState(() => new URLSearchParams(window.location.search).get("account") === "apprentice");
+  const [apprentice, setApprentice] = useState(() => new URLSearchParams(window.location.search).get("account") === "apprentice");
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const apprenticeNeedsConsent = apprentice && !hasLocalLegalAcceptance(usernameToEmail(email));
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const showPasswordRef = useRef(false);
@@ -117,6 +119,10 @@ export function AuthPage() {
     clearAuthBounce();
     setAuthBounceFailed(false);
     const address = email.trim().toLowerCase();
+    if (apprenticeNeedsConsent && (!acceptedPrivacy || !acceptedTerms)) {
+      toast.error("Gizlilik bilgilendirmesini ve kullanım şartlarını inceleyip onaylayın.");
+      return;
+    }
     const attemptKey = `login-attempts:${address}`;
     if (mode === "login") {
       try {
@@ -184,8 +190,9 @@ export function AuthPage() {
         }
       } else {
         const loginEmail = legacy ? usernameToEmail(normalizeUsername(address)) : address;
+        if (apprenticeNeedsConsent) saveSignupConsent(loginEmail);
         const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: submittedPassword, options: captchaToken ? { captchaToken } : {} });
-        if (error) throw error;
+        if (error) { if (apprenticeNeedsConsent) clearSignupConsent(); throw error; }
         localStorage.removeItem(attemptKey);
         setPassword("");
         setPasswordVisibility(false);
@@ -326,8 +333,9 @@ export function AuthPage() {
 
                   {!resetMode && <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 text-sm transition-colors ${remember ? "border-primary/30 bg-primary/[0.07]" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.045]"}`}><input type="checkbox" className="size-4 shrink-0 accent-primary" checked={remember} onChange={(e) => setRemember(e.target.checked)}/><span className="min-w-0 flex-1 font-medium">{t("Beni hatırla")}</span></label>}
                   {!resetMode && mode === "signup" && <LegalConsentFields privacy={acceptedPrivacy} terms={acceptedTerms} setPrivacy={setAcceptedPrivacy} setTerms={setAcceptedTerms}/>}
+                  {!resetMode && mode === "login" && apprenticeNeedsConsent && <LegalConsentFields privacy={acceptedPrivacy} terms={acceptedTerms} setPrivacy={setAcceptedPrivacy} setTerms={setAcceptedTerms}/>}
                   {captchaConfigured && <TurnstileCaptcha key={`${mode}-${resetMode}`} onToken={setCaptchaToken} resetKey={captchaReset}/>}
-                  <Button type="submit" className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-emerald-400 text-base font-semibold text-slate-950 shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || loginCooldown > 0 || (captchaConfigured && !captchaToken) || (!resetMode && mode === "signup" && (!acceptedPrivacy || !acceptedTerms))}>{busy ? <Loader2 className="animate-spin"/> : <>{t(resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? loginCooldown > 0 ? `Tekrar dene (${loginCooldown} sn)` : "Giriş yap" : "Hesap oluştur")}<ArrowRight/></>}</Button>
+                  <Button type="submit" className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-emerald-400 text-base font-semibold text-slate-950 shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || loginCooldown > 0 || (captchaConfigured && !captchaToken) || (!resetMode && (mode === "signup" || apprenticeNeedsConsent) && (!acceptedPrivacy || !acceptedTerms))}>{busy ? <Loader2 className="animate-spin"/> : <>{t(resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? loginCooldown > 0 ? `Tekrar dene (${loginCooldown} sn)` : "Giriş yap" : "Hesap oluştur")}<ArrowRight/></>}</Button>
                 </form>
                 {!resetMode && mode === "signup" && <><div className="my-5 flex items-center gap-3"><span className="h-px flex-1 bg-white/10"/><span className="text-xs font-medium text-muted-foreground">{t("veya")}</span><span className="h-px flex-1 bg-white/10"/></div>{providerButtons}</>}
                 {!resetMode && <div className="mt-4"><InstallButton/></div>}
