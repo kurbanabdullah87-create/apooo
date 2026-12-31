@@ -171,9 +171,6 @@ export function AppShell() {
   const router = useRouter();
   const { t } = useLanguage();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const changingPage = useRouterState({
-    select: (s) => s.isLoading && Boolean(s.resolvedLocation) && s.location.pathname !== s.resolvedLocation?.pathname,
-  });
   const me = useMe();
   const appBranding = useAppBranding();
   const appLogo = appBranding.data || defaultBrandMark;
@@ -567,7 +564,7 @@ export function AppShell() {
             {refreshing ? <Loader2 className="mt-2 size-5 animate-spin" /> : <ArrowDown className={cn("mt-2 size-5 transition", pull >= 60 && "rotate-180 text-primary")} />}
           </div>
         )}
-        {me.isLoading || changingPage ? (
+        {me.isLoading ? (
           <AppLoadingState variant={path === "/panel" ? "dashboard" : path.startsWith("/cari") || path === "/isler" || path === "/ekipman" ? "list" : "form"} />
         ) : me.data?.accessCheckError ? (
           <div role="alert" className="space-y-3 rounded-2xl border bg-card p-6 text-center"><h2 className="text-lg font-semibold">Hesap yetkisi doğrulanamadı</h2><p className="text-sm text-muted-foreground">Bağlantınızı kontrol edin. Kayıtlarınız değiştirilmedi.</p><Button onClick={() => void me.refetch()}>Yeniden dene</Button></div>
@@ -583,7 +580,7 @@ export function AppShell() {
             <p className="mt-2 text-sm text-muted-foreground">{t("Bu bölüm hesabınız için yönetici tarafından kapatılmış. Erişim gerekiyorsa lütfen yetkili ile iletişime geçin.")}</p>
           </div>
         ) : (
-          <div key={path} className="app-page-enter min-w-0">
+          <div className="app-page-enter min-w-0">
             <StableRouteOutlet />
           </div>
         )}
