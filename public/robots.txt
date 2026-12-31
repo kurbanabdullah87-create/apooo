@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /__
+Sitemap: https://workorapp.com/sitemap.xml

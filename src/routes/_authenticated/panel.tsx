@@ -1,8 +1,11 @@
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
-import { useEffect, useState, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useState, useMemo, useRef } from "react";
 import { AlertTriangle, Check, MapPin, MessageCircle, Wallet, HardHat, WalletCards, TrendingUp, TrendingDown, UserPlus, Camera, QrCode, RefreshCw, ArrowUpRight, Clock3, FileText, Info, CalendarDays, Eye, EyeOff, Users, Wrench, Coins, Landmark, HandCoins, Receipt, CalendarClock, Calculator, ShoppingCart, Cloud, Settings, Award, ClipboardList } from "lucide-react";
-import { Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ChartViewport } from "@/components/app/ChartViewport";
+const WeeklyChart = lazy(() => import("@/components/app/DashboardCharts").then(m => ({ default: m.WeeklyChart })));
+const FinanceChart = lazy(() => import("@/components/app/DashboardCharts").then(m => ({ default: m.FinanceChart })));
+const ExpenseChart = lazy(() => import("@/components/app/DashboardCharts").then(m => ({ default: m.ExpenseChart })));
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCustomers, useExpenses, useTransactions } from "@/lib/data";
@@ -18,8 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getLiveCurrencyRates } from "@/lib/currency.functions";
 import { useRecords } from "@/lib/work";
-import { CodeScanner } from "@/components/app/CodeScanner";
-import { QuickAdd } from "@/components/app/QuickAdd";
+const CodeScanner = lazy(() => import("@/components/app/CodeScanner").then(m => ({ default: m.CodeScanner })));
+const QuickAdd = lazy(() => import("@/components/app/QuickAdd").then(m => ({ default: m.QuickAdd })));
 import { calculatePeriodFinance, periodDateBounds, type FinancePeriod } from "@/lib/finance-period";
 import { AnimatedNumber } from "@/components/app/AnimatedNumber";
 import { FinancialSparkline } from "@/components/app/FinancialSparkline";
@@ -41,7 +44,6 @@ function PanelErrorComponent({ error }: ErrorComponentProps) {
 
 type CustomerRow = NonNullable<ReturnType<typeof useCustomers>["data"]>[number];
 
-const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 function shiftMonth(m: string, d: number) {
   const [y = 2026, mo = 1] = m.split("-").map(Number);
   const dt = new Date(y, mo - 1 + d, 1);
@@ -411,7 +413,7 @@ function Panel() {
       <section className={`grid gap-3 ${focusMode ? "grid-cols-1" : "sm:grid-cols-2"}`}>
         {!focusMode && <div className="dashboard-reveal rounded-2xl border bg-card p-4">
           <div className="mb-2 flex items-start justify-between"><div><h2 className="text-sm font-semibold">Bu Hafta</h2><p className="mt-1 text-xs text-muted-foreground">Son 7 gündeki tamamlanan işler</p></div><span className="num rounded-full bg-primary/10 px-2.5 py-1 text-sm font-bold text-primary">{data.weekCount}</span></div>
-          <div className="h-40 sm:h-48"><ResponsiveContainer width="100%" height="100%"><BarChart data={data.weekly} margin={{ top: 6, right: 0, bottom: 0, left: -24 }}><XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false}/><YAxis allowDecimals={false} stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false}/><Tooltip cursor={{ fill: "var(--secondary)" }} contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12 }} formatter={(value: number) => [`${value} iş tamamlandı`, ""]}/><Bar dataKey="count" radius={[6, 6, 0, 0]}>{data.weekly.map((row) => <Cell key={row.key} fill={row.today ? "var(--primary)" : "var(--muted-foreground)"} opacity={row.today ? 1 : 0.38}/>)}</Bar></BarChart></ResponsiveContainer></div>
+          <ChartViewport height="h-40 sm:h-48"><WeeklyChart rows={data.weekly}/></ChartViewport>
         </div>}
         <div className="dashboard-reveal rounded-2xl border bg-card p-4">
           <div className="mb-3"><h2 className="text-base font-semibold">Hızlı işlemler</h2><p className="mt-1 text-xs text-muted-foreground">Sık kullandığınız işlemlere doğrudan ulaşın.</p></div>
@@ -420,6 +422,8 @@ function Panel() {
               { path: "/isler", label: "Yeni iş", detail: "İş kaydı ve planlama", icon: HardHat, action: () => openJobs("job") },
               { path: "/cari", label: "Tahsilat / ödeme", detail: "Cari para hareketi", icon: HandCoins, action: () => setQuickKind("tx") },
               { path: "/giderler", label: "Gider ekle", detail: "Harcama kaydı", icon: Receipt, action: () => setQuickKind("expense") },
+              { path: "/yevmiye", label: "Yevmiye ekle", detail: "Çalışma günü kaydı", icon: CalendarDays, action: () => void navigate({ to: "/yevmiye", search: { quick: "payroll" } }) },
+              { path: "/yevmiye", label: "Avans ekle", detail: "Çalışan avans kaydı", icon: Wallet, action: () => void navigate({ to: "/yevmiye", search: { quick: "advance" } }) },
               { path: "/cari", label: "Yeni müşteri", detail: "Müşteri kartı oluştur", icon: UserPlus, action: openCustomers },
             ]).filter(item => canSee(item.path)).map(({ label, detail, icon: Icon, action }) =>
               <button key={label} type="button" onClick={action} className="group flex min-h-16 items-center gap-3 rounded-xl border bg-background/60 p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5">
@@ -465,27 +469,7 @@ function Panel() {
             <Link to="/giderler" className="mt-3 inline-flex min-h-10 items-center rounded-lg px-3 text-xs font-semibold text-primary hover:bg-primary/10">İlk gider kaydını ekle</Link>
           </div>
         ) : (
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.bars} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis width={48} stroke="var(--muted-foreground)" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(value: number) => value >= 1000 ? `${Math.round(value / 1000)} bin` : String(value)} />
-                <Tooltip
-                  cursor={{ fill: "var(--secondary)" }}
-                  contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12 }}
-                  formatter={(v: number) => formatTL(v)}
-                />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="Alacak" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Tahsilat" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Gider" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Yevmiye" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Avans" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Yevmiye ödemesi" fill="var(--muted-foreground)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Net nakit" fill="var(--primary)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ChartViewport height="h-48"><FinanceChart rows={data.bars}/></ChartViewport>
         )}
       </div>
 
@@ -494,36 +478,14 @@ function Panel() {
         {data.byCat.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Bu ay gider yok</p>
         ) : (
-          <div className="flex items-center gap-4">
-            <div className="size-36 shrink-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={data.byCat} dataKey="value" innerRadius={38} outerRadius={64} paddingAngle={2} stroke="none">
-                    {data.byCat.map((_, i) => (
-                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 12 }} formatter={(v: number) => formatTL(v)} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <ul className="flex-1 space-y-1.5 text-sm">
-              {data.byCat.map((c, i) => (
-                <li key={c.name} className="flex items-center gap-2">
-                  <span className="size-2.5 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />
-                  {c.name}
-                  <span className="num ml-auto">{formatTL(c.value)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ChartViewport height="min-h-36"><ExpenseChart rows={data.byCat}/></ChartViewport>
         )}
       </div>
       </section>}
 
       </>}
-      <QuickAdd open={quickKind !== null} initialKind={quickKind} onOpenChange={open => { if (!open) setQuickKind(null); }} />
-      {scannerOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><div className="w-full max-w-lg rounded-2xl border bg-card p-4"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">QR kodu tara</h2><Button variant="ghost" size="sm" onClick={() => setScannerOpen(false)}>Kapat</Button></div><CodeScanner onRead={() => { setScannerOpen(false); toast.success("QR kodu okundu."); }} onClose={() => setScannerOpen(false)}/></div></div>}
+      {quickKind && <Suspense fallback={<p role="status">Form yükleniyor…</p>}><QuickAdd open initialKind={quickKind} onOpenChange={open => { if (!open) setQuickKind(null); }} /></Suspense>}
+      {scannerOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><div className="w-full max-w-lg rounded-2xl border bg-card p-4"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">QR kodu tara</h2><Button variant="ghost" size="sm" onClick={() => setScannerOpen(false)}>Kapat</Button></div><Suspense fallback={<p role="status">Tarayıcı yükleniyor…</p>}><CodeScanner onRead={() => { setScannerOpen(false); toast.success("QR kodu okundu."); }} onClose={() => setScannerOpen(false)}/></Suspense></div></div>}
     </div>
   );
 }

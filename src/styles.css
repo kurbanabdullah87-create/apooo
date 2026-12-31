@@ -74,6 +74,11 @@ html, body { background-color: var(--background); overscroll-behavior-y: none; }
 
 /* Saha'nın ilk sade AMOLED arayüzü: siyah zemin, koyu kartlar ve turkuaz vurgu. */
 :root {
+  --space-touch: 2.75rem;
+  --space-control: .75rem;
+  --radius-control: .875rem;
+  --radius-surface: 1rem;
+  --type-control: 1rem;
   --radius: 0.875rem;
   --background: oklch(0 0 0);
   --foreground: oklch(0.94 0.005 180);
@@ -129,6 +134,24 @@ html, body { background-color: var(--background); overscroll-behavior-y: none; }
   --type-title: clamp(1.4rem, 2.8vw, 2rem);
   --type-body: .9375rem;
   --type-label: .75rem;
+}
+
+/* Shared controls retain the active theme's surface and status colors. */
+.app-dialog-panel :is(input, select, textarea):focus-visible,
+.speed-dial-item:focus-visible,
+.overview-tile:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.speed-dial-item { min-height: var(--space-touch); }
+.app-dialog-panel :is(button, select, input:not([type="checkbox"]):not([type="radio"])) {
+  min-height: var(--space-touch);
+}
+.app-dialog-panel :is(input, select, textarea) { font-size: var(--type-control); }
+.overview-summary .overview-tile, .app-dialog-panel { border-radius: var(--radius-surface); }
+.app-dialog-panel .modal-scroll-area { scroll-padding-block: var(--space-control); }
+@media (pointer: coarse) {
+  .speed-dial-item { padding-block: var(--space-control); }
 }
 
 /* Theme presets share the same surfaces and change only the accent harmony. */

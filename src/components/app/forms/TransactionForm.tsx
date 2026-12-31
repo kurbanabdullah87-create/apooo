@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,6 +9,11 @@ import { cn } from "@/lib/utils";
 import { FormDrawer } from "./FormDrawer";
 import { z } from "zod";
 import { useLanguage } from "@/lib/language";
+
+function OptionalFields({ optional, children }: { optional: boolean; children: ReactNode }) {
+  const { t } = useLanguage();
+  return optional ? <details className="rounded-xl border bg-card/50 p-3"><summary className="cursor-pointer font-medium text-muted-foreground">{t("Daha fazla alan")}</summary><div className="mt-3 space-y-4">{children}</div></details> : <>{children}</>;
+}
 
 export function TransactionForm({
   open,
@@ -47,6 +52,7 @@ export function TransactionForm({
   }, [open, customerId, defaultKind]);
 
   const n = Number(amount.replace(",", ".")) || 0;
+  const validAmount = /^\d+(?:[,.]\d{1,2})?$/.test(amount.trim()) && n > 0 && n <= 1_000_000_000_000;
   const m = Number(material.replace(",", ".")) || 0;
   const pb = profitBreakdown(n, m, vat);
 
@@ -56,6 +62,7 @@ export function TransactionForm({
       onOpenChange={onOpenChange}
       title={t(kind === "debt" ? "Borç / İş ücreti ekle" : "Tahsilat ekle")}
       busy={upsert.isPending}
+      canSubmit={Boolean(cid && date && validAmount)}
       onSubmit={() => {
         if (!cid) { toast.error(t("Müşteri seçin")); return; }
         const paymentInput = z.object({ amount: z.number().finite().positive().max(1_000_000_000_000), description: z.string().max(500) }).safeParse({ amount: n, description });
@@ -95,9 +102,9 @@ export function TransactionForm({
       </div>
       {!customerId && (
         <div className="space-y-2">
-          <Label>{t("Müşteri")}</Label>
+          <Label htmlFor="transaction-customer">{t("Müşteri")}</Label>
           <Select value={cid} onValueChange={setCid}>
-            <SelectTrigger className="h-12">
+            <SelectTrigger id="transaction-customer" className="h-12">
               <SelectValue placeholder={t(customers.data?.length ? "Seçin" : "Önce müşteri ekleyin")} />
             </SelectTrigger>
             <SelectContent>
@@ -111,9 +118,15 @@ export function TransactionForm({
         </div>
       )}
       <div className="space-y-2">
-        <Label>{t(kind === "debt" ? "Toplam iş ücreti (KDV dahil)" : "Alınan tutar")}</Label>
-        <Input className="num h-14 text-2xl" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Label htmlFor="transaction-amount">{t(kind === "debt" ? "Toplam iş ücreti (KDV dahil)" : "Alınan tutar")}</Label>
+        <Input id="transaction-amount" className="num h-14 text-2xl" inputMode="decimal" aria-invalid={Boolean(amount && !validAmount)} aria-describedby={amount && !validAmount ? "transaction-amount-error" : undefined} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        {amount && !validAmount && <p id="transaction-amount-error" className="text-sm text-destructive">{t("Geçerli ve sıfırdan büyük bir tutar girin.")}</p>}
       </div>
+      <div className="space-y-2">
+        <Label htmlFor="transaction-date">{t("Tarih")}</Label>
+        <Input id="transaction-date" className="h-12" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+      </div>
+      <OptionalFields optional={kind === "payment"}>
       {kind === "debt" ? (
         <>
           <div className="space-y-2">
@@ -170,13 +183,10 @@ export function TransactionForm({
         </div>
       )}
       <div className="space-y-2">
-        <Label>{t(kind === "debt" ? "Yapılan iş" : "Açıklama")}</Label>
-        <Input className="h-12" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <Label htmlFor="transaction-description">{t(kind === "debt" ? "Yapılan iş" : "Açıklama")}</Label>
+        <Input id="transaction-description" className="h-12" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
-      <div className="space-y-2">
-        <Label>{t("Tarih")}</Label>
-        <Input className="h-12" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </div>
+      </OptionalFields>
     </FormDrawer>
   );
 }

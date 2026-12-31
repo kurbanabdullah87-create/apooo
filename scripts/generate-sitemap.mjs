@@ -2,13 +2,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const origin = "https://workorapp.com";
+// Date of the latest shared public-page content revision.
+export const contentUpdated = "2026-12-31";
 
 export function renderSitemap(paths) {
   const unique = [...new Set(paths)];
   for (const path of unique) {
     if (!path.startsWith("/") || path.includes("?") || path.includes("..")) throw new Error("Invalid sitemap path");
   }
-  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${unique.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${unique.map((path) => `<url><loc>${origin}${path}</loc><lastmod>${contentUpdated}</lastmod></url>`).join("")}</urlset>`;
 }
 
 export function collectPublicPaths() {

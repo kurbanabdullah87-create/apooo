@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-const dir = JSON.parse(readFileSync("wrangler.jsonc", "utf8")).assets.directory;
+const dir = process.argv[2] ?? JSON.parse(readFileSync("wrangler.jsonc", "utf8")).assets.directory;
 const sitemap = readFileSync(resolve(dir, "sitemap.xml"), "utf8");
 const robots = readFileSync(resolve(dir, "robots.txt"), "utf8");
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]));

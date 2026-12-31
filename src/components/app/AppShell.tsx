@@ -1,7 +1,7 @@
 import { useLegalPreferences } from "@/lib/legal-preferences";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, memo, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { LayoutDashboard, Users, UserPlus, Receipt, Settings, Plus, Search, Loader2, ArrowDown, ArrowUp, HardHat, CalendarDays, Wrench, CalendarClock, Cloud, CloudUpload, Landmark, Coins, HandCoins, Building2, MoreHorizontal, Menu, Calculator, ShoppingCart, ClipboardList, Eye, EyeOff, LockKeyhole, Sparkles, Palette, Waves, Boxes, HeartPulse, BookOpen, Columns3, Truck, Map, FileText } from "lucide-react";
 import { FEATURE_NAV } from "@/lib/app-navigation";
@@ -15,7 +15,7 @@ import { useMe } from "@/hooks/use-me";
 import { clearClientStorage, userCacheKey } from "@/lib/security/appGuard";
 import { recordSectionUsage } from "@/lib/section-usage";
 import { GlobalSearch } from "./GlobalSearch";
-import { QuickAdd } from "./QuickAdd";
+const QuickAdd = lazy(() => import("./QuickAdd").then(m => ({ default: m.QuickAdd })));
 import { useAppointmentReminders, useDebtReminders, usePlanReminders } from "@/lib/reminders";
 import { NotificationCenter } from "@/components/app/NotificationCenter";
 import { WorkspaceTour } from "@/components/app/WorkspaceTour";
@@ -593,6 +593,8 @@ export function AppShell() {
 
       {isUsta && mobileQuickAdd && path !== "/ayarlar" && <div className="speed-dial fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-[max(1.25rem,calc(50%-18rem+1.25rem))] z-40 lg:bottom-5">
         {quickMenuOpen && <><button type="button" aria-label="Hızlı menüyü kapat" className="speed-dial-backdrop fixed inset-0 -z-10" onClick={() => setQuickMenuOpen(false)}/><div className="speed-dial-actions absolute bottom-[4.4rem] right-0 flex w-52 flex-col gap-2">
+          {canUseModule("/yevmiye") && <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); void router.navigate({ to: "/yevmiye", search: { quick: "payroll" } }); }} className="speed-dial-item"><CalendarDays className="size-4"/>Yevmiye ekle</button>}
+          {canUseModule("/yevmiye") && <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); void router.navigate({ to: "/yevmiye", search: { quick: "advance" } }); }} className="speed-dial-item"><HandCoins className="size-4"/>Avans ekle</button>}
           {canUseModule("/isler") && <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); window.dispatchEvent(new Event("saha-request-job-form")); }} className="speed-dial-item"><HardHat className="size-4"/>Yeni iş başlat</button>}
           {canUseModule("/cari") && <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("customer"); setAddOpen(true); }} className="speed-dial-item"><UserPlus className="size-4"/>Yeni müşteri</button>}
           {canUseModule("/cari") && <button type="button" onClick={() => { haptic.light(); setQuickMenuOpen(false); setQuickAddKind("tx"); setAddOpen(true); }} className="speed-dial-item"><HandCoins className="size-4"/>Tahsilat ekle</button>}
@@ -651,7 +653,7 @@ export function AppShell() {
       </nav>}
 
       {isUsta && <GlobalSearch open={searchOpen} initialQuery={searchSeed} visible={{ customers: canUseModule("/cari"), jobs: canUseModule("/isler"), equipment: canUseModule("/ekipman"), transactions: canUseModule("/cari"), expenses: canUseModule("/giderler") }} onOpenChange={handleSearchOpenChange} onPick={(id) => router.history.push(`/cari/${encodeURIComponent(id)}`)} />}
-      {isUsta && <QuickAdd open={addOpen} initialKind={quickAddKind} allowed={{ customer: canUseModule("/cari"), tx: canUseModule("/cari"), expense: canUseModule("/giderler") }} onOpenChange={handleQuickAddOpenChange} />}
+      {isUsta && addOpen && <Suspense fallback={<div role="status" className="fixed bottom-24 right-4 z-50 rounded-xl bg-card p-3 shadow-lg">Form yükleniyor…</div>}><QuickAdd open={addOpen} initialKind={quickAddKind} allowed={{ customer: canUseModule("/cari"), tx: canUseModule("/cari"), expense: canUseModule("/giderler") }} onOpenChange={handleQuickAddOpenChange} /></Suspense>}
       {me.data && <DeviceLock user={me.data.id} />}
     </div>
   );

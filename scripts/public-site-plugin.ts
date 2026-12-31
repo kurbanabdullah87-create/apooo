@@ -1,7 +1,7 @@
 import { loadEnv, type Plugin } from "vite";
 import { SITE_ORIGIN, SITE_NAME, SITE_ALTERNATE_NAME } from "../src/lib/site-seo";
 import { editorialPages } from "../src/lib/seo-editorial";
-import { renderSitemap } from "./generate-sitemap.mjs";
+import { contentUpdated, renderSitemap } from "./generate-sitemap.mjs";
 import { renderRobots } from "../cloudflare/seo-paths.mjs";
 import { pageMetadata } from "../src/lib/seo-metadata";
 import { escapePublicHtml, publicGuides, publicQuestions, renderEditorialPage, renderGuide, renderGuideIndex, renderPublicAbout, renderPublicFaq, renderPublicHome, renderPublicLegal, renderWageCalculator, siteDescription } from "../src/lib/public-site-content";
@@ -19,7 +19,7 @@ function structuredData(path: string): string {
   ];
   const guide = publicGuides.find((entry) => path === `/rehber/${entry.slug}/`);
   if (path === "/blog/") graph.push({ "@type": "Blog", name: "Yevmiyelerim yazıları", url: `${origin}/blog/`, publisher: { "@id": `${origin}/#publisher` }, blogPost: publicGuides.map((entry) => ({ "@type": "BlogPosting", headline: entry.title, url: `${origin}/rehber/${entry.slug}/` })) });
-  if (guide) graph.push({ "@type": "Article", headline: guide.title, description: guide.description, mainEntityOfPage: `${origin}${path}`, inLanguage: "tr", dateModified: "2026-02-16", author: { "@type": "Organization", name: SITE_NAME }, publisher: { "@id": `${origin}/#publisher` } });
+  if (guide) graph.push({ "@type": "Article", headline: guide.title, description: guide.description, mainEntityOfPage: `${origin}${path}`, inLanguage: "tr", dateModified: contentUpdated, author: { "@type": "Organization", name: SITE_NAME }, publisher: { "@id": `${origin}/#publisher` } });
   if (path !== "/") {
     const label = guide?.title ?? editorialPages.find((page) => page.path === path)?.heading ?? ({
       "/sss/": "Sık sorulanlar", "/rehber/": "Rehber", "/blog/": "Yazılar", "/hakkimizda/": "Hakkımızda",

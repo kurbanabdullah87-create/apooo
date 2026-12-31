@@ -63,6 +63,7 @@ export function QuickAdd({
       {open && activeKind === "tx" && (
         <TransactionForm
           open={open}
+          defaultKind="payment"
           onOpenChange={(next) => {
             if (!next) {
               setKind(null);

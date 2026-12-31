@@ -1,6 +1,6 @@
 import { getAppLocale } from "@/lib/locale";
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Banknote, BriefcaseBusiness, Building2, CalendarDays, ChevronLeft, ChevronRight, Clock3, Download, FileText, Plus, TrendingUp, Wallet, X, UserCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -20,6 +20,8 @@ import { saveFile } from "@/lib/file-transfer";
 import { useStaffSettings, withStaffRate } from "@/lib/staff-settings";
 
 export const Route = createFileRoute("/_authenticated/yevmiye")({
+  validateSearch: (search: Record<string, unknown>): { quick?: "payroll" | "advance" } =>
+    search.quick === "payroll" || search.quick === "advance" ? { quick: search.quick } : {},
   head: () => pageHead("Yevmiye ve Bordro", "İşyeri, çalışma takvimi, mesai, ödeme ve aylık bordro raporu."),
   component: PayrollRoute,
 });
@@ -49,6 +51,9 @@ const amountText = (amount: number, currency = "TRY") => new Intl.NumberFormat(g
 const blankWorkplace = (): Payload => ({ name: "", pay_type: "daily", rate: 0, daily_hours: 8, currency: "TRY", contact_name: "", phone: "", notes: "", active: true });
 
 function Payroll() {
+  const { quick } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const handledQuick = useRef(false);
   const payroll = useRecords("payroll");
   const advances = useRecords("advance");
   const payments = useRecords("payment");
@@ -149,6 +154,14 @@ function Payroll() {
       date: todayISO(), payroll_month: month, amount, currency, notes: "",
     } });
   }
+
+  useEffect(() => {
+    if (!quick) { handledQuick.current = false; return; }
+    if (handledQuick.current || !ownerId || businessProfile.loading || workplacesQuery.isLoading || team.isLoading || staffSettings.isLoading) return;
+    handledQuick.current = true;
+    openEntry(quick, todayISO());
+    void navigate({ search: {}, replace: true });
+  });
 
   function selectWorkplace(id: string) {
     setDuplicateConfirmed(false);

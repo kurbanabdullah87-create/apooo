@@ -1,3 +1,4 @@
+import { haptic } from "@/lib/haptic";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -36,7 +37,7 @@ export function useRecords(kind: WorkKind, enabled = true) {
     if (profileScoped && !profile.activeProfileId) return [];
     const rows = await cachedRead('work:'+dbKind(kind)+(profileScoped?':'+profile.activeProfileId:''), async (requestSignal) => {
       const makeQuery = () => {
-        let query = supabase.from('work_records').select('*').eq('kind',dbKind(kind));
+        let query = supabase.from('work_records').select('id,owner_id,team_id,worker_id,profile_id,kind,payload,created_at').eq('kind',dbKind(kind));
         if (profileScoped && profile.activeProfileId) query = query.eq('profile_id', profile.activeProfileId);
         return query;
       };
@@ -69,7 +70,7 @@ export function useSaveRecord(kind: WorkKind) {
    const wasOnline = navigator.onLine;
    const worker = ['payroll','advance','payment'].includes(kind) && row.owner_id ? { worker_id: row.owner_id !== data.session.user.id ? row.owner_id : null } : {};
    const { synced } = await persistWrite('work_records',row.id?'update':'insert',{...row,...worker,owner_id:row.owner_id??data.session.user.id,id,kind:dbKind(kind),...(kind !== 'settings' && profile.activeProfileId ? { profile_id: profile.activeProfileId } : {}),payload:subtype?{...row.payload,_t:subtype}:row.payload});
-   if (synced) toast.success("Kaydedildi.");
+   if (synced) { haptic.light(); toast.success("Kaydedildi."); }
    else toast.info(wasOnline ? "Bağlantı sorunu; kayıt cihazda bekliyor, bağlantı gelince gönderilecek." : "Bağlantı yok; kayıt cihazda bekliyor, bağlantı gelince gönderilecek.");
    return id;
  },onError:(e:Error)=>toast.error(e.message)});
