@@ -76,7 +76,7 @@ export function publicSitePlugin(): Plugin {
       const bing = verification.VITE_BING_SITE_VERIFICATION;
       if (google) html = html.replace(/<meta name="google-site-verification" content="[^"]*" \/>/, `<meta name="google-site-verification" content="${escapePublicHtml(google)}" />`);
       html = html.replace(/<meta name="msvalidate\.01" content="[^"]*" \/>/, bing ? `<meta name="msvalidate.01" content="${escapePublicHtml(bing)}" />` : "");
-      return html.replace('<div id="root"></div>', `<div id="root">${renderPublicHome()}</div>`).replace("</head>", '<link rel="stylesheet" href="/public-site.css" />\n  </head>');
+      return html.replace('<div id="root"></div>', `<noscript>${renderPublicHome()}</noscript><div id="root"></div>`).replace("</head>", '<link rel="stylesheet" href="/public-site.css" />\n  </head>');
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
