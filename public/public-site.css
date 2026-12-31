@@ -15,7 +15,7 @@
 .public-site main{max-width:1120px;margin:auto;padding:24px 24px 56px}
 .public-site .ps-hero{background:linear-gradient(125deg,#e2f4ed,#f6faf7);border:1px solid var(--ps-line);border-radius:24px;padding:clamp(24px,5vw,64px);margin:8px 0 32px}
 .public-site h1,.public-site h2,.public-site h3,.public-site p{margin:0;color:inherit}
-.public-site h1{font-size:clamp(32px,5vw,56px);line-height:1.12;letter-spacing:-.045em;font-weight:700;max-width:780px;margin:8px 0 16px}
+.public-site h1{font-size:clamp(32px,5vw,56px);line-height:1.12;letter-spacing:-.02em;font-weight:700;max-width:780px;margin:8px 0 16px}
 .public-site h2{font-size:clamp(23px,3vw,32px);line-height:1.25;letter-spacing:-.025em;font-weight:700;margin:0 0 12px}
 .public-site h3{font-size:20px;line-height:1.35;font-weight:650;margin:0 0 8px}
 .public-site .ps-kicker{font-size:12px;letter-spacing:.12em;font-weight:700;color:var(--ps-accent)}

@@ -8,6 +8,7 @@
     "build:rate-wasm": "node scripts/build-rate-wasm.mjs",
     "dev": "vite dev",
     "db:migrate": "node scripts/migrate-db.mjs",
+    "prebuild": "node scripts/generate-sitemap.mjs",
     "build": "vite build",
     "build:cloudflare": "node scripts/build-cloudflare.mjs",
     "deploy:production": "npm run build:cloudflare && npx --no-install wrangler deploy --config wrangler.production.jsonc",

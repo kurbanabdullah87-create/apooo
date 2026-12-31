@@ -1,23 +1,42 @@
 # Yevmiyelerim SEO kurulumu
 
-- Ana adres: https://workorapp.com/
-- Sitemap: https://workorapp.com/sitemap.xml
-- Robots: https://workorapp.com/robots.txt
-- www adresi ana adrese kalıcı yönlendirilir.
-- Uygulama adı Yevmiyelerim olarak korunur. Arama başlıkları işlevlerini belirtir.
-- Google etiketi index.html içindedir. `VITE_GOOGLE_SITE_VERIFICATION` ile değiştirilebilir.
-- Bing etiketi için `VITE_BING_SITE_VERIFICATION` tanımlayın. Kod verilmezse yer tutucu yayımlanmaz.
-- Mevcut Google kodunun bu mülke ait olduğunu Search Console'da doğrulayın.
+- Ana adres https://workorapp.com/
+- Sitemap https://workorapp.com/sitemap.xml
+- Robots https://workorapp.com/robots.txt
+- www adresi kalıcı olarak ana adrese yönlenir.
+- Marka Yevmiyelerim olarak korunur. Sıralama garanti edilmez, tarama günler veya haftalar sürebilir.
+
+## Sorgu ve sayfa
+| Sorgu | Sayfa |
+| --- | --- |
+| Yevmiyelerim | / |
+| Usta yevmiye programı | /yevmiye-programi/ |
+| Çırak ödeme takibi | /cirak-odeme-takibi/ |
+| Esnaf cari takip uygulaması | /cari-takip/ |
+| Avans ve maaş takibi | /avans-maas-takibi/ |
+| İnşaat yevmiye hesaplama | /yevmiye-hesaplama/ |
+| Usta işçi puantaj uygulaması | /rehber/puantaj-tutma/ |
+| Gider ve kasa takip programı | /rehber/gider-ve-kasa/ |
+
+## Teknik kurulum
+- Vite eklentisi açık sayfaları statik HTML olarak üretir; özel uygulama rotaları indekslenmez.
+- Sitemap üretimi scripts/generate-sitemap.mjs ve scripts/public-site-plugin.ts içindedir.
+- Google doğrulama etiketi index.html içindedir; VITE_GOOGLE_SITE_VERIFICATION ile güncellenebilir.
+- Bing etiketi VITE_BING_SITE_VERIFICATION ile verilir; boşsa yayımlanmaz.
+- IndexNow anahtarı b27190a9cc8e6eb785312ef06ecacd23, doğrulama dosyası aynı adlı public/ dosyasıdır.
+- Yayından sonra node scripts/indexnow.mjs public/sitemap.xml --submit komutu Bing ve katılımcılara bildirir.
+- Bildirim indekslenme garantisi vermez.
 
 ## Manuel adımlar
-1. Yayından sonra sitemap ve robots adreslerini açıp içeriklerini kontrol edin.
-2. https://search.google.com/search-console adresinde alan adı mülkü ekleyip DNS TXT ile doğrulayın.
-3. URL öneki kullanıyorsanız HTML etiketinin content değerini Google değişkenine yazıp yeniden yayımlayın ve Doğrula'ya basın.
-4. Site haritaları bölümünde `sitemap.xml` gönderin.
-5. URL denetimi ile ana sayfa, gizlilik ve rehber için dizine ekleme isteyin.
-6. https://www.bing.com/webmasters adresinde Google'dan içe aktarın veya Bing kodunu tanımlayıp doğrulayın.
-7. Bing'e sitemap adresini gönderin; ana sayfayı URL Gönder ile ekleyin.
-8. GitHub README ve gerçek sosyal profillerden bağlantı verin.
-9. Birkaç gün sonra `site:workorapp.com` aramasını ve dizin raporlarını kontrol edin.
-
-Tarama ve sıralama süresi garanti edilemez.
+1. Yayından sonra sitemap.xml ve robots.txt adreslerini açıp kontrol edin.
+2. https://search.google.com/search-console adresinde alan adı mülkünü DNS TXT ile doğrulayın.
+3. URL öneki kullanıyorsanız HTML etiketi içeriğini Google değişkenine girip yeniden yayımlayın ve Doğrula'ya basın.
+4. Site haritaları bölümünde sitemap.xml gönderin.
+5. URL denetimi ile ana sayfa ve içerik sayfaları için dizine ekleme isteyin.
+6. https://www.bing.com/webmasters adresinde Google Search Console'dan içe aktarın.
+7. Bing'de sitemap gönderin, URL Gönder ile ana sayfayı ekleyin.
+8. IndexNow komutunu yayından sonra çalıştırın.
+9. Gerçek mağaza, GitHub ve sosyal profillerinizden doğal bağlantılar paylaşın. Ücretli spam bağlantı kullanmayın.
+10. Uygun topluluklarda yararlı örnekler paylaşın. İşletme profiliniz varsa web adresini ekleyin.
+11. İlk iki hafta Sayfalar, Performans ve Core Web Vitals raporlarını izleyin.
+12. Marka aramasını ve site:workorapp.com sonucunu kontrol edin; hatalı URL'leri inceleyin.

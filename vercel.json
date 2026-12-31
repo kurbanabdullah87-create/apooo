@@ -5,6 +5,8 @@
     { "source": "/:path*", "has": [{ "type": "host", "value": "www.workorapp.com" }], "destination": "https://workorapp.com/:path*", "statusCode": 301 },
     { "source": "/gizlilik-politikasi", "destination": "/gizlilik", "statusCode": 301 },
     { "source": "/kullanim-kosullari", "destination": "/kullanim-sartlari", "statusCode": 301 },
+    { "source": "/kosullar", "destination": "/kullanim-sartlari", "statusCode": 301 },
+    { "source": "/blog", "destination": "/rehber/", "statusCode": 301 },
     { "source": "/hesap-silme", "destination": "/hesap-sil", "statusCode": 301 }
   ],
   "rewrites": [

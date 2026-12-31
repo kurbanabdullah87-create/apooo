@@ -1,5 +1,8 @@
 import { LEGAL_DOCUMENTS, LEGAL_VERSION } from "./legal-documents";
 import { SITE_DESCRIPTION } from "./site-seo";
+import { editorialExtras, editorialPages, extraQuestions, homeSections, type EditorialPage } from "./seo-editorial";
+import { guideNotes } from "./seo-metadata";
+import { aboutSections, supportSections, guideIndexSections, termsGuide } from "./seo-support-content";
 const SUPPORT_EMAIL = "abdullahkurban670@gmail.com";
 
 export const publicGuides = [
@@ -76,6 +79,7 @@ export const publicGuides = [
 ] as const;
 
 export const publicQuestions = [
+  ...extraQuestions,
   { q: "Yevmiyelerim ne işe yarar?", a: "İş, müşteri, cari hesap, tahsilat, gider ve günlük ücret kayıtlarını düzenlemeye yardımcı olur." },
   { q: "Kasa banka hesabıma bağlanır mı?", a: "Hayır. Kasa, uygulama içinde kaydedilen para giriş ve çıkışlarını gösterir. Banka parolası veya hesap dökümü istemez." },
   { q: "Ekip üyeleri bütün kayıtları görebilir mi?", a: "Erişim, verilen ekip rolüne ve kayıt yetkilerine bağlıdır. Ekip üyelerine yalnızca işleri için gereken erişimi verin." },
@@ -89,7 +93,7 @@ function escapeHtml(value: string): string {
 }
 
 function siteNav(): string {
-  return `<header class="ps-header"><a class="ps-brand" href="/"><img src="/brand-mark-v3.webp" width="36" height="36" alt="" decoding="async"> Yevmiyelerim</a><nav aria-label="Ana menü"><a href="/yevmiye-hesaplama/">Yevmiye hesapla</a><a href="/blog/">Yazılar</a><a href="/rehber/">Rehber</a><a href="/sss/">Sık sorulanlar</a><a href="/hakkimizda/">Hakkımızda</a><a class="ps-login" href="/auth">Giriş yap</a></nav></header>`;
+  return `<header class="ps-header"><a class="ps-brand" href="/"><img src="/brand-mark-v3.webp" width="36" height="36" alt="" decoding="async"> Yevmiyelerim</a><nav aria-label="Ana menü"><a href="/ozellikler/">Özellikler</a><a href="/yevmiye-hesaplama/">Yevmiye hesapla</a><a href="/rehber/">Rehber</a><a href="/sss/">Sık sorulanlar</a><a href="/hakkimizda/">Hakkımızda</a><a class="ps-login" href="/auth">Giriş yap</a></nav></header>`;
 }
 
 function guideLinks(): string {
@@ -97,8 +101,18 @@ function guideLinks(): string {
 }
 
 function siteFrame(body: string): string {
-  if (body.includes('class="ps-hero"')) body += `<section class="ps-section ps-article"><h2>İlk kaydınızı nasıl oluşturursunuz?</h2><p>Önce müşteriyi cari hesabınıza ekleyin, ardından işi bu müşteriyle ilişkilendirin. Çalışanların günlerini yevmiye ekranına girin. Tahsilat geldiğinde tutarı ve tarihi kaydedin; kalan bakiyeyi cari ekstrede kontrol edin.</p><h2>Kasa ile cari arasındaki fark</h2><p>Cari hesap müşterinin borç ve alacağını izler. Kasa ise kaydettiğiniz para giriş ve çıkışlarını gösterir. Örneğin kısmi tahsilat hem müşterinin kalan borcunu azaltır hem de kasaya giriş olarak görünür.</p><p><a href="/blog/">Tüm kullanım yazılarını okuyun</a> · <a href="https://wa.me/905540246132">WhatsApp destek</a></p></section>`;
-  return `<div class="public-site">${siteNav()}<main id="main-content">${body}</main><footer class="ps-footer"><span>Yevmiyelerim · Saha ve ücret takibi</span><a href="/rehber/">Kullanım rehberi</a><a href="/sss/">Sık sorulanlar</a><a href="/gizlilik">Gizlilik</a><a href="/kullanim-sartlari">Kullanım koşulları</a><a href="/hesap-sil">Hesap silme</a><a href="https://wa.me/905540246132">WhatsApp destek</a></footer></div>`;
+  if (body.includes("<h1>Yevmiyelerim rehberleri</h1>")) body += `<section class="ps-section ps-article"><h2>Hangi rehberi seçmeliyim?</h2>${guideIndexSections.map(({ heading, text, link, label }) => `<section><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p><p><a href="${link}">${escapeHtml(label)}</a></p></section>`).join("")}</section>`;
+  const extra = body.includes("<h1>İletişim</h1>") ? supportSections : body.includes("<h1>Yevmiyelerim hakkında</h1>") ? aboutSections : [];
+  if (extra.length) body += `<section class="ps-section ps-article">${extra.map(({ heading, text }) => `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(text)}</p></section>`).join("")}<p><a href="/gizlilik">Gizlilik</a> · <a href="/hesap-sil">Hesap silme</a> · <a href="/iletisim/">İletişim</a></p></section>`;
+  body = body.replace(/<h1>(?!Yevmiyelerim)/, "<h1>Yevmiyelerim · ");
+  if (body.includes('class="ps-hero"')) body += `<section class="ps-section ps-article">${homeSections.map(({ heading, text }) => `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(text)}</p></section>`).join("")}<p><a href="/ozellikler/">Tüm özellikleri inceleyin</a> · <a href="/cirak-odeme-takibi/">Çırak ödeme takibi</a> · <a href="/cari-takip/">Cari hesap rehberi</a></p><h2>Merak edilenler</h2>${publicQuestions.slice(0, 8).map(({ q, a }) => `<section><h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p></section>`).join("")}<p><a href="/sss/">Tüm soruları görün</a> · <a href="/auth">Hesabınıza giriş yapın</a></p><h2>Android uygulaması</h2><p>Yevmiyelerim’in Android sürümü saha kayıtlarını telefondan takip etmek için tasarlanmıştır. Kullanım adımları için <a href="/rehber/">rehberleri</a> inceleyin.</p></section>`;
+  if (body.includes('class="ps-hero"')) body += `<section class="ps-section ps-article"><h2>İlk kaydınızı nasıl oluşturursunuz?</h2><p>Önce müşteriyi cari hesabınıza ekleyin, ardından işi bu müşteriyle ilişkilendirin. Çalışanların günlerini yevmiye ekranına girin. Tahsilat geldiğinde tutarı ve tarihi kaydedin; kalan bakiyeyi cari ekstrede kontrol edin.</p><h2>Kasa ile cari arasındaki fark</h2><p>Cari hesap müşterinin borç ve alacağını izler. Kasa ise kaydettiğiniz para giriş ve çıkışlarını gösterir. Örneğin kısmi tahsilat hem müşterinin kalan borcunu azaltır hem de kasaya giriş olarak görünür.</p><p><a href="/rehber/">Tüm kullanım yazılarını okuyun</a> · <a href="https://wa.me/905540246132">WhatsApp destek</a></p></section>`;
+return `<div class="public-site">${siteNav()}<main id="main-content">${body}</main><footer class="ps-footer"><a href="/ozellikler/">Özellikler</a><a href="/yevmiye-programi/">Yevmiye programı</a><a href="/cirak-odeme-takibi/">Çırak ödemeleri</a><a href="/cari-takip/">Cari takip</a><a href="/avans-maas-takibi/">Avans ve maaş</a><a href="/hakkimizda/">Hakkımızda</a><a href="/iletisim/">İletişim</a><span>Yevmiyelerim · Saha ve ücret takibi</span><a href="/rehber/">Kullanım rehberi</a><a href="/sss/">Sık sorulanlar</a><a href="/gizlilik">Gizlilik</a><a href="/kullanim-sartlari">Kullanım koşulları</a><a href="/hesap-sil">Hesap silme</a><a href="https://wa.me/905540246132">WhatsApp destek</a></footer></div>`;
+}
+
+export function renderEditorialPage(page: EditorialPage): string {
+  const sections = [...page.sections, ...(editorialExtras[page.path] ?? [])];
+  return siteFrame(`<article class="ps-section ps-article"><nav aria-label="İçerik yolu"><a href="/">Ana sayfa</a> / ${escapeHtml(page.heading)}</nav><h1>${escapeHtml(page.heading)}</h1><p class="ps-lead">${escapeHtml(page.intro)}</p>${sections.map(({ heading, text }) => `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(text)}</p></section>`).join("")}<section><h2>İlgili konular</h2><ul>${editorialPages.filter((entry) => entry.path !== page.path).map((entry) => `<li><a href="${entry.path}">${escapeHtml(entry.heading)}</a></li>`).join("")}</ul><p><a href="/rehber/">Kullanım rehberleri</a> · <a href="/auth">Giriş yap</a></p></section></article>`);
 }
 
 export function renderPublicHome(): string {
@@ -110,8 +124,9 @@ export function renderGuideIndex(): string {
 }
 
 export function renderGuide(guide: (typeof publicGuides)[number]): string {
+  const note = guideNotes[guide.slug];
   const related = publicGuides.filter((entry) => entry.slug !== guide.slug).slice(0, 3);
-  return siteFrame(`<article class="ps-section ps-article"><p class="ps-kicker"><a href="/rehber/">REHBERLER</a></p><h1>${escapeHtml(guide.title)}</h1><p class="ps-lead">${escapeHtml(guide.description)}</p><p>Yayınlayan · Yevmiyelerim</p>${guide.sections.map((section) => `<section><h2>${escapeHtml(section.title)}</h2><p>${escapeHtml(section.text)}</p></section>`).join("")}<p><a href="/yevmiye-hesaplama/">Yevmiye hesaplama aracını kullanın</a></p><section><h2>İlgili rehberler</h2><ul>${related.map((entry) => `<li><a href="/rehber/${entry.slug}/">${escapeHtml(entry.title)}</a></li>`).join("")}</ul></section><p><a href="/rehber/">← Tüm rehberler</a></p></article>`);
+  return siteFrame(`<article class="ps-section ps-article"><p class="ps-kicker"><a href="/rehber/">REHBERLER</a></p><h1>${escapeHtml(guide.title)}</h1><p class="ps-lead">${escapeHtml(guide.description)}</p><p>Yayınlayan · Yevmiyelerim · Güncelleme <time datetime="2026-02-16">16 Şubat 2026</time></p>${guide.sections.map((section) => `<section><h2>${escapeHtml(section.title)}</h2><p>${escapeHtml(section.text)}</p></section>`).join("")}${note ? `<section><h2>${escapeHtml(note.heading)}</h2><p>${escapeHtml(note.text)}</p><p><a href="${note.link}">${escapeHtml(note.label)}</a></p></section>` : ""}<p><a href="/yevmiye-hesaplama/">Yevmiye hesaplama aracını kullanın</a></p><section><h2>İlgili rehberler</h2><ul>${related.map((entry) => `<li><a href="/rehber/${entry.slug}/">${escapeHtml(entry.title)}</a></li>`).join("")}</ul></section><p><a href="/rehber/">← Tüm rehberler</a></p></article>`);
 }
 
 export function renderWageCalculator(): string {
@@ -151,6 +166,7 @@ export function renderPublicLegal(key: "privacy" | "terms" | "deletion" | "conta
   if (key === "deletion") return siteFrame(`<article class="ps-section ps-article"><h1>Hesap ve veri silme</h1><p>Hesabınızı silmek için giriş yaptıktan sonra hesap silme ekranına gidin. İşlem kalıcıdır. Yasal saklama yükümlülükleri kapsamındaki kayıtlar tutulabilir.</p><p><a href="/hesap-sil?app=1">Hesap silme ekranını aç</a></p><h2>Giriş yapamıyorsanız</h2><p>Kayıtlı e-posta adresinizden <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}?subject=Hesap%20silme%20talebi">silme talebi gönderin</a>. Kimliğiniz doğrulandıktan sonra talebiniz işleme alınır.</p></article>`);
   if (key === "contact") return siteFrame(`<article class="ps-section ps-article"><h1>İletişim</h1><p>Hesap ve kullanım sorularınız için <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">e-posta gönderin</a> veya <a href="https://wa.me/905540246132">WhatsApp destek hattına yazın</a>. Şifrenizi paylaşmayın.</p></article>`);
   const doc = LEGAL_DOCUMENTS[key].tr;
+  const readingGuide = key === "terms" ? `<section><h2>Kullanım metnini okuma rehberi</h2><p>Aşağıdaki açıklamalar kullanım şartlarının ilgili bölümlerini anlamaya yardımcı olur.</p>${termsGuide.map(({ heading, text }) => `<section><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p></section>`).join("")}</section>` : "";
   const sections = doc.sections.map(([title, paragraphs]) => `<section><h2>${escapeHtml(title)}</h2>${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</section>`).join("");
-  return siteFrame(`<article class="ps-section ps-article"><h1>${escapeHtml(doc.title)}</h1><p>Sürüm ${escapeHtml(LEGAL_VERSION)}</p>${sections}<p><a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-sartlari">Kullanım koşulları</a> · <a href="/hesap-sil">Hesap silme</a></p></article>`);
+  return siteFrame(`<article class="ps-section ps-article"><h1>${escapeHtml(doc.title)}</h1><p>Sürüm ${escapeHtml(LEGAL_VERSION)}</p>${sections}${readingGuide}<p><a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-sartlari">Kullanım koşulları</a> · <a href="/hesap-sil">Hesap silme</a></p></article>`);
 }
