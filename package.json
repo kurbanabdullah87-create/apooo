@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite dev",
     "prebuild": "node scripts/migrate-db.mjs",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-seo.mjs",
     "preflight": "node scripts/play-preflight.mjs",
     "build:dev": "vite build --mode development",
     "android:sync": "node scripts/android-sync-native.mjs",

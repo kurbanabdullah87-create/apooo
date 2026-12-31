@@ -7,6 +7,10 @@
     { "source": "/hesap-silme", "destination": "/hesap-sil", "statusCode": 301 }
   ],
   "rewrites": [
+    { "source": "/", "destination": "/seo/home.html" },
+    { "source": "/ozellikler/:slug", "destination": "/seo/:slug.html" },
+    { "source": "/sitemap.xml", "destination": "/seo/sitemap.xml" },
+    { "source": "/robots.txt", "destination": "/seo/robots.txt" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

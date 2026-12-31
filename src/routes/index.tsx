@@ -1,14 +1,27 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
-import { APP_NAME } from "@/config/app";
+import { Capacitor } from "@capacitor/core";
+import { home, origin, renderLanding } from "@/seo/content.mjs";
 
-/** Open the installed PWA directly at the application entry instead of a marketing page. */
 export const Route = createFileRoute("/")({
   ssr: false,
   beforeLoad: async () => {
     const user = await getAuthenticatedUserWithin();
-    throw redirect({ to: user ? "/panel" : "/auth" });
+    if (user) throw redirect({ to: "/panel" });
+    if (Capacitor.isNativePlatform()) throw redirect({ to: "/auth" });
   },
-  head: () => ({ meta: [{ title: APP_NAME }] }),
-  component: () => null,
+  head: () => ({
+    meta: [
+      { title: home.title },
+      { name: "description", content: home.description },
+      { property: "og:title", content: home.title },
+      { property: "og:description", content: home.description },
+    ],
+    links: [{ rel: "canonical", href: origin + "/" }],
+  }),
+  component: Home,
 });
+
+function Home() {
+  return <div dangerouslySetInnerHTML={{ __html: renderLanding() }}/>;
+}
