@@ -1424,3 +1424,37 @@ body[data-route="panel"] .dashboard-studio {
   .dashboard-studio .overview-tile { transition: none; }
 }
 
+
+
+/* Finance workspace */
+.debt-workspace { min-width: 0; }
+.debt-workspace .debt-hero {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 1rem; padding: clamp(1rem, 2.5vw, 1.75rem);
+  border: 1px solid color-mix(in oklch, var(--primary) 24%, var(--border));
+  border-radius: 1.25rem;
+  background: linear-gradient(115deg, color-mix(in oklch, var(--primary) 9%, var(--card)), var(--card) 75%);
+}
+.debt-workspace .debt-eyebrow { color: var(--primary); font-size: .75rem; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .35rem; }
+.debt-workspace .debt-subtitle { color: var(--muted-foreground); margin-top: .35rem; font-size: .9375rem; }
+.debt-workspace .debt-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.debt-workspace .debt-summary {
+  --debt-accent: var(--primary); min-width: 0; padding: 1.25rem;
+  border: 1px solid color-mix(in oklch, var(--debt-accent) 25%, var(--border));
+  border-radius: 1.15rem;
+  background: linear-gradient(135deg, color-mix(in oklch, var(--debt-accent) 9%, var(--card)), var(--card) 75%);
+  box-shadow: 0 8px 24px -18px rgb(0 0 0 / .5);
+}
+.debt-workspace .debt-payable { --debt-accent: var(--destructive); }
+.debt-workspace .debt-summary-label { display: flex; align-items: center; gap: .75rem; font-size: .9375rem; font-weight: 600; color: var(--foreground); }
+.debt-workspace .debt-summary-label span { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: none; border-radius: .8rem; color: var(--debt-accent); background: color-mix(in oklch, var(--debt-accent) 13%, var(--card)); }
+.debt-workspace .debt-summary > p { margin-top: .8rem; color: var(--foreground); font-size: clamp(1.35rem, 3vw, 2rem); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.2; }
+.debt-workspace .debt-summary > small { display: block; margin-top: .35rem; color: var(--muted-foreground); font-size: .8125rem; }
+.debt-workspace .debt-score { border-color: color-mix(in oklch, var(--primary) 18%, var(--border)); }
+.admin-usage-overview .usage-stat { min-width: 0; padding: 1rem; border-radius: 1rem; border: 1px solid var(--border); background: color-mix(in oklch, var(--primary) 5%, var(--card)); }
+.admin-usage-overview .usage-chart { display: flex; align-items: end; gap: 3px; height: 6rem; }
+.admin-usage-overview .usage-chart > span { flex: 1; min-width: 0; border-radius: 4px 4px 0 0; background: var(--primary); }
+@media (max-width: 600px) {
+  .debt-workspace .debt-summary-grid { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+  .debt-workspace .debt-summary { padding: 1rem; }
+}
