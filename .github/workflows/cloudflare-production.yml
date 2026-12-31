@@ -31,8 +31,10 @@ jobs:
           VITE_TURNSTILE_SITE_KEY: ${{ secrets.VITE_TURNSTILE_SITE_KEY }}
           VITE_SUPPORT_EMAIL: ${{ vars.VITE_SUPPORT_EMAIL }}
           VITE_SUPPORT_WHATSAPP: ${{ vars.VITE_SUPPORT_WHATSAPP }}
-      - uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: 8893a895d411d80e68017da6dc813920
-          command: deploy --config wrangler.production.jsonc
+      - name: Publish Worker version
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 8893a895d411d80e68017da6dc813920
+        run: |
+          npx --yes wrangler@4 versions upload --config wrangler.versions.jsonc --keep-vars --tag "$GITHUB_SHA"
+          npx --yes wrangler@4 versions deploy --name yevmiyelerim --version-tag "$GITHUB_SHA@100%" --yes
