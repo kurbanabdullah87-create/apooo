@@ -1,22 +1,24 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthenticatedUserWithin } from "@/lib/auth-bounded";
+import { workspaceRolesQuery } from "@/lib/workspace-roles";
 
 /** Workspace ownership comes from the protected profile row. */
 const allFeaturesEnabled = (_feature: string): boolean => Boolean(true);
 export function moduleIsEnabled(moduleAccess: Record<string, boolean>, module: string, isAdmin = false): boolean {
   return isAdmin || moduleAccess[module] !== false;
 }
-function loadAccessSnapshot(userId: string, signal: AbortSignal) {
+function loadAccessSnapshot(userId: string, signal: AbortSignal, roles: Promise<{ data: { role: string }[] | null; error: { message: string } | null }>) {
   return Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).abortSignal(signal).maybeSingle(),
     supabase.rpc("get_current_access").abortSignal(signal),
     supabase.rpc("get_current_module_access").abortSignal(signal),
-    supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "cirak").limit(1).abortSignal(signal),
+    roles,
   ]);
 }
 export function useMe() {
+  const queryClient = useQueryClient();
   const result = useQuery({
     queryKey: ["me"],
     networkMode: "always",
@@ -49,7 +51,7 @@ export function useMe() {
       let snapshot: { timedOut: true } | { timedOut: false; results: Awaited<ReturnType<typeof loadAccessSnapshot>> };
       try {
         snapshot = await Promise.race([
-          loadAccessSnapshot(user.id, requestController.signal).then((results) => ({ timedOut: false as const, results })),
+          loadAccessSnapshot(user.id, requestController.signal, queryClient.fetchQuery(workspaceRolesQuery(user.id))).then((results) => ({ timedOut: false as const, results })),
           new Promise<{ timedOut: true }>((resolve) => {
             timeout = setTimeout(() => {
               resolve({ timedOut: true });
@@ -85,8 +87,9 @@ export function useMe() {
         : moduleAccessData as Record<string, boolean>;
       // Ownership and subscription are different things: a free account that
       // owns its workspace can use core operations, while paid modules remain gated.
-      const isWorkspaceOwner = profile?.team_id === user.id && !roleError && !apprenticeRoles?.length;
-      const isTeamMember = Boolean(apprenticeRoles?.length || (profile?.team_id && profile.team_id !== user.id));
+      const hasApprenticeRole = Boolean(apprenticeRoles?.some((row) => row.role === "cirak"));
+      const isWorkspaceOwner = profile?.team_id === user.id && !roleError && !hasApprenticeRole;
+      const isTeamMember = Boolean(hasApprenticeRole || (profile?.team_id && profile.team_id !== user.id));
       return {
         id: user.id,
         email: user.email ?? "",

@@ -52,7 +52,11 @@ describe("internal navigation", () => {
     const hardNavigation = /<a\b[^>]*\bhref\s*=\s*(?:["']\/(?!\/)|\{\s*(?:["']\/(?!\/)|(?:item|n)\.to\b))|location\.(?:assign|replace)\(\s*["']\/(?!\/)|location\.href\s*=\s*["']\/(?!\/)|window\.open\(\s*["']\/(?!\/)/g;
     const violations = sourceFiles(sourceRoot).flatMap((path) => {
       const content = readFileSync(path, "utf8");
-      return [...content.matchAll(hardNavigation)].map((match) => {
+      return [...content.matchAll(hardNavigation)].filter((match) => {
+        // These guides are separate server-rendered documents, not app routes.
+        if (relative(sourceRoot, path).split(sep).join("/") !== "routes/index.tsx") return true;
+        return !/^(?:yevmiye-programi|cari-takip|cirak-odeme-takibi|yevmiye-hesaplama)\//.test(content.slice(match.index + match[0].length));
+      }).map((match) => {
         const line = content.slice(0, match.index).split("\n").length;
         return `${relative(sourceRoot, path)}:${line}`;
       });

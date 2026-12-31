@@ -8,38 +8,29 @@ import { recordAuthBounce } from "@/lib/auth-bounce";
 import { AppShell } from "@/components/app/AppShell";
 import { BusinessProfileProvider } from "@/lib/work-profiles";
 import { useMe } from "@/hooks/use-me";
+import { workspaceRolesQuery } from "@/lib/workspace-roles";
 
 export const Route = createFileRoute("/_authenticated")({
   head: () => ({ meta: [{ name: "robots", content: "noindex,nofollow" }] }),
   pendingMs: 1000,
   pendingMinMs: 0,
   ssr: false,
-  beforeLoad: async ({ location }) => {
+  beforeLoad: async ({ location, context }) => {
     const user = await getAuthenticatedUserWithin();
     if (!user) {
       recordAuthBounce();
       throw redirect({ to: "/auth" });
     }
     if (location.pathname !== "/odemelerim") {
-      const isUsta = await workspaceOwner(user.id);
+      const { data, error } = await context.queryClient.fetchQuery(workspaceRolesQuery(user.id))
+        .catch(() => ({ data: null, error: { message: "Rol doğrulanamadı." } }));
+      const isUsta = error ? null : Boolean(data?.some((row) => row.role === "usta") && !data.some((row) => row.role === "cirak"));
       if (isUsta === false) throw redirect({ to: "/odemelerim" });
     }
     return { legalUser: user };
   },
   component: AuthenticatedApp,
 });
-
-let ownerCheck: { id: string; until: number; result: Promise<boolean | null> } | undefined;
-function workspaceOwner(id: string): Promise<boolean | null> {
-  if (ownerCheck?.id === id && ownerCheck.until > Date.now()) return ownerCheck.result;
-  const result = Promise.all([
-    supabase.rpc("is_team_usta"),
-    supabase.from("user_roles").select("role").eq("user_id", id).eq("role", "cirak").limit(1),
-  ]).then(([owner, roles]) => owner.error || roles.error ? null : owner.data === true && !roles.data?.length).catch(() => null);
-  ownerCheck = { id, until: Date.now() + 60_000, result };
-  void result.then((value) => { if (value === null && ownerCheck?.result === result) ownerCheck = undefined; });
-  return result;
-}
 
 function AuthenticatedApp() {
   const { legalUser } = Route.useRouteContext();

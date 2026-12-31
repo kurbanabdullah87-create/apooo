@@ -13,6 +13,7 @@ export async function mockLocalSession(page: Page) {
   await page.addInitScript(({ storageKey, user, jwt, exp }) => {
     localStorage.setItem(storageKey, JSON.stringify({ access_token: jwt, refresh_token: "test", token_type: "bearer", expires_at: exp, expires_in: 3600, user }));
     localStorage.setItem("saha-guide-seen", "1");
+    localStorage.setItem(`saha-workspace-tour-v1:${user.id}`, "done");
   }, { storageKey, user, jwt, exp });
   await page.route("**/*", async (route) => {
     const request = route.request();
@@ -36,7 +37,8 @@ export async function mockLocalSession(page: Page) {
       const table = target.pathname.split("/").pop();
       const profile = { id, team_id: id, username: "Test", display_name: "Test", is_pro: false };
       const business = { id, team_id: id, name: "Test", currency: "TRY", is_default: true, is_archived: false };
-      const rows = table === "profiles" ? [profile] : table === "business_profiles" ? [business] : [];
+      const rows = table === "profiles" ? [profile] : table === "business_profiles" ? [business]
+        : table === "user_roles" && !target.searchParams.has("role") ? [{ role: "usta" }] : [];
       const single = request.headers()["accept"]?.includes("vnd.pgrst.object");
       return route.fulfill({ json: single ? rows[0] ?? null : rows, headers });
     }
