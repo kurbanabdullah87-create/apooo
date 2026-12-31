@@ -13,7 +13,7 @@ export async function handleAssistant(request: Request, mode: "session" | "api")
   if ((mode == "session" || request.headers.has("origin")) && !isAllowedOrigin(request)) return reply(request, { error: "origin_not_allowed" }, 403);
   if (request.method === "OPTIONS") return edgePreflight(request);
   if (request.method !== "POST") return reply(request, { error: "method_not_allowed" }, 405);
-  if (isBodyTooLarge(request)) return reply(request, { error: "request_too_large" }, 413);
+  if (request.headers.has("content-length") && isBodyTooLarge(request)) return reply(request, { error: "request_too_large" }, 413);
   const authorization = request.headers.get("Authorization") ?? "";
   const jwt = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   const url = Deno.env.get("SUPABASE_URL");
