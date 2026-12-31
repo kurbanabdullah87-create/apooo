@@ -27,6 +27,7 @@ const createAppRouter = () => {
     defaultViewTransition: false,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 60_000,
+    defaultStaleTime: 60_000,
     defaultPendingMs: 1000,
     defaultPendingMinMs: 0,
     defaultPendingComponent: AppLoadingState,

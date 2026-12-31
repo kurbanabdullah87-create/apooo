@@ -172,6 +172,19 @@ export function AppShell() {
   const { t } = useLanguage();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const me = useMe();
+  useEffect(() => {
+    if (!me.data?.isUsta || !navigator.onLine) return;
+    const targets = ["/panel", "/isler", "/cari", "/yevmiye"] as const;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const warm = async (index: number) => {
+      if (cancelled || index >= targets.length) return;
+      try { await router.preloadRoute({ to: targets[index] }); } catch { /* Navigation can retry. */ }
+      if (!cancelled) timer = setTimeout(() => void warm(index + 1), 400);
+    };
+    timer = setTimeout(() => void warm(0), 1500);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [router, me.data?.isUsta]);
   const appBranding = useAppBranding();
   const appLogo = appBranding.data || defaultBrandMark;
   const businessProfile = useBusinessProfile();

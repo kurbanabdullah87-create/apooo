@@ -22,7 +22,12 @@ export const Route = createFileRoute("/_authenticated")({
       throw redirect({ to: "/auth" });
     }
     if (location.pathname !== "/odemelerim") {
-      const { data, error } = await context.queryClient.fetchQuery(workspaceRolesQuery(user.id))
+      const rolesQuery = workspaceRolesQuery(user.id);
+      const cachedRoles = context.queryClient.getQueryData(rolesQuery.queryKey);
+      const roles = cachedRoles && !cachedRoles.error
+        ? context.queryClient.ensureQueryData({ ...rolesQuery, revalidateIfStale: true })
+        : context.queryClient.fetchQuery(rolesQuery);
+      const { data, error } = await roles
         .catch(() => ({ data: null, error: { message: "Rol doğrulanamadı." } }));
       const isUsta = error ? null : Boolean(data?.some((row) => row.role === "usta") && !data.some((row) => row.role === "cirak"));
       if (isUsta === false) throw redirect({ to: "/odemelerim" });
