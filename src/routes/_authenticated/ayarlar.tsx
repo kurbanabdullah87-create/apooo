@@ -9,6 +9,8 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save, UserPlus, LogOut, Fingerprint, LockKeyhole, Award, Link2, Loader2, Plus, X, ShieldCheck, ArchiveRestore, Star, Trash2, Activity, RefreshCw, Gift, Search, UsersRound, BadgePercent, ArrowUpRight, CircleDollarSign, UserRoundCog, Copy, SlidersHorizontal, ImagePlus, Palette } from "lucide-react";
 import { toast } from "sonner";
+import { askNotifyPermission } from "@/lib/reminders";
+import { previewReminderAlarm, stopReminderAlarm } from "@/lib/reminder-alarm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -110,6 +112,14 @@ function Settings() {
   const [appMode, setAppMode] = useState(() => { try { const stored = localStorage.getItem("app_theme"); return stored === "emerald" || stored === "soft-light" || stored === "obsidian" ? stored : "obsidian"; } catch { return "obsidian"; } });
   const [animationMode, setAnimationMode] = useState<MotionMode>(() => getMotion());
   const [remindersEnabled, setRemindersEnabled] = useState(() => { try { return localStorage.getItem("saha-reminders-enabled") !== "false"; } catch { return false; } });
+  async function updateReminders(enabled: boolean) {
+    try {
+      if (enabled && await askNotifyPermission() !== "granted") { toast.error("Bildirim iznini cihaz ayarlarından açın."); return; }
+      localStorage.setItem("saha-reminders-enabled", String(enabled));
+      setRemindersEnabled(enabled);
+      window.dispatchEvent(new Event("saha-reminder-settings"));
+    } catch { toast.error("Bildirim tercihi bu cihazda kaydedilemedi."); }
+  }
 
   const settingsRecord = settings.data?.find((row) => row.payload.key !== "navigation-preferences");
   useEffect(() => {
@@ -178,7 +188,18 @@ function Settings() {
       <section className="space-y-2 rounded-2xl border bg-card p-4"><h2 className="font-semibold">Özelliklere erişim</h2><p className="text-sm text-muted-foreground">Bu çalışma alanındaki özellikler hesabınızın ve yöneticinizin erişim izinlerine göre kullanılabilir.</p></section>
       <div id="kisisel-veriler" className="scroll-mt-28"/>
       <section className="space-y-3 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Kişisel verilerim</h2><p className="text-sm text-muted-foreground">Uygulama kayıtlarınız ve hesabınızın erişebildiği cari/finans verileri RLS korumasıyla okunup bu cihaza indirilir.</p></div><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "json")}>JSON indir</Button><Button type="button" variant="outline" disabled={allWorkData.isLoading || allWorkData.isError || customers.isLoading || customers.isError || txs.isLoading || txs.isError || expenses.isLoading || expenses.isError || templates.isLoading || templates.isError || settings.isLoading || settings.isError} onClick={() => void exportPersonalData({ account: { id: me.data?.id, email: me.data?.email, profile: me.data?.profile }, exportedAt: new Date().toISOString(), workRecords: allWorkData.data ?? [], customers: customers.data ?? [], transactions: txs.data ?? [], expenses: expenses.data ?? [], settings: settings.data ?? [], messageTemplates: templates.data ?? [] }, "pdf")}>PDF indir</Button><Link to="/hesap-sil" className="inline-flex min-h-10 items-center rounded-xl border border-destructive/40 px-4 text-sm font-medium text-destructive hover:bg-destructive/10">Hesabımı ve verilerimi sil</Link></div>{(allWorkData.isError || customers.isError || txs.isError || expenses.isError || templates.isError || settings.isError) && <p role="alert" className="text-xs text-destructive">Bazı kayıtlar yüklenemedi; veri bütünlüğü için dışa aktarma kapatıldı.</p>}</section>
-      <section className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Randevu ve taksit bildirimleri</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Yalnızca kendi oluşturduğunuz vade/randevu hatırlatmalarıdır; reklam gönderilmez. Kapalıyken sistem bildirimi gösterilmez.</p></div><input aria-label="Randevu ve taksit bildirimlerini aç" type="checkbox" checked={remindersEnabled} onChange={(event) => { const enabled = event.target.checked; setRemindersEnabled(enabled); try { localStorage.setItem("saha-reminders-enabled", String(enabled)); } catch { toast.error("Bildirim tercihi bu cihazda kaydedilemedi."); } }} /></section>
+      <section className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-4"><div><h2 className="font-semibold">Randevu ve taksit bildirimleri</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Yalnızca kendi oluşturduğunuz vade/randevu hatırlatmalarıdır; reklam gönderilmez. Kapalıyken sistem bildirimi gösterilmez.</p></div><input aria-label="Randevu ve taksit bildirimlerini aç" type="checkbox" checked={remindersEnabled} onChange={(event) => void updateReminders(event.target.checked)} /></section>
+      <section className="space-y-3 rounded-2xl border bg-card p-4">
+        <h2 className="font-semibold">Randevu alarmı</h2>
+        <p className="text-xs text-muted-foreground">Randevu saatinde yaklaşık 12 saniyelik ses ve desteklenen cihazlarda titreşim kullanılır. Cihazın bildirim ve ses ayarları geçerlidir.</p>
+        <Button type="button" variant="outline" onClick={async () => {
+          try {
+            if (await askNotifyPermission() !== "granted") { toast.error("Bildirim iznini cihaz ayarlarından açın."); return; }
+            await previewReminderAlarm();
+            toast("Alarm önizlemesi", { action: { label: "Sesi durdur", onClick: stopReminderAlarm }, duration: 14000 });
+          } catch { toast.error("Alarm başlatılamadı. Ses ve bildirim ayarlarını kontrol edin."); }
+        }}>Bildirim iznini aç ve alarmı dene</Button>
+      </section>
       <div id="gizlilik-tercihleri" className="scroll-mt-28"><LegalPreferencesPanel/></div>
       <InstallButton />
       {me.data?.isUsta && (

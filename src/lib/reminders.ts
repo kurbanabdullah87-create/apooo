@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { nativeAlarms, nativeAlarmPermission, requestNativeAlarm, syncNativeAlarms, unlockReminderAudio, playReminderAlarm, stopReminderAlarm } from "@/lib/reminder-alarm";
 import { supabase } from "@/integrations/supabase/client";
 import type { Payload } from "@/lib/work";
 import { useBusinessProfile } from "@/lib/work-profile-context";
@@ -14,6 +15,9 @@ const shiftDate = (day: string, amount: number) => {
   return date.toLocaleDateString("sv-SE");
 };
 const MAX_REMINDER_NOTIFICATIONS_PER_TICK = 12;
+function remindersEnabled() {
+  try { return localStorage.getItem("saha-reminders-enabled") !== "false"; } catch { return false; }
+}
 
 export const REMIND_OPTIONS = [
   { value: "0", label: "Tam zamanında" },
@@ -25,11 +29,24 @@ export const REMIND_OPTIONS = [
 
 export const apptStart = (p: Payload) => Date.parse(`${p.date}T${p.time || "09:00"}:00`);
 
-export const notifySupported = () => typeof window !== "undefined" && "Notification" in window;
+export const notifySupported = () => typeof window !== "undefined" && (nativeAlarms() || "Notification" in window);
+
+export async function reminderPermission(): Promise<NotificationPermission> {
+  if (nativeAlarms()) return (await nativeAlarmPermission()).granted ? "granted" : "default";
+  return notifySupported() ? Notification.permission : "denied";
+}
 
 export async function askNotifyPermission() {
   if (!notifySupported()) return "denied" as const;
-  return Notification.requestPermission();
+  if (nativeAlarms()) {
+    const granted = (await requestNativeAlarm()).granted;
+    if (granted) window.dispatchEvent(new Event("saha-reminder-permission"));
+    return granted ? "granted" as const : "denied" as const;
+  }
+  await unlockReminderAudio();
+  const permission = await Notification.requestPermission();
+  if (permission === "granted") window.dispatchEvent(new Event("saha-reminder-permission"));
+  return permission;
 }
 
 /** Telefonu titret: uzun-kısa-uzun deseni */
@@ -93,12 +110,31 @@ const mark = (k: string) => { try { localStorage.setItem(k, "1"); } catch { /* y
 
 /** Uygulama açıkken (veya arka plandayken) 30 sn'de bir randevuları kontrol eder. */
 export function useAppointmentReminders(enabled: boolean, onOpen: () => void) {
+  const qc = useQueryClient();
+  const [allowed, setAllowed] = useState(remindersEnabled);
+  const [permissionVersion, setPermissionVersion] = useState(0);
+  useEffect(() => {
+    const update = () => setAllowed(remindersEnabled());
+    window.addEventListener("saha-reminder-settings", update);
+    const permission = () => setPermissionVersion((value) => value + 1);
+    window.addEventListener("saha-reminder-permission", permission);
+    const refresh = () => { void qc.invalidateQueries({ queryKey: ["reminder-appointments"] }); };
+    window.addEventListener("saha-synced", refresh);
+    return () => { window.removeEventListener("saha-reminder-settings", update); window.removeEventListener("saha-reminder-permission", permission); window.removeEventListener("saha-synced", refresh); };
+  }, [qc]);
+  useEffect(() => {
+    if (!allowed || nativeAlarms()) return;
+    const unlock = () => { void unlockReminderAudio(); };
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
+  }, [allowed]);
   const profile = useBusinessProfile();
   const today = todayISO();
-  const tomorrow = shiftDate(today, 1);
+  const tomorrow = shiftDate(today, nativeAlarms() ? 30 : 1);
   const recs = useQuery({
     queryKey: ["reminder-appointments", profile.activeProfileId, today],
-    enabled: enabled && !profile.loading && (!profile.isUsta || Boolean(profile.activeProfileId)),
+    enabled: enabled && allowed && !profile.loading && (!profile.isUsta || Boolean(profile.activeProfileId)),
     staleTime: 30_000,
     queryFn: async () => {
       let query = supabase.from("work_records").select("id,payload")
@@ -112,7 +148,16 @@ export function useAppointmentReminders(enabled: boolean, onOpen: () => void) {
     },
   });
   useEffect(() => {
-    if (!enabled) return;
+    if (!nativeAlarms()) return;
+    if (!enabled || !allowed) { void syncNativeAlarms([]).catch(() => {}); return; }
+    if (!recs.data) return;
+    const items = recs.data.filter((r) => r.payload.status === "Bekliyor" && !r.payload.archived)
+      .map((r) => ({ id: r.id, at: apptStart(r.payload) })).filter((r) => Number.isFinite(r.at) && r.at > Date.now());
+    void syncNativeAlarms(items).catch(() => {});
+  }, [enabled, allowed, recs.data, permissionVersion]);
+  useEffect(() => () => { if (nativeAlarms()) void syncNativeAlarms([]).catch(() => {}); }, []);
+  useEffect(() => {
+    if (!enabled || !allowed) return;
     const tick = () => {
       const now = Date.now();
       let shown = 0;
@@ -134,12 +179,16 @@ export function useAppointmentReminders(enabled: boolean, onOpen: () => void) {
           if (!due || seen(key)) continue;
           mark(key);
           shown += 1;
-          void show(title, body, key, urgent);
+          if (!nativeAlarms()) {
+            void show(title, body, key, urgent);
+            if (urgent) playReminderAlarm();
+          }
           vibrate(urgent ? [300, 100, 300, 100, 500] : [200, 100, 200]);
           toast(title, {
             description: `${name} · ${at}`,
             duration: urgent ? 20000 : 15000,
             action: { label: "Aç", onClick: onOpen },
+            ...(urgent ? { cancel: { label: "Sesi durdur", onClick: stopReminderAlarm } } : {}),
           });
         }
       }
@@ -148,7 +197,7 @@ export function useAppointmentReminders(enabled: boolean, onOpen: () => void) {
     const t = setInterval(tick, 30_000);
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
-  }, [enabled, recs.data, onOpen]);
+  }, [enabled, allowed, recs.data, onOpen]);
 }
 
 /** Taksit vadelerini uygulama açıkken kontrol eder; ayrıntılı bildirim merkezinde ayrıca listelenir. */

@@ -18,7 +18,7 @@ import { useCustomers, useUpsert } from "@/lib/data";
 import { customerBalance, formatDate, todayISO, type Tx } from "@/lib/finance";
 import { useMembers } from "@/lib/job-fields";
 import { persistWrite } from "@/lib/offline";
-import { REMIND_OPTIONS, apptStart, askNotifyPermission, notifySupported } from "@/lib/reminders";
+import { REMIND_OPTIONS, apptStart, askNotifyPermission, notifySupported, reminderPermission } from "@/lib/reminders";
 import { openWhatsApp } from "@/lib/templates";
 import { appointmentReminderText } from "@/lib/statement";
 import { useTransactions } from "@/lib/data";
@@ -64,15 +64,12 @@ function Appointments() {
   const [job, setJob] = useState<{ appt: WorkRecord; form: Payload } | null>(null);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [now, setNow] = useState(Date.now());
-  const [perm, setPerm] = useState(notifySupported() ? Notification.permission : "denied");
+  const [perm, setPerm] = useState<NotificationPermission>("default");
   const [routeOrder, setRouteOrder] = useState<string[]>([]);
   const [contactsSupported, setContactsSupported] = useState(false);
 
-  // Sayfa ilk açılınca bildirim izni iste (default ise)
   useEffect(() => {
-    if (notifySupported() && Notification.permission === "default") {
-      void askNotifyPermission().then(setPerm);
-    }
+    void reminderPermission().then(setPerm).catch(() => setPerm("denied"));
   }, []);
 
   useEffect(() => {

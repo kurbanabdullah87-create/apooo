@@ -43,6 +43,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installCrashLogger()
         registerPlugin(NativeSecurityPlugin::class.java)
+        registerPlugin(ReminderAlarmPlugin::class.java)
         registerPlugin(SecureSessionPlugin::class.java)
         registerPlugin(FieldSummaryPlugin::class.java)
         registerPlugin(ReceiptPrinter::class.java)
