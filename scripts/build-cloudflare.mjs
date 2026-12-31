@@ -24,6 +24,16 @@ const result = spawnSync(process.execPath, [resolve("node_modules/vite/bin/vite.
   env, stdio: "inherit",
 });
 if (result.status !== 0) process.exit(result.status ?? 1);
+const sitemap = readFileSync(resolve(config.assets.directory, "sitemap.xml"), "utf8");
+const robots = readFileSync(resolve(config.assets.directory, "robots.txt"), "utf8");
+const denied = [...robots.matchAll(/^Disallow:\s*(\S+)\s*$/gm)].map((match) => match[1]);
+for (const match of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+  const url = new URL(match[1]);
+  const target = url.pathname + url.search;
+  if (denied.some((rule) => rule.endsWith("$") ? target === rule.slice(0, -1) : target.startsWith(rule))) {
+    throw new Error(`Sitemap URL blocked by robots.txt: ${url.pathname}`);
+  }
+}
 const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
 const headers = vercel.headers.map(({ source, headers }) =>
   [source === "/(.*)" ? "/*" : source.replace(/\/:\w+\*$/, "/*"), ...headers.map(({ key, value }) => `  ${key}: ${value}`)].join("\n")

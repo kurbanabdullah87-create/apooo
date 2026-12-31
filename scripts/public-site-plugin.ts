@@ -77,7 +77,11 @@ export function publicSitePlugin(): Plugin {
       const modified = new Date().toISOString().slice(0, 10);
       this.emitFile({ type: "asset", fileName: "sitemap.xml", source: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((path) => `<url><loc>${origin}${path}</loc><lastmod>${modified}</lastmod><changefreq>monthly</changefreq><priority>${path === "/" ? "1.0" : "0.7"}</priority></url>`).join("")}</urlset>` });
       const privatePaths = ["/panel", "/auth", "/ayarlar", "/admin", "/isler", "/cari", "/yevmiye", "/kasa", "/banka", "/stok", "/ekipman", "/rapor", "/teklif", "/randevu", "/yapay-zeka", "/__supabase/", "/__rates"];
-      this.emitFile({ type: "asset", fileName: "robots.txt", source: `User-agent: *\nAllow: /\n${privatePaths.map((path) => `Disallow: ${path}`).join("\n")}\nSitemap: ${origin}/sitemap.xml\n` });
+      const robotsRules = privatePaths.flatMap((path) => {
+        const base = path.replace(/\/+$/, "");
+        return [`Disallow: ${base}$`, `Disallow: ${base}/`, `Disallow: ${base}?`];
+      });
+      this.emitFile({ type: "asset", fileName: "robots.txt", source: `User-agent: *\nAllow: /\n${robotsRules.join("\n")}\nSitemap: ${origin}/sitemap.xml\n` });
     },
   };
 }
