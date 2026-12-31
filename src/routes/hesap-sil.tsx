@@ -13,7 +13,7 @@ import { Preferences } from "@capacitor/preferences";
 import { clearBankKeyCache } from "@/lib/bank";
 
 export const Route = createFileRoute("/hesap-sil")({
-  head: () => ({ meta: [{ title: `Hesap silme — ${APP_NAME}` }] }),
+  head: () => ({ meta: [{ title: `Hesap silme — ${APP_NAME}` }], links: [{ rel: "canonical", href: "https://workorapp.com/hesap-sil" }] }),
   component: AccountDeletionPage,
 });
 

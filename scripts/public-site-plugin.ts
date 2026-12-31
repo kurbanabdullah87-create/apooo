@@ -1,20 +1,17 @@
-import type { Plugin } from "vite";
-import { escapePublicHtml, publicGuides, publicQuestions, renderGuide, renderGuideIndex, renderPublicAbout, renderPublicBlog, renderPublicFaq, siteDescription } from "../src/lib/public-site-content";
+import { loadEnv, type Plugin } from "vite";
+import { SITE_ORIGIN, SITE_NAME, SITE_ALTERNATE_NAME } from "../src/lib/site-seo";
+import { escapePublicHtml, publicGuides, publicQuestions, renderGuide, renderGuideIndex, renderPublicAbout, renderPublicBlog, renderPublicFaq, renderPublicHome, renderPublicLegal, siteDescription } from "../src/lib/public-site-content";
 
 function publicOrigin(): string {
-  const url = new URL(process.env.PUBLIC_SITE_URL || "https://workorapp.com");
-  if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
-    throw new Error("PUBLIC_SITE_URL must be an HTTPS origin.");
-  }
-  return url.origin;
+  return SITE_ORIGIN;
 }
 
 function structuredData(path: string): string {
   const origin = publicOrigin();
-  const publisher = { "@context": "https://schema.org", "@type": "Organization", "@id": `${origin}/#publisher`, name: "Yevmiyelerim", url: `${origin}/hakkimizda/`, logo: `${origin}/icon-512.png`, contactPoint: { "@type": "ContactPoint", contactType: "customer support", telephone: "+90 554 024 61 32", availableLanguage: "tr" } };
+  const publisher = { "@context": "https://schema.org", "@type": "Organization", "@id": `${origin}/#publisher`, name: SITE_NAME, url: `${origin}/hakkimizda/`, logo: `${origin}/icon-512.png`, contactPoint: { "@type": "ContactPoint", contactType: "customer support", telephone: "+90 554 024 61 32", availableLanguage: "tr" } };
   const graph: Record<string, unknown>[] = [
-    { "@type": "WebSite", "@id": `${origin}/#website`, name: "Yevmiyelerim", url: `${origin}/`, inLanguage: "tr", publisher: { "@id": `${origin}/#publisher` } },
-    { "@type": "SoftwareApplication", "@id": `${origin}/#app`, name: "Yevmiyelerim", url: `${origin}/`, applicationCategory: "BusinessApplication", description: siteDescription, inLanguage: "tr" },
+    { "@type": "WebSite", "@id": `${origin}/#website`, name: SITE_NAME, alternateName: SITE_ALTERNATE_NAME, url: `${origin}/`, inLanguage: "tr", publisher: { "@id": `${origin}/#publisher` } },
+    { "@type": "SoftwareApplication", "@id": `${origin}/#app`, name: SITE_NAME, alternateName: SITE_ALTERNATE_NAME, url: `${origin}/`, applicationCategory: "BusinessApplication", operatingSystem: "Android, Web", description: siteDescription, inLanguage: "tr" },
   ];
   const guide = publicGuides.find((entry) => path === `/rehber/${entry.slug}/`);
   if (path === "/blog/") graph.push({ "@type": "Blog", name: "Yevmiyelerim yazıları", url: `${origin}/blog/`, publisher: { "@id": `${origin}/#publisher` }, blogPost: publicGuides.map((entry) => ({ "@type": "BlogPosting", headline: entry.title, url: `${origin}/rehber/${entry.slug}/` })) });
@@ -35,6 +32,10 @@ function pageHtml(title: string, description: string, path: string, content: str
 
 function publicPages() {
   return [
+    { path: "/gizlilik", title: "Gizlilik ve KVKK", description: "Kişisel verilerin işlenmesi ve gizlilik tercihleri.", content: renderPublicLegal("privacy") },
+    { path: "/kullanim-sartlari", title: "Kullanıcı sözleşmesi", description: "Yevmiyelerim kullanım şartları.", content: renderPublicLegal("terms") },
+    { path: "/hesap-sil", title: "Hesap ve veri silme", description: "Hesap silme ve veri silme talebi adımları.", content: renderPublicLegal("deletion") },
+    { path: "/iletisim/", title: "İletişim", description: "Yevmiyelerim destek ve iletişim kanalları.", content: renderPublicLegal("contact") },
     { path: "/rehber/", title: "Kullanım rehberleri", description: "Yevmiye, cari ve kasa takibi için pratik kullanım rehberleri.", content: renderGuideIndex() },
     { path: "/blog/", title: "Saha işi ve ücret takibi yazıları", description: "Yevmiye, cari hesap ve gider takibi hakkında uygulamalı yazılar.", content: renderPublicBlog() },
     { path: "/sss/", title: "Sık sorulan sorular", description: "Yevmiyelerim kullanımı ve hesap güvenliği hakkında yanıtlar.", content: renderPublicFaq() },
@@ -44,12 +45,23 @@ function publicPages() {
 }
 
 export function publicSitePlugin(): Plugin {
+  let verification: Record<string, string> = {};
   return {
     name: "public-site-content",
+    configResolved(config) {
+      verification = loadEnv(config.mode, config.envDir, "VITE_");
+    },
+    transformIndexHtml(html) {
+      const google = verification.VITE_GOOGLE_SITE_VERIFICATION;
+      const bing = verification.VITE_BING_SITE_VERIFICATION;
+      if (google) html = html.replace(/<meta name="google-site-verification" content="[^"]*" \/>/, `<meta name="google-site-verification" content="${escapePublicHtml(google)}" />`);
+      html = html.replace(/<meta name="msvalidate\.01" content="[^"]*" \/>/, bing ? `<meta name="msvalidate.01" content="${escapePublicHtml(bing)}" />` : "");
+      return html.replace('<div id="root"></div>', `<div id="root">${renderPublicHome()}</div>`).replace("</head>", '<link rel="stylesheet" href="/public-site.css" />\n  </head>');
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = new URL(req.url || "/", "http://localhost").pathname;
-        const page = publicPages().find((entry) => entry.path === path || entry.path.slice(0, -1) === path);
+        const page = publicPages().find((entry) => entry.path === path || (entry.path.endsWith("/") && entry.path.slice(0, -1) === path));
         if (!page || req.method !== "GET") return next();
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.end(pageHtml(page.title, page.description, page.path, page.content));
@@ -57,11 +69,13 @@ export function publicSitePlugin(): Plugin {
     },
     generateBundle() {
       const pages = publicPages();
-      for (const page of pages) this.emitFile({ type: "asset", fileName: `${page.path.slice(1)}index.html`, source: pageHtml(page.title, page.description, page.path, page.content) });
+      for (const page of pages) this.emitFile({ type: "asset", fileName: page.path.endsWith("/") ? `${page.path.slice(1)}index.html` : `${page.path.slice(1)}.html`, source: pageHtml(page.title, page.description, page.path, page.content) });
       const origin = publicOrigin();
       const urls = ["/", ...pages.map((page) => page.path)];
-      this.emitFile({ type: "asset", fileName: "sitemap.xml", source: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>` });
-      this.emitFile({ type: "asset", fileName: "robots.txt", source: `User-agent: *\nAllow: /\nDisallow: /panel\nDisallow: /auth\nDisallow: /ayarlar\nDisallow: /__supabase/\nSitemap: ${origin}/sitemap.xml\n` });
+      const modified = new Date().toISOString().slice(0, 10);
+      this.emitFile({ type: "asset", fileName: "sitemap.xml", source: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((path) => `<url><loc>${origin}${path}</loc><lastmod>${modified}</lastmod><changefreq>monthly</changefreq><priority>${path === "/" ? "1.0" : "0.7"}</priority></url>`).join("")}</urlset>` });
+      const privatePaths = ["/panel", "/auth", "/ayarlar", "/admin", "/isler", "/cari", "/yevmiye", "/kasa", "/banka", "/stok", "/ekipman", "/rapor", "/teklif", "/randevu", "/yapay-zeka", "/__supabase/", "/__rates"];
+      this.emitFile({ type: "asset", fileName: "robots.txt", source: `User-agent: *\nAllow: /\n${privatePaths.map((path) => `Disallow: ${path}`).join("\n")}\nSitemap: ${origin}/sitemap.xml\n` });
     },
   };
 }

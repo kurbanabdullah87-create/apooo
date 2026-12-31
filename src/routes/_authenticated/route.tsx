@@ -10,6 +10,7 @@ import { BusinessProfileProvider } from "@/lib/work-profiles";
 import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/_authenticated")({
+  head: () => ({ meta: [{ name: "robots", content: "noindex,nofollow" }] }),
   pendingMs: 1000,
   pendingMinMs: 0,
   ssr: false,

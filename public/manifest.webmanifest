@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Yevmiyelerim",
+  "name": "Yevmiyelerim – İş ve Finans",
   "short_name": "Yevmiyelerim",
-  "description": "İşleri, ekipleri, yevmiyeleri ve günlük finansı tek uygulamada yönetin.",
+  "description": "Usta ve esnaf için yevmiye, çırak ödeme, cari hesap, stok ve gider takibi.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

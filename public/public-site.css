@@ -6,6 +6,8 @@
 .public-site .ps-header,.public-site .ps-footer{max-width:1120px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;flex-wrap:wrap}
 .public-site .ps-header{border-bottom:1px solid var(--ps-line)}
 .public-site .ps-brand{font-size:22px;font-weight:700;letter-spacing:-.04em;color:var(--ps-ink)}
+.public-site .ps-brand{display:inline-flex;align-items:center;gap:8px}
+.public-site .ps-brand img{width:36px;height:36px;flex:none}
 .public-site nav,.public-site .ps-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .public-site nav a,.public-site .ps-actions a{display:inline-flex;align-items:center;min-height:44px}
 .public-site .ps-login,.public-site .ps-primary{background:#08766b;color:white;border-radius:12px;padding:10px 18px;font-weight:650}

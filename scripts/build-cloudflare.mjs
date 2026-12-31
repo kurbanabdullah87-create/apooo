@@ -26,9 +26,9 @@ const result = spawnSync(process.execPath, [resolve("node_modules/vite/bin/vite.
 if (result.status !== 0) process.exit(result.status ?? 1);
 const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
 const headers = vercel.headers.map(({ source, headers }) =>
-  [source === "/(.*)" ? "/*" : source, ...headers.map(({ key, value }) => `  ${key}: ${value}`)].join("\n")
+  [source === "/(.*)" ? "/*" : source.replace(/\/:\w+\*$/, "/*"), ...headers.map(({ key, value }) => `  ${key}: ${value}`)].join("\n")
 ).join("\n\n");
 writeFileSync(resolve(config.assets.directory, "_headers"), headers + "\n");
-writeFileSync(resolve(config.assets.directory, "_redirects"), vercel.redirects.map(
+writeFileSync(resolve(config.assets.directory, "_redirects"), vercel.redirects.filter((rule) => !rule.has).map(
   ({ source, destination, statusCode }) => `${source} ${destination} ${statusCode}`
 ).join("\n") + "\n");

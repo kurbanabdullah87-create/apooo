@@ -1,3 +1,7 @@
+import { LEGAL_DOCUMENTS, LEGAL_VERSION } from "./legal-documents";
+import { SITE_DESCRIPTION } from "./site-seo";
+const SUPPORT_EMAIL = "abdullahkurban670@gmail.com";
+
 export const publicGuides = [
   {
     slug: "yevmiye-takibi",
@@ -48,14 +52,14 @@ export const publicQuestions = [
   { q: "Raporumu nasıl kontrol ederim?", a: "İlgili rapor ekranında tarih aralığını seçin, kayıtları ve para birimlerini kontrol edin. Sunulan indirme seçeneğini kullanmadan önce toplamları gözden geçirin." },
 ] as const;
 
-export const siteDescription = "Yevmiyelerim ile saha işlerinizi, günlük ücretleri, müşteri carilerini, tahsilat ve giderleri tek yerde takip edin. Kullanım rehberlerini inceleyin.";
+export const siteDescription = SITE_DESCRIPTION;
 
 function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function siteNav(): string {
-  return `<header class="ps-header"><a class="ps-brand" href="/">Yevmiyelerim</a><nav aria-label="Ana menü"><a href="/blog/">Yazılar</a><a href="/rehber/">Rehber</a><a href="/sss/">Sık sorulanlar</a><a href="/hakkimizda/">Hakkımızda</a><a class="ps-login" href="/auth">Giriş yap</a></nav></header>`;
+  return `<header class="ps-header"><a class="ps-brand" href="/"><img src="/brand-mark-v3.webp" width="36" height="36" alt="" decoding="async"> Yevmiyelerim</a><nav aria-label="Ana menü"><a href="/blog/">Yazılar</a><a href="/rehber/">Rehber</a><a href="/sss/">Sık sorulanlar</a><a href="/hakkimizda/">Hakkımızda</a><a class="ps-login" href="/auth">Giriş yap</a></nav></header>`;
 }
 
 function guideLinks(): string {
@@ -64,11 +68,11 @@ function guideLinks(): string {
 
 function siteFrame(body: string): string {
   if (body.includes('class="ps-hero"')) body += `<section class="ps-section ps-article"><h2>İlk kaydınızı nasıl oluşturursunuz?</h2><p>Önce müşteriyi cari hesabınıza ekleyin, ardından işi bu müşteriyle ilişkilendirin. Çalışanların günlerini yevmiye ekranına girin. Tahsilat geldiğinde tutarı ve tarihi kaydedin; kalan bakiyeyi cari ekstrede kontrol edin.</p><h2>Kasa ile cari arasındaki fark</h2><p>Cari hesap müşterinin borç ve alacağını izler. Kasa ise kaydettiğiniz para giriş ve çıkışlarını gösterir. Örneğin kısmi tahsilat hem müşterinin kalan borcunu azaltır hem de kasaya giriş olarak görünür.</p><p><a href="/blog/">Tüm kullanım yazılarını okuyun</a> · <a href="https://wa.me/905540246132">WhatsApp destek</a></p></section>`;
-  return `<div class="public-site">${siteNav()}<main id="main-content">${body}</main><footer class="ps-footer"><span>Yevmiyelerim · Saha ve ücret takibi</span><a href="/rehber/">Kullanım rehberi</a><a href="/sss/">Sık sorulanlar</a><a href="https://wa.me/905540246132">WhatsApp destek</a></footer></div>`;
+  return `<div class="public-site">${siteNav()}<main id="main-content">${body}</main><footer class="ps-footer"><span>Yevmiyelerim · Saha ve ücret takibi</span><a href="/rehber/">Kullanım rehberi</a><a href="/sss/">Sık sorulanlar</a><a href="/gizlilik">Gizlilik</a><a href="/kullanim-sartlari">Kullanım koşulları</a><a href="/hesap-sil">Hesap silme</a><a href="https://wa.me/905540246132">WhatsApp destek</a></footer></div>`;
 }
 
 export function renderPublicHome(): string {
-  return siteFrame(`<section class="ps-hero"><p class="ps-kicker">USTALAR VE SAHA EKİPLERİ İÇİN</p><h1>İşlerinizi ve yevmiyelerinizi bir arada takip edin</h1><p class="ps-lead">Yevmiyelerim, günlük çalışma kayıtlarını, müşteri carilerini, tahsilatları ve giderleri düzenlemenize yardımcı olur. Saha işlerinizi planlayın, ödemeleri ve kalan bakiyeleri kontrol edin.</p><div class="ps-actions"><a class="ps-primary" href="/auth">Giriş yap / Hesap oluştur</a><a class="ps-secondary" href="/rehber/">Kullanım rehberini incele</a></div></section><section class="ps-section"><h2>Neler yapabilirsiniz?</h2><div class="ps-grid"><article class="ps-card"><h3>Yevmiye kaydı</h3><p>Çalışanların günlerini, ücretlerini ve avanslarını takip edin.</p></article><article class="ps-card"><h3>Cari ve kasa</h3><p>Müşteri borçlarını, tahsilatları ve giderleri kayıtları üzerinden izleyin.</p></article><article class="ps-card"><h3>İş planlama</h3><p>İşleri, randevuları ve durum güncellemelerini düzenleyin.</p></article></div></section><section class="ps-section"><h2>Pratik kullanım rehberleri</h2><p>İlk kayıttan dönem sonu kontrolüne kadar adım adım örnekler.</p>${guideLinks()}</section>`);
+  return siteFrame(`<section class="ps-hero"><p class="ps-kicker">USTA VE ESNAF İÇİN</p><h1>Yevmiyelerim ile yevmiye ve cari takibi</h1><p class="ps-lead">Usta yevmiye programı arayan saha ekipleri için çalışma günlerini, avans ve maaş takibini, müşteri carilerini ve giderleri aynı yerde düzenleyin.</p><div class="ps-actions"><a class="ps-primary" href="/auth">Giriş yap / Hesap oluştur</a><a class="ps-secondary" href="/rehber/">Kullanım rehberini incele</a></div></section><section class="ps-section"><h2>Neler yapabilirsiniz?</h2><div class="ps-grid"><article class="ps-card"><h3>Çırak ödeme takibi</h3><p>Çalışanların günlerini, ücretlerini ve avanslarını takip edin.</p></article><article class="ps-card"><h3>Esnaf cari takip uygulaması</h3><p>Müşteri borçlarını, tahsilatları ve giderleri kayıtları üzerinden izleyin.</p></article><article class="ps-card"><h3>İş planlama</h3><p>İşleri, randevuları ve durum güncellemelerini düzenleyin.</p></article></div></section><section class="ps-section"><h2>Pratik kullanım rehberleri</h2><p>İlk kayıttan dönem sonu kontrolüne kadar adım adım örnekler.</p>${guideLinks()}</section>`);
 }
 
 export function renderGuideIndex(): string {
@@ -92,3 +96,11 @@ export function renderPublicBlog(): string {
 }
 
 export function escapePublicHtml(value: string): string { return escapeHtml(value); }
+
+export function renderPublicLegal(key: "privacy" | "terms" | "deletion" | "contact"): string {
+  if (key === "deletion") return siteFrame(`<article class="ps-section ps-article"><h1>Hesap ve veri silme</h1><p>Hesabınızı silmek için giriş yaptıktan sonra hesap silme ekranına gidin. İşlem kalıcıdır. Yasal saklama yükümlülükleri kapsamındaki kayıtlar tutulabilir.</p><p><a href="/hesap-sil?app=1">Hesap silme ekranını aç</a></p><h2>Giriş yapamıyorsanız</h2><p>Kayıtlı e-posta adresinizden <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}?subject=Hesap%20silme%20talebi">silme talebi gönderin</a>. Kimliğiniz doğrulandıktan sonra talebiniz işleme alınır.</p></article>`);
+  if (key === "contact") return siteFrame(`<article class="ps-section ps-article"><h1>İletişim</h1><p>Hesap ve kullanım sorularınız için <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">e-posta gönderin</a> veya <a href="https://wa.me/905540246132">WhatsApp destek hattına yazın</a>. Şifrenizi paylaşmayın.</p></article>`);
+  const doc = LEGAL_DOCUMENTS[key].tr;
+  const sections = doc.sections.map(([title, paragraphs]) => `<section><h2>${escapeHtml(title)}</h2>${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</section>`).join("");
+  return siteFrame(`<article class="ps-section ps-article"><h1>${escapeHtml(doc.title)}</h1><p>Sürüm ${escapeHtml(LEGAL_VERSION)}</p>${sections}<p><a href="/gizlilik">Gizlilik</a> · <a href="/kullanim-sartlari">Kullanım koşulları</a> · <a href="/hesap-sil">Hesap silme</a></p></article>`);
+}

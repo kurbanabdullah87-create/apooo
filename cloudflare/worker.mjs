@@ -75,15 +75,19 @@ export async function handleAsset(request, assets) {
     const response = await assets.fetch(request);
     const type = response.headers.get("content-type") ?? "";
     // SPA fallback must never masquerade as a missing JavaScript or CSS file.
-    if (path.startsWith("/assets/") && (/text\/html/i.test(type) || (!response.ok && response.status !== 304))) {
+    if ((path.startsWith("/assets/") || path === "/sitemap.xml" || path === "/robots.txt") && (/text\/html/i.test(type) || (!response.ok && response.status !== 304))) {
       return new Response("Asset not found", { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
     }
     if (/text\/html/i.test(type)) {
       const result = new Response(response.body, response);
-      result.headers.set("Cache-Control", "no-store");
+      result.headers.set("Cache-Control", path === "/" ? "public, max-age=0, s-maxage=300, stale-while-revalidate=60" : "no-store");
       return result;
     }
-    return response;
+    const result = new Response(response.body, response);
+    if (path.startsWith("/assets/") && response.ok) result.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    if (path === "/sitemap.xml") result.headers.set("Content-Type", "application/xml; charset=utf-8");
+    if (path === "/robots.txt") result.headers.set("Content-Type", "text/plain; charset=utf-8");
+    return result;
   } catch {
     return new Response("Connection unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
   }
@@ -95,7 +99,7 @@ export default {
     if (url.hostname === "www.workorapp.com") {
       url.hostname = "workorapp.com";
       url.protocol = "https:";
-      return new Response(null, { status: 308, headers: { Location: url.toString() } });
+      return new Response(null, { status: 301, headers: { Location: url.toString() } });
     }
     if (url.protocol === "http:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
       url.protocol = "https:";
@@ -105,29 +109,49 @@ export default {
     const secured = new Response(response.body, response);
     secured.headers.set("Strict-Transport-Security", "max-age=31536000");
     secured.headers.set("X-Content-Type-Options", "nosniff");
+    secured.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
     return secured;
   },
 };
 
 function routeRequest(request, env, ctx) {
     const path = new URL(request.url).pathname;
-    if ((path === "/" || path === "/index.html") && ["GET", "HEAD"].includes(request.method)) {
-      const target = new URL(request.url);
-      target.pathname = "/auth";
-      return new Response(null, { status: 302, headers: { Location: target.toString(), "Cache-Control": "no-store" } });
+    if (path === "/index.html" && ["GET", "HEAD"].includes(request.method)) return Response.redirect(new URL("/", request.url), 301);
+    if (["GET", "HEAD"].includes(request.method)) {
+      const legacy = { "/gizlilik-politikasi": "/gizlilik", "/kullanim-kosullari": "/kullanim-sartlari", "/hesap-silme": "/hesap-sil" };
+      if (legacy[path]) return Response.redirect(new URL(legacy[path], request.url), 301);
+      const publicPath = /^\/(?:blog|rehber|sss|hakkimizda|gizlilik|kullanim-sartlari|hesap-sil|iletisim)\/?$/.test(path)
+        || /^\/rehber\/(?:yevmiye-takibi|cari-hesap-takibi|gider-ve-kasa|is-planlama)\/?$/.test(path);
+      const appPath = /^\/(?:auth(?:\/(?:callback|reset-password))?|panel|isler|cari(?:\/[^/]+)?|yevmiye|teklif|randevu|puantaj|stok|ekipman|giderler|kasa|banka|rapor|ayarlar|borc|doviz|yapay-zeka|odemelerim|metraj|sozlesme|saglik|rota|premium|plan|hava|gunluk|garanti|hesaplayici|tekrarlayan|tedarikci|alim)\/?$/.test(path);
+      const filePath = /\/[^/]+\.[a-z0-9]+$/i.test(path) || path.startsWith("/assets/");
+      if (path !== "/" && !publicPath && !appPath && !filePath && !path.startsWith("/__")) {
+        return env.ASSETS.fetch(new Request(new URL("/404", request.url), request)).then((page) =>
+          new Response(request.method === "HEAD" ? null : page.body, { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } }));
+      }
+      if (/^\/(?:blog|rehber|sss|hakkimizda)\/.+/.test(path) && !publicPath) return new Response("Not found", { status: 404 });
+    }
+    if (path === "/hesap-sil" && new URL(request.url).searchParams.get("app") === "1" && ["GET", "HEAD"].includes(request.method)) {
+      return handleAsset(new Request(new URL("/", request.url), request), env.ASSETS);
     }
     if (path === "/__rates") return handlePublicRates(request, env, ctx);
     if (/^\/(?:blog|news|insights|articles|resources|learn)$/.test(path) && ["GET", "HEAD"].includes(request.method)) {
       return Response.redirect(new URL("/blog/", request.url), 301);
     }
-    if (/^\/(?:blog|rehber|sss|hakkimizda)(?:\/|$)/.test(path) && ["GET", "HEAD"].includes(request.method)) {
+    if (/^\/(?:blog|rehber|sss|hakkimizda|gizlilik|kullanim-sartlari|hesap-sil|iletisim)(?:\/|$)/.test(path) && ["GET", "HEAD"].includes(request.method)) {
       return env.ASSETS.fetch(request).then((response) => {
         const result = new Response(response.body, response);
-        result.headers.set("Cache-Control", "no-store");
+        result.headers.set("Cache-Control", "public, max-age=0, s-maxage=300, stale-while-revalidate=60");
         return result;
       });
     }
-    if (!path.startsWith("/__supabase/")) return handleAsset(request, env.ASSETS);
+    if (!path.startsWith("/__supabase/")) {
+      return handleAsset(request, env.ASSETS).then((response) => {
+        if (path === "/" || path === "/index.html" || !/text\/html/i.test(response.headers.get("Content-Type") ?? "")) return response;
+        const result = new Response(response.body, response);
+        result.headers.set("X-Robots-Tag", "noindex, nofollow");
+        return result;
+      });
+    }
     return handleGateway(request, env);
 }
 import { handlePublicRates } from "./public-rates.mjs";

@@ -7,7 +7,7 @@ const base = "https://example.workers.dev";
 
 test("www custom domain redirects to the canonical HTTPS host", async () => {
   const response = await worker.fetch(new Request("https://www.workorapp.com/auth?source=www"), {});
-  assert.equal(response.status, 308);
+  assert.equal(response.status, 301);
   assert.equal(response.headers.get("Location"), "https://workorapp.com/auth?source=www");
 });
 
@@ -24,11 +24,12 @@ test("missing bundles never return the SPA document", async () => {
   assert.equal(unchanged.status, 304);
 });
 
-test("homepage opens the original sign-in entry without caching", async () => {
-  const response = await worker.fetch(new Request(`${base}/?source=home`), {});
-  assert.equal(response.status, 302);
-  assert.equal(response.headers.get("Location"), `${base}/auth?source=home`);
-  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  test("homepage serves the public landing with a short cache", async () => {
+    const assets = { fetch: async () => new Response("<html>Landing</html>", { headers: { "Content-Type": "text/html" } }) };
+    const response = await worker.fetch(new Request(`${base}/?source=home`), { ASSETS: assets });
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "<html>Landing</html>");
+  assert.equal(response.headers.get("Cache-Control"), "public, max-age=0, s-maxage=300, stale-while-revalidate=60");
 });
 test("only fixed Supabase API paths are forwarded", () => {
   assert.equal(gatewayTarget(base + "/__supabase/rest/v1/jobs?select=id", origin).href,
