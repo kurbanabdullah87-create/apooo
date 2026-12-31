@@ -25,7 +25,7 @@ if (!/<title>[^<]*<\/title>/i.test(index) || !index.includes('<div id="root"></d
   throw new Error("SEO: production HTML template has changed.");
 const homeHtml = index.replace(/<title>[^<]*<\/title>/i, metadata(home, origin + "/"))
   .replace('<div id="root"></div>', `<div id="root">${renderLanding()}</div>`);
-await writeFile(resolve(directory, "home.html"), homeHtml);
+await writeFile(resolve(output, "index.html"), homeHtml);
 for (const page of features) {
   const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
