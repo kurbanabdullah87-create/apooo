@@ -604,6 +604,10 @@ async function writeFinanceMovementsToBankVault(ownerId: string, entries: Financ
     if (!Number.isFinite(entry.amount) || !(entry.amount > 0)) continue;
     const reason = ({ customer_payment: "Cari tahsilat", expense: "Gider kaydı", debt_payment: "Borç / alacak ödemesi", payroll_advance: "Personel avansı", payroll_payment: "Personel ödemesi", card_payment: "Kart ödemesi" })[entry.kind];
     const description = [reason, entry.method, entry.description?.trim()].filter(Boolean).join(" · ");
+    if (entry.kind === "customer_payment" && linkedIds.has(entry.id) && !linkedIds.has(recordKey)) {
+      const legacy = vault.transactions.find((row) => row.source_transaction_id === entry.id);
+      if (legacy) { legacy.source_record_key = recordKey; linkedIds.add(recordKey); changed = true; }
+    }
     if (linkedIds.has(recordKey)) {
       const existing = vault.transactions.find((row) => row.source_record_key === recordKey);
       if (existing && (existing.amount !== entry.amount || existing.date !== entry.date || existing.direction !== entry.direction || existing.counterparty !== entry.counterparty || existing.description !== description)) {
