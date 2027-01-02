@@ -101,6 +101,7 @@ function guideLinks(): string {
 }
 
 function siteFrame(body: string): string {
+  if (body.includes('class="ps-hero"')) body += `<section class="ps-section ps-article"><h2>Ücretsiz hesaplama araçları</h2><p>Gün ve ücret bilgilerinizi girerek sonuçları tarayıcınızda hesaplayın.</p><ul><li><a href="/yevmiye-hesaplama/">Yevmiye hesaplama</a></li><li><a href="/puantaj-hesaplama/">Puantaj hesaplama</a></li><li><a href="/fazla-mesai-hesaplama/">Fazla mesai hesaplama</a></li></ul></section>`;
   if (body.includes("<h1>Yevmiyelerim rehberleri</h1>")) body += `<section class="ps-section ps-article"><h2>Hangi rehberi seçmeliyim?</h2>${guideIndexSections.map(({ heading, text, link, label }) => `<section><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p><p><a href="${link}">${escapeHtml(label)}</a></p></section>`).join("")}</section>`;
   const extra = body.includes("<h1>İletişim</h1>") ? supportSections : body.includes("<h1>Yevmiyelerim hakkında</h1>") ? aboutSections : [];
   if (extra.length) body += `<section class="ps-section ps-article">${extra.map(({ heading, text }) => `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(text)}</p></section>`).join("")}<p><a href="/gizlilik">Gizlilik</a> · <a href="/hesap-sil">Hesap silme</a> · <a href="/iletisim/">İletişim</a></p></section>`;
@@ -160,6 +161,37 @@ export function renderWageCalculator(): string {
   <section><h2>Örnek yevmiye hesabı</h2><p>1.500 TL günlük ücret × 20 gün = 30.000 TL. 3.000 TL avans ve 5.000 TL ödeme düşüldüğünde kalan 22.000 TL olur. Avansı diğer ödemelere tekrar yazmayın.</p></section>
   <p>Bu araç basit tutar hesabı yapar. Vergi, SGK ve yasal bordro kesintilerini hesaplamaz.</p>
   <p><a href="/rehber/cirak-odeme-takibi/">Çırak ödeme takibi</a> · <a href="/rehber/puantaj-tutma/">Puantaj rehberi</a></p></article>`);
+}
+
+export function renderPuantajCalculator(): string {
+  return siteFrame(`<article class="ps-section ps-article"><p class="ps-kicker">PUANTAJ ARACI</p><h1>Puantaj hesaplama</h1>
+    <p class="ps-lead">Tam, yarım ve çeyrek çalışma günlerini ayrı girerek toplam gün karşılığını ve dönem hak edişini hesaplayın.</p>
+    <form class="ps-calculator" data-finance-calculator="puantaj">
+      <label>Tam gün sayısı<input name="full" type="number" min="0" max="366" step="1" value="18" required></label>
+      <label>Yarım gün sayısı<input name="half" type="number" min="0" max="366" step="1" value="2" required></label>
+      <label>Çeyrek gün sayısı<input name="quarter" type="number" min="0" max="366" step="1" value="0" required></label>
+      <label>Günlük ücret (TL)<input name="rate" type="number" min="0" max="100000000" step="0.01" value="1500" required></label>
+      <label>Verilen avans (TL)<input name="advance" type="number" min="0" max="100000000" step="0.01" value="0" required></label>
+      <label>Yapılan diğer ödemeler (TL)<input name="paid" type="number" min="0" max="100000000" step="0.01" value="0" required></label>
+      <button type="submit">Puantajı hesapla</button><output aria-live="polite"></output>
+    </form><script type="module" src="/finance-calculators.js"></script>
+    <section><h2>Gün karşılığı nasıl bulunur?</h2><p>18 tam gün ve 2 yarım gün, 19 tam gün karşılığıdır. Günlük ücret 1.500 TL ise temel hak ediş 28.500 TL olur. 3.000 TL avans düşüldüğünde 25.500 TL kalır.</p></section>
+    <section><h2>Puantaj kaydını kontrol edin</h2><p>Her çalışan için tarihi ve gün karşılığını ayrı kaydedin. İzinli günleri çalışılmış günlere eklemeyin. Bu araç vergi ve SGK kesintilerini hesaplamaz.</p></section>
+    <p><a href="/yevmiye-hesaplama/">Yevmiye hesaplama</a> · <a href="/fazla-mesai-hesaplama/">Fazla mesai hesaplama</a> · <a href="/puantaj-takibi/">Puantaj takibi rehberi</a></p></article>`);
+}
+
+export function renderOvertimeCalculator(): string {
+  return siteFrame(`<article class="ps-section ps-article"><p class="ps-kicker">MESAİ ARACI</p><h1>Fazla mesai hesaplama</h1>
+    <p class="ps-lead">Saatlik ücret, ek çalışma süresi ve belirlediğiniz katsayı üzerinden mesai tutarını hesaplayın.</p>
+    <form class="ps-calculator" data-finance-calculator="overtime">
+      <label>Saatlik ücret (TL)<input name="hourly" type="number" min="0" max="100000000" step="0.01" value="200" required></label>
+      <label>Ek çalışma saati<input name="hours" type="number" min="0" max="8760" step="0.25" value="8" required></label>
+      <label>Ücret katsayısı<input name="factor" type="number" min="0" max="10" step="0.01" value="1.5" required></label>
+      <button type="submit">Mesaiyi hesapla</button><output aria-live="polite"></output>
+    </form><script type="module" src="/finance-calculators.js"></script>
+    <section><h2>Örnek mesai hesabı</h2><p>Saatlik 200 TL, 8 saat ve 1,5 katsayısı için tutar 200 × 8 × 1,5 = 2.400 TL olur. Katsayıyı kendi çalışma koşullarınıza göre girin.</p></section>
+    <section><h2>Mesaiyi ayrı takip edin</h2><p>Ek çalışmanın tarihini ve süresini kaydedin. Günlük ücrete dahil edilmiş bir mesaiyi tekrar eklemeyin. Bu araç yasal bordro veya kesinti hesabı yapmaz.</p></section>
+    <p><a href="/puantaj-hesaplama/">Puantaj hesaplama</a> · <a href="/yevmiye-hesaplama/">Yevmiye hesaplama</a></p></article>`);
 }
 
 export function renderPublicFaq(): string {

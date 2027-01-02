@@ -4,7 +4,7 @@ import { editorialPages } from "../src/lib/seo-editorial";
 import { contentUpdated, renderSitemap } from "./generate-sitemap.mjs";
 import { renderRobots } from "../cloudflare/seo-paths.mjs";
 import { pageMetadata } from "../src/lib/seo-metadata";
-import { escapePublicHtml, publicGuides, publicQuestions, renderEditorialPage, renderGuide, renderGuideIndex, renderPublicAbout, renderPublicFaq, renderPublicHome, renderPublicLegal, renderWageCalculator, siteDescription } from "../src/lib/public-site-content";
+import { escapePublicHtml, publicGuides, publicQuestions, renderEditorialPage, renderGuide, renderGuideIndex, renderPublicAbout, renderPublicFaq, renderPublicHome, renderPublicLegal, renderWageCalculator, renderPuantajCalculator, renderOvertimeCalculator, siteDescription } from "../src/lib/public-site-content";
 
 function publicOrigin(): string {
   return SITE_ORIGIN;
@@ -17,7 +17,7 @@ function entryPreview(): string {
 
 function structuredData(path: string): string {
   const origin = publicOrigin();
-  const publisher = { "@context": "https://schema.org", "@type": "Organization", "@id": `${origin}/#publisher`, name: SITE_NAME, url: `${origin}/hakkimizda/`, logo: `${origin}/icon-512.png`, contactPoint: { "@type": "ContactPoint", contactType: "customer support", telephone: "+90 554 024 61 32", availableLanguage: "tr" } };
+  const publisher = { "@context": "https://schema.org", "@type": "Organization", "@id": `${origin}/#publisher`, name: SITE_NAME, url: `${origin}/hakkimizda/`, logo: `${origin}/yevmiye-icon-512.png`, contactPoint: { "@type": "ContactPoint", contactType: "customer support", telephone: "+90 554 024 61 32", availableLanguage: "tr" } };
   const graph: Record<string, unknown>[] = [
     { "@type": "WebSite", "@id": `${origin}/#website`, name: SITE_NAME, alternateName: SITE_ALTERNATE_NAME, url: `${origin}/`, inLanguage: "tr", publisher: { "@id": `${origin}/#publisher` } },
     { "@type": "SoftwareApplication", "@id": `${origin}/#app`, name: SITE_NAME, alternateName: SITE_ALTERNATE_NAME, url: `${origin}/`, applicationCategory: "BusinessApplication", operatingSystem: "Android, Web", description: siteDescription, inLanguage: "tr" },
@@ -49,15 +49,17 @@ function pageHtml(title: string, description: string, path: string, content: str
   const metadata = pageMetadata[path];
   title = metadata?.title ?? title;
   description = metadata?.description ?? description;
-  const brandedTitle = title.startsWith(SITE_NAME) ? title : `${SITE_NAME} | ${title}`;
+  const brandedTitle = title.includes(SITE_NAME) ? title : `${SITE_NAME} | ${title}`;
   const summary = description.length >= 140 ? description : `${description} Yevmiyelerim kullanım adımlarını, örnek kayıtları ve ilgili rehberleri inceleyin.`;
-  return `<!doctype html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c1d20"><title>${escapePublicHtml(brandedTitle)}</title><meta name="description" content="${escapePublicHtml(summary)}"><meta name="robots" content="index,follow"><link rel="canonical" href="${origin}${path}"><meta property="og:title" content="${escapePublicHtml(brandedTitle)}"><meta property="og:description" content="${escapePublicHtml(summary)}"><meta property="og:url" content="${origin}${path}"><meta property="og:type" content="${path.startsWith("/rehber/") && path !== "/rehber/" ? "article" : "website"}"><meta property="og:site_name" content="${SITE_NAME}"><meta property="og:locale" content="tr_TR"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapePublicHtml(brandedTitle)}"><meta name="twitter:description" content="${escapePublicHtml(summary)}"><link rel="icon" type="image/png" sizes="96x96" href="/workor-site-icon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">${socialImage()}${structuredData(path)}<link rel="stylesheet" href="/public-site.css"></head><body>${content}</body></html>`;
+  return `<!doctype html><html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c1d20"><title>${escapePublicHtml(brandedTitle)}</title><meta name="description" content="${escapePublicHtml(summary)}"><meta name="robots" content="index,follow"><link rel="canonical" href="${origin}${path}"><meta property="og:title" content="${escapePublicHtml(brandedTitle)}"><meta property="og:description" content="${escapePublicHtml(summary)}"><meta property="og:url" content="${origin}${path}"><meta property="og:type" content="${path.startsWith("/rehber/") && path !== "/rehber/" ? "article" : "website"}"><meta property="og:site_name" content="${SITE_NAME}"><meta property="og:locale" content="tr_TR"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapePublicHtml(brandedTitle)}"><meta name="twitter:description" content="${escapePublicHtml(summary)}"><link rel="icon" type="image/png" sizes="96x96" href="/yevmiye-icon-96.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">${socialImage()}${structuredData(path)}<link rel="stylesheet" href="/public-site.css"></head><body>${content}</body></html>`;
 }
 
 function publicPages() {
   return [
     ...editorialPages.map((page) => ({ path: page.path, title: page.title, description: page.description, content: renderEditorialPage(page) })),
     { path: "/yevmiye-hesaplama/", title: "Yevmiye hesaplama", description: "Günlük ücret, çalışılan gün, avans ve ödemelerle kalan yevmiyeyi ücretsiz hesaplayın.", content: renderWageCalculator() },
+    { path: "/puantaj-hesaplama/", title: "Puantaj hesaplama", description: "Tam, yarım ve çeyrek günleri girerek puantaj gün karşılığını, hak edişi ve avans sonrası kalan tutarı hesaplayın.", content: renderPuantajCalculator() },
+    { path: "/fazla-mesai-hesaplama/", title: "Fazla mesai hesaplama", description: "Saatlik ücret, ek çalışma saati ve ücret katsayısıyla mesai tutarını hesaplayın. Örnek hesap ve kayıt önerilerini inceleyin.", content: renderOvertimeCalculator() },
     { path: "/gizlilik", title: "Gizlilik ve KVKK", description: "Kişisel verilerin işlenmesi ve gizlilik tercihleri.", content: renderPublicLegal("privacy") },
     { path: "/kullanim-sartlari", title: "Kullanıcı sözleşmesi", description: "Yevmiyelerim kullanım şartları.", content: renderPublicLegal("terms") },
     { path: "/hesap-sil", title: "Hesap ve veri silme", description: "Hesap silme ve veri silme talebi adımları.", content: renderPublicLegal("deletion") },

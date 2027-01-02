@@ -1,18 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="bg" x2="1" y2="1">
-      <stop stop-color="#20594b"/>
-      <stop offset="1" stop-color="#092820"/>
-    </linearGradient>
-    <linearGradient id="ink" x2="1" y2="1">
-      <stop stop-color="#e0fff1"/>
-      <stop offset="1" stop-color="#66e1b4"/>
-    </linearGradient>
+    <linearGradient id="tile" x1="10" y1="4" x2="119" y2="126" gradientUnits="userSpaceOnUse"><stop stop-color="#20584A"/><stop offset="1" stop-color="#09251F"/></linearGradient>
+    <linearGradient id="ribbon" x1="26" y1="38" x2="100" y2="89" gradientUnits="userSpaceOnUse"><stop stop-color="#E1FFF1"/><stop offset=".52" stop-color="#83E5BF"/><stop offset="1" stop-color="#36C69C"/></linearGradient>
   </defs>
-  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
-  <path d="M23 32c14-4 28-2 41 6 13-8 27-10 41-6v58c-14-4-28-2-41 6-13-8-27-10-41-6z"
-    fill="#123b30" stroke="url(#ink)" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M64 39v55M34 48c6-1 13 0 20 3M34 60c6-1 13 0 20 3M34 72c6-1 13 0 17 2"
-    stroke="url(#ink)" stroke-width="4" stroke-linecap="round"/>
-  <path d="M75 76v-9m11 8V59m11 15V49" stroke="#87e8b5" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="63" fill="url(#tile)" stroke="#8CD9B9" stroke-opacity=".28" stroke-width="2"/>
+  <path d="M23 40h15l11 32 12-20h9l12 20 11-32h15L89 88H76L65 69 54 88H41L23 40Z" fill="url(#ribbon)"/>
+  <path d="m49 72 12-20h9l-5 17-11 19H41l8-16Z" fill="#43BD99" fill-opacity=".7"/>
 </svg>

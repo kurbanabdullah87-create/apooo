@@ -23,7 +23,7 @@ for (const page of pages) {
   mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, html);
 }
-for (const file of ["public-site.css", "icon-512.png"]) {
+for (const file of ["public-site.css", "yevmiye-icon-96.png", "yevmiye-icon-512.png", "favicon.ico", "favicon.svg"]) {
   mkdirSync(target, { recursive: true });
   copyFileSync(join(source, file), join(target, file));
 }

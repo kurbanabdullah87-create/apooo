@@ -19,7 +19,7 @@ export function collectPublicPaths() {
   const guides = content.slice(content.indexOf("export const publicGuides"), content.indexOf("export const publicQuestions"));
   const slugs = [...guides.matchAll(/slug: "([a-z0-9-]+)"/g)].map((match) => `/rehber/${match[1]}/`);
   const pages = [...editorial.matchAll(/path: "(\/[a-z0-9-]+\/)"/g)].map((match) => match[1]);
-  return ["/", "/yevmiye-hesaplama/", "/gizlilik", "/kullanim-sartlari", "/hesap-sil", "/iletisim/", "/rehber/", "/sss/", "/hakkimizda/", ...pages, ...slugs];
+  return ["/", "/yevmiye-hesaplama/", "/puantaj-hesaplama/", "/fazla-mesai-hesaplama/", "/gizlilik", "/kullanim-sartlari", "/hesap-sil", "/iletisim/", "/rehber/", "/sss/", "/hakkimizda/", ...pages, ...slugs];
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

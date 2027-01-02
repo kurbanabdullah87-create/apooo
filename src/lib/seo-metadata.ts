@@ -1,4 +1,6 @@
 export const pageMetadata: Record<string, { title: string; description: string }> = {
+  "/puantaj-hesaplama/": { title: "Puantaj Hesaplama Aracı | Yevmiyelerim", description: "Tam, yarım ve çeyrek çalışma günlerini girerek puantaj karşılığını, günlük ücretle hak edişi ve avans sonrası kalan tutarı hesaplayın." },
+  "/fazla-mesai-hesaplama/": { title: "Fazla Mesai Hesaplama Aracı | Yevmiyelerim", description: "Saatlik ücret, ek çalışma saati ve seçtiğiniz ücret katsayısıyla fazla mesai tutarını hesaplayın. Örnek hesaplamayı inceleyin." },
   "/yevmiye-hesaplama/": { title: "Yevmiyelerim | İnşaat Yevmiye Hesaplama ve Puantaj", description: "Günlük ücret, çalışma günü, avans ve ödemeyi girerek inşaat yevmiyesinin kalan tutarını hesaplayın. Yarım gün ve mesai örneklerini inceleyin." },
   "/gizlilik": { title: "Yevmiyelerim | Gizlilik ve Kişisel Verilerin İşlenmesi", description: "Yevmiyelerim’de kişisel verilerin işlenmesi, gizlilik tercihleri ve veri silme talepleri hakkında bilgi alın. Verilerinizle ilgili haklarınızı inceleyin." },
   "/kullanim-sartlari": { title: "Yevmiyelerim | Kullanım Şartları ve Sözleşme Bilgisi", description: "Yevmiyelerim hesabını kullanırken geçerli olan kullanım şartlarını, kullanıcı sorumluluklarını ve hizmete ilişkin bilgileri inceleyin." },

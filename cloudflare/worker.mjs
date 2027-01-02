@@ -138,7 +138,7 @@ function routeRequest(request, env, ctx) {
     if (["GET", "HEAD"].includes(request.method)) {
       const legacy = { "/gizlilik-politikasi": "/gizlilik", "/kullanim-kosullari": "/kullanim-sartlari", "/kosullar": "/kullanim-sartlari", "/hesap-silme": "/hesap-sil" };
       if (legacy[path]) return Response.redirect(new URL(legacy[path], request.url), 301);
-      const publicPath = /^\/(?:blog|rehber|sss|hakkimizda|gizlilik|kullanim-sartlari|hesap-sil|iletisim|yevmiye-hesaplama|ozellikler|cirak-odeme-takibi|yevmiye-programi|cari-takip|avans-maas-takibi|puantaj-takibi|is-takip-programi|gider-takip-programi|kasa-takip-programi|stok-takip-programi|teklif-hazirlama-programi|is-maliyet-hesaplama)\/?$/.test(path)
+      const publicPath = /^\/(?:blog|rehber|sss|hakkimizda|gizlilik|kullanim-sartlari|hesap-sil|iletisim|yevmiye-hesaplama|puantaj-hesaplama|fazla-mesai-hesaplama|ozellikler|cirak-odeme-takibi|yevmiye-programi|cari-takip|avans-maas-takibi|puantaj-takibi|is-takip-programi|gider-takip-programi|kasa-takip-programi|stok-takip-programi|teklif-hazirlama-programi|is-maliyet-hesaplama)\/?$/.test(path)
         || /^\/rehber\/(?:yevmiye-takibi|cari-hesap-takibi|gider-ve-kasa|is-planlama|cirak-odeme-takibi|puantaj-tutma|esnaf-cari-hesap)\/?$/.test(path);
       const appPath = /^\/(?:auth(?:\/(?:callback|reset-password))?|panel|isler|cari(?:\/[^/]+)?|yevmiye|teklif|randevu|puantaj|stok|ekipman|giderler|kasa|banka|rapor|ayarlar|borc|doviz|yapay-zeka|odemelerim|metraj|sozlesme|saglik|rota|premium|plan|hava|gunluk|garanti|hesaplayici|tekrarlayan|tedarikci|alim)\/?$/.test(path);
       const filePath = /\/[^/]+\.[a-z0-9]+$/i.test(path) || path.startsWith("/assets/");
@@ -155,7 +155,7 @@ function routeRequest(request, env, ctx) {
     if (/^\/(?:blog|news|insights|articles|resources|learn)$/.test(path) && ["GET", "HEAD"].includes(request.method)) {
       return Response.redirect(new URL("/blog/", request.url), 301);
     }
-    if (/^\/(?:blog|rehber|sss|hakkimizda|gizlilik|kullanim-sartlari|hesap-sil|iletisim|yevmiye-hesaplama|ozellikler|cirak-odeme-takibi|yevmiye-programi|cari-takip|avans-maas-takibi|puantaj-takibi|is-takip-programi|gider-takip-programi|kasa-takip-programi|stok-takip-programi|teklif-hazirlama-programi|is-maliyet-hesaplama)(?:\/|$)/.test(path) && ["GET", "HEAD"].includes(request.method)) {
+    if (/^\/(?:blog|rehber|sss|hakkimizda|gizlilik|kullanim-sartlari|hesap-sil|iletisim|yevmiye-hesaplama|puantaj-hesaplama|fazla-mesai-hesaplama|ozellikler|cirak-odeme-takibi|yevmiye-programi|cari-takip|avans-maas-takibi|puantaj-takibi|is-takip-programi|gider-takip-programi|kasa-takip-programi|stok-takip-programi|teklif-hazirlama-programi|is-maliyet-hesaplama)(?:\/|$)/.test(path) && ["GET", "HEAD"].includes(request.method)) {
       return env.ASSETS.fetch(request).then((response) => {
         const result = new Response(response.body, response);
         result.headers.set("Cache-Control", "public, max-age=0, s-maxage=300, stale-while-revalidate=60");
