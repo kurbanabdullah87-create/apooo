@@ -8,6 +8,9 @@ import "./styles.css";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { stopAuthBounce } from "@/lib/auth-bounce";
+import { listenForRecovery } from "@/lib/auth-recovery";
+
+listenForRecovery();
 
 const router = getRouter();
 window.addEventListener("saha-auth-deeplink", (event) => {

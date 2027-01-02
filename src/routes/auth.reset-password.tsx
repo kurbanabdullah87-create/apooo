@@ -7,6 +7,7 @@ import { APP_NAME } from "@/config/app";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { clearRecovery, hasRecoverySession, verifyRecoveryLink } from "@/lib/auth-recovery";
 
 export const Route = createFileRoute("/auth/reset-password")({
   ssr: false,
@@ -35,30 +36,22 @@ function ResetPassword() {
         if (active) setReady(true);
         return;
       }
-      let sessionResult = await supabase.auth.getSession();
       const tokenHash = url.searchParams.get("token_hash");
       const type = url.searchParams.get("type");
-      // Some Supabase email templates return token_hash instead of a PKCE code.
-      if (!sessionResult.data.session && tokenHash && type === "recovery") {
-        const verified = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
-        if (verified.error) setLinkMessage("Bağlantı doğrulanamadı veya süresi dolmuş. Giriş ekranından yeni bağlantı iste.");
-        sessionResult = await supabase.auth.getSession();
-      } else if (!sessionResult.data.session && url.searchParams.has("code")) {
-        // The client normally exchanges the PKCE code during initialization; this
-        // fallback covers delayed initialization on installed/mobile browsers.
-        const code = url.searchParams.get("code");
-        if (code) {
-          const exchanged = await supabase.auth.exchangeCodeForSession(code);
-          if (exchanged.error) setLinkMessage("Bağlantı bu tarayıcıda doğrulanamadı. Yeni bağlantıyı aynı cihazda isteyip aç.");
-          sessionResult = await supabase.auth.getSession();
-        }
+      const code = url.searchParams.get("code");
+      let linkVerified = true;
+      if ((tokenHash && type === "recovery") || code) {
+        linkVerified = await verifyRecoveryLink(type === "recovery" ? tokenHash : null, code);
+        if (!linkVerified) setLinkMessage("Bağlantı doğrulanamadı veya süresi dolmuş. Yeni bağlantı iste.");
       }
+      const sessionResult = await supabase.auth.getSession();
       if (tokenHash || url.searchParams.has("code")) {
         url.search = "";
         window.history.replaceState({}, document.title, url.pathname);
       }
       if (!active) return;
-      setValid(Boolean(sessionResult.data.session?.user));
+      const user = sessionResult.data.session?.user;
+      setValid(Boolean(linkVerified && user && hasRecoverySession(user.id)));
       setReady(true);
     })().catch(() => {
       if (!active) return;
@@ -70,6 +63,12 @@ function ResetPassword() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const { data: session } = await supabase.auth.getSession();
+    if (!session.session?.user || !hasRecoverySession(session.session.user.id)) {
+      setValid(false);
+      setLinkMessage("Yenileme oturumu sona erdi. Yeni bağlantı iste.");
+      return;
+    }
     if (password.length < 12) { toast.error("Şifren en az 12 karakter olmalı."); return; }
     if (password !== confirm) { toast.error("Şifreler eşleşmiyor."); return; }
     setBusy(true);
@@ -79,6 +78,7 @@ function ResetPassword() {
       setBusy(false);
       return;
     }
+    clearRecovery();
     toast.success("Şifren güncellendi.");
     await navigate({ to: "/panel", replace: true });
   }

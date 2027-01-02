@@ -11,6 +11,10 @@ token_verifications = 30
 [auth.email]
 enable_confirmations = true
 
+[auth.email.template.recovery]
+subject = "Yevmiyelerim şifre yenileme bağlantısı"
+content_path = "./supabase/templates/recovery.html"
+
 [functions.create-apprentice]
 verify_jwt = true
 

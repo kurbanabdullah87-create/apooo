@@ -40,6 +40,7 @@ export function AuthPage() {
   const captchaConfigured = Boolean(turnstileSiteKey);
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
+  const [resetCaptchaError, setResetCaptchaError] = useState(false);
   const navigate = useNavigate();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [resetMode, setResetMode] = useState(false);
@@ -132,7 +133,12 @@ export function AuthPage() {
     }
     if (resetMode) {
       if (!/^\S+@\S+\.\S+$/.test(address)) { toast.error("E-posta adresini kontrol et."); return; }
-      if (captchaConfigured && !captchaToken) { toast.error("Güvenlik doğrulamasını tamamla."); return; }
+      if (captchaConfigured && !captchaToken) {
+        setResetCaptchaError(true);
+        setCaptchaReset((value) => value + 1);
+        return;
+      }
+      setResetCaptchaError(false);
       setBusy(true);
       try {
         // Keep the callback on the exact origin where PKCE started; storage is origin-scoped.
@@ -335,7 +341,8 @@ export function AuthPage() {
                   {!resetMode && mode === "signup" && <LegalConsentFields privacy={acceptedPrivacy} terms={acceptedTerms} setPrivacy={setAcceptedPrivacy} setTerms={setAcceptedTerms}/>}
                   {!resetMode && mode === "login" && apprenticeNeedsConsent && <LegalConsentFields privacy={acceptedPrivacy} terms={acceptedTerms} setPrivacy={setAcceptedPrivacy} setTerms={setAcceptedTerms}/>}
                   {captchaConfigured && <TurnstileCaptcha key={`${mode}-${resetMode}`} onToken={setCaptchaToken} resetKey={captchaReset}/>}
-                  <Button type="submit" className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-emerald-400 text-base font-semibold text-slate-950 shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || loginCooldown > 0 || (captchaConfigured && !captchaToken) || (!resetMode && (mode === "signup" || apprenticeNeedsConsent) && (!acceptedPrivacy || !acceptedTerms))}>{busy ? <Loader2 className="animate-spin"/> : <>{t(resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? loginCooldown > 0 ? `Tekrar dene (${loginCooldown} sn)` : "Giriş yap" : "Hesap oluştur")}<ArrowRight/></>}</Button>
+                  {resetMode && resetCaptchaError && !captchaToken && <p role="alert" className="text-sm text-muted-foreground">Güvenlik doğrulaması henüz tamamlanmadı. Doğrulama alanını tamamlayıp yeniden dene.</p>}
+                  <Button type="submit" className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-emerald-400 text-base font-semibold text-slate-950 shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105" disabled={busy || (!resetMode && (loginCooldown > 0 || (captchaConfigured && !captchaToken) || ((mode === "signup" || apprenticeNeedsConsent) && (!acceptedPrivacy || !acceptedTerms))))}>{busy ? <Loader2 className="animate-spin"/> : <>{t(resetMode ? "Yenileme bağlantısı gönder" : mode === "login" ? loginCooldown > 0 ? `Tekrar dene (${loginCooldown} sn)` : "Giriş yap" : "Hesap oluştur")}<ArrowRight/></>}</Button>
                 </form>
                 {!resetMode && mode === "signup" && <><div className="my-5 flex items-center gap-3"><span className="h-px flex-1 bg-white/10"/><span className="text-xs font-medium text-muted-foreground">{t("veya")}</span><span className="h-px flex-1 bg-white/10"/></div>{providerButtons}</>}
                 {!resetMode && <div className="mt-4"><InstallButton/></div>}

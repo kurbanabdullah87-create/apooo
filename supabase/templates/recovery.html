@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;background:#101715;color:#eef6f2;font-family:Arial,sans-serif">
+  <div style="max-width:520px;margin:32px auto;padding:28px;border:1px solid #345047;border-radius:18px;background:#19251f">
+    <p style="font-size:16px;font-weight:bold;color:#4de0ba">Yevmiyelerim</p>
+    <h1 style="font-size:24px">Şifreni yenile</h1>
+    <p style="line-height:1.6">Hesabın için bir şifre yenileme isteği aldık. Aşağıdaki bağlantı e-posta adresini doğrular ve yeni şifreni belirleyebileceğin Yevmiyelerim ekranını açar.</p>
+    <p style="margin:26px 0"><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery" style="display:inline-block;padding:14px 20px;background:#39d4ad;color:#06221a;text-decoration:none;border-radius:10px;font-weight:bold">E-postamı doğrula ve şifremi yenile</a></p>
+    <p style="font-size:13px;color:#b4c7bd;line-height:1.6">Bu isteği sen yapmadıysan e-postayı yok sayabilirsin. Bağlantıyı başkalarıyla paylaşma.</p>
+  </div>
+</body></html>

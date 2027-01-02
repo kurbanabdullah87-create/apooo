@@ -10,6 +10,11 @@ function publicOrigin(): string {
   return SITE_ORIGIN;
 }
 
+// The initial HTML mirrors the sign-in entry; React replaces it with the live form.
+function entryPreview(): string {
+  return `<main class="entry-preview"><section class="entry-preview-intro"><div class="entry-preview-brand"><img src="/brand-mark-v5.svg" width="48" height="48" alt=""><strong>Yevmiye &amp; Finans</strong></div><div><p>Yevmiyelerim · İş ve finans yönetimi</p><h1>İşini sahada<br><span>yönet, hesabını gör.</span></h1><p>Müşteri, iş, tahsilat ve gider kayıtlarını tek bir çalışma alanında takip et.</p></div></section><section class="entry-preview-card"><h2>Hesabına giriş yap</h2><p>İşlerine ve kayıtlarına kaldığın yerden devam et.</p><a href="/auth">Giriş ekranını aç</a></section></main><section class="entry-preview-about"><h2>Yevmiye ve cari takip uygulaması</h2><p>Yevmiyelerim ile usta ve esnaf çalışma günlerini, çırak ödemelerini, avansları, müşteri hesaplarını ve giderleri takip eder.</p><a href="/yevmiye-programi/">Yevmiye programı</a> · <a href="/cari-takip/">Cari hesap takibi</a> · <a href="/cirak-odeme-takibi/">Çırak ödeme takibi</a> · <a href="/rehber/">Kullanım rehberleri</a></section>`;
+}
+
 function structuredData(path: string): string {
   const origin = publicOrigin();
   const publisher = { "@context": "https://schema.org", "@type": "Organization", "@id": `${origin}/#publisher`, name: SITE_NAME, url: `${origin}/hakkimizda/`, logo: `${origin}/icon-512.png`, contactPoint: { "@type": "ContactPoint", contactType: "customer support", telephone: "+90 554 024 61 32", availableLanguage: "tr" } };
@@ -76,7 +81,7 @@ export function publicSitePlugin(): Plugin {
       const bing = verification.VITE_BING_SITE_VERIFICATION;
       if (google) html = html.replace(/<meta name="google-site-verification" content="[^"]*" \/>/, `<meta name="google-site-verification" content="${escapePublicHtml(google)}" />`);
       html = html.replace(/<meta name="msvalidate\.01" content="[^"]*" \/>/, bing ? `<meta name="msvalidate.01" content="${escapePublicHtml(bing)}" />` : "");
-      return html.replace('<div id="root"></div>', `<div id="root"><!--public-home-start-->${renderPublicHome()}<!--public-home-end--></div>`).replace("</head>", '<link rel="stylesheet" href="/public-site.css" />\n  </head>');
+      return html.replace('<div id="root"></div>', `<div id="root"><!--public-home-start-->${entryPreview()}<!--public-home-end--></div>`).replace("</head>", '<link rel="stylesheet" href="/public-site.css" />\n  </head>');
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {

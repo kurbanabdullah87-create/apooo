@@ -830,7 +830,6 @@ body[data-route="panel"] .dashboard-studio {
 .swipe-action-reveal { position: absolute; inset: 0 0 0 auto; display: flex; width: 5.75rem; align-items: stretch; justify-content: center; background: linear-gradient(130deg, #8f4356, #642e3d); }
 .swipe-action-reveal button { display: flex; width: 100%; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; color: white; font-size: .7rem; font-weight: 700; touch-action: manipulation; }
 .swipe-action-content { position: relative; display: flex; min-height: 3.25rem; align-items: center; gap: .75rem; border-radius: inherit; background: var(--card); will-change: transform; touch-action: pan-y; transition: transform 260ms cubic-bezier(.22,.9,.28,1); }
-.toaster [data-sonner-toast][data-mounted="true"] { animation: toast-enter-spring 360ms cubic-bezier(.22,.9,.28,1) both; }
 .toaster [data-sonner-toast][data-type="success"] [data-icon] svg path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw-check 360ms 80ms ease-out forwards; }
 @keyframes draw-check { to { stroke-dashoffset: 0; } }
 [data-vaul-overlay] { background: rgb(6 8 11 / .62) !important; backdrop-filter: none !important; }
@@ -997,7 +996,6 @@ body[data-route] [role="dialog"],
 body[data-route] [data-vaul-drawer] { transform-origin: center bottom; }
 body[data-route] [role="dialog"][data-state="open"],
 body[data-route] [data-vaul-drawer][data-state="open"] { animation: auth-card-enter 240ms cubic-bezier(.2,.8,.25,1) both; }
-body[data-route] .toaster [data-sonner-toast] { animation: toast-enter-spring 260ms cubic-bezier(.2,.8,.25,1) both; }
 body[data-route] .app-page-enter :is(.rounded-xl.border, .rounded-2xl.border, .rounded-3xl.border).border-dashed {
   background: color-mix(in oklch, var(--card) 72%, transparent);
   transition: border-color 180ms ease, background-color 180ms ease, transform 220ms cubic-bezier(.2,.75,.25,1);
@@ -1251,7 +1249,7 @@ html[data-motion="full"] body[data-route] main > :nth-child(6) { animation-delay
 .location-pin-bounce { animation: location-pin-bounce 480ms ease-in-out infinite; }
 .location-radar { position: absolute; inset: -5px; border: 1.5px solid color-mix(in oklch, var(--primary) 70%, transparent); border-radius: 50%; animation: location-radar 650ms ease-out both; }
 @keyframes location-radar { from { opacity: .75; transform: scale(.35); } to { opacity: 0; transform: scale(1.8); } }
-.toaster [data-sonner-toast] { position: relative; overflow: hidden; animation: toast-enter-spring 260ms cubic-bezier(.22,1.15,.36,1) both; }
+.toaster [data-sonner-toast] { overflow: hidden; }
 .toaster [data-sonner-toast]::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: 0 0 1rem 1rem; background: linear-gradient(90deg,var(--primary),color-mix(in oklch,var(--primary) 30%,transparent)); content: ""; transform: scaleX(0); transform-origin: left; animation: toast-progress 4s linear both; }
 @keyframes toast-enter-spring { from { opacity: 0; transform: translate3d(12px,8px,0) scale(.97); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
 @keyframes toast-progress { to { transform: scaleX(1); } }

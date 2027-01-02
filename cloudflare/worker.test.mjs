@@ -45,11 +45,14 @@ test("missing bundles never return the SPA document", async () => {
   assert.equal(unchanged.status, 304);
 });
 
-  test("homepage serves the public landing with a short cache", async () => {
-    const assets = { fetch: async () => new Response("<html>Landing</html>", { headers: { "Content-Type": "text/html" } }) };
+  test("homepage serves the app entry with a short cache", async () => {
+    const assets = { fetch: async (request) => {
+      assert.equal(new URL(request.url).pathname, "/");
+      return new Response("<html>App entry</html>", { headers: { "Content-Type": "text/html" } });
+    } };
     const response = await worker.fetch(new Request(`${base}/?source=home`), { ASSETS: assets });
     assert.equal(response.status, 200);
-    assert.equal(await response.text(), "<html>Landing</html>");
+    assert.equal(await response.text(), "<html>App entry</html>");
   assert.equal(response.headers.get("Cache-Control"), "public, max-age=0, s-maxage=300, stale-while-revalidate=60");
 });
 test("only fixed Supabase API paths are forwarded", () => {

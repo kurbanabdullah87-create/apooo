@@ -1,7 +1,7 @@
 import { getAppLocale } from "@/lib/locale";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, Bell, CalendarClock, CheckCheck, HandCoins, Timer, Wrench } from "lucide-react";
+import { AlertTriangle, Bell, CalendarClock, CheckCheck, HandCoins, Timer, Trash2, Wrench } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -10,14 +10,15 @@ import { useCustomers, useTransactions } from "@/lib/data";
 import { formatTL, overdueAmount, todayISO } from "@/lib/finance";
 import { elapsedSeconds, maintenanceStatus, useRecords } from "@/lib/work";
 import { supabase } from "@/integrations/supabase/client";
+import { useBusinessProfile } from "@/lib/work-profile-context";
 
 type Notice = { id: string; title: string; detail: string; kind: "money" | "equipment" | "appointment" | "timer" | "debt"; open: () => void };
 
 export function NotificationCenter() {
   const me = useMe();
+  const profile = useBusinessProfile();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [markingRead, setMarkingRead] = useState<string | null>(null);
   // This component is mounted in the global app shell. Load its potentially
   // large business datasets only when the user actually opens notifications.
   const customers = useCustomers(open);
@@ -54,7 +55,8 @@ export function NotificationCenter() {
     return data ?? [];
   }});
   const [dismissed, setDismissed] = useState<string[]>([]);
-  const storageKey = `saha-notifications-read:${me.data?.id ?? "guest"}`;
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const storageKey = `saha-notifications-read:${me.data?.id ?? "guest"}:${profile.activeProfileId ?? "default"}`;
 
   useEffect(() => {
     try { const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]"); setDismissed(Array.isArray(saved) && saved.every((item) => typeof item === "string") ? saved : []); }
@@ -73,7 +75,7 @@ export function NotificationCenter() {
     for (const customer of customers.data ?? []) {
       const overdue = me.data?.canUseFeature("cari_kredi_kontrolu") ? overdueAmount(transactionsByCustomer.get(customer.id) ?? [], new Date(), customer.payment_due_days ?? 15) : 0;
       if (overdue > 0) result.push({
-        id: `overdue:${customer.id}`, kind: "money", title: `${customer.name} · vadesi geçmiş alacak`, detail: formatTL(overdue),
+        id: `overdue:${customer.id}:${overdue}`, kind: "money", title: `${customer.name} · vadesi geçmiş alacak`, detail: formatTL(overdue),
         open: () => { setOpen(false); void navigate({ to: "/cari/$id", params: { id: customer.id } }); },
       });
     }
@@ -121,8 +123,9 @@ export function NotificationCenter() {
     weekAheadForCards.setDate(weekAheadForCards.getDate() + 7);
     const weekCardDate = `${weekAheadForCards.getFullYear()}-${String(weekAheadForCards.getMonth() + 1).padStart(2, "0")}-${String(weekAheadForCards.getDate()).padStart(2, "0")}`;
     for (const plan of creditPlans.data ?? []) {
-      const payload = plan.payload as { bank?: string; last4?: string; schedule?: { no: number; due_on: string; total: number; paid: number }[] };
-      for (const installment of payload.schedule ?? []) {
+      const payload = (plan.payload ?? {}) as { bank?: string; last4?: string; schedule?: { no: number; due_on: string; total: number; paid: number }[] };
+      for (const installment of Array.isArray(payload.schedule) ? payload.schedule : []) {
+        if (!installment || typeof installment.due_on !== "string") continue;
         const remaining = Math.max(0, Number(installment.total) - Number(installment.paid));
         if (remaining <= 0 || installment.due_on > weekCardDate) continue;
         const late = installment.due_on < today;
@@ -136,7 +139,7 @@ export function NotificationCenter() {
       });
     }
     return result.sort((a, b) => a.title.localeCompare(b.title, "tr-TR")).slice(0, 100);
-  }, [appointments.data, creditPlans.data, customers.data, debtInstallments.data, debtPromises.data, debtRows.data, equipment.data, jobs.data, me.data, navigate, transactions.data]);
+  }, [appointments.data, creditPlans.data, customers.data, debtInstallments.data, debtPromises.data, debtRows.data, equipment.data, jobs.data, me.data, navigate, today, transactions.data]);
 
   const unread = notices.filter((item) => !dismissed.includes(item.id));
   const markAllRead = () => {
@@ -145,16 +148,20 @@ export function NotificationCenter() {
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* optional device storage */ }
   };
   const openNotice = (notice: Notice) => {
-    if (markingRead) return;
-    setMarkingRead(notice.id);
-    window.setTimeout(() => {
-      const next = [...new Set([...dismissed, notice.id])];
-      setDismissed(next);
-      try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* optional device storage */ }
-      setMarkingRead(null);
-      notice.open();
-    }, 250);
+    const next = [...new Set([...dismissed, notice.id])];
+    setDismissed(next);
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* optional device storage */ }
+    notice.open();
   };
+  const dismissNotice = (id: string) => {
+    const next = [...new Set([...dismissed, id])];
+    setDismissed(next);
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* optional device storage */ }
+  };
+  const sources = [customers, transactions, equipment, jobs, appointments, ...(canSeeDebt ? [debtRows, debtInstallments, debtPromises, creditPlans] : [])];
+  const loading = sources.some((source) => source.isLoading && source.fetchStatus === "fetching");
+  const failed = sources.some((source) => source.isError);
+  const retry = () => { for (const source of sources) if (source.isError) void source.refetch(); };
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -165,16 +172,20 @@ export function NotificationCenter() {
       <SheetContent side="right" className="h-full w-[min(92vw,390px)] max-w-none overflow-y-auto p-6 text-foreground">
           <SheetHeader className="pr-10 text-left"><SheetTitle>Bildirim merkezi</SheetTitle><SheetDescription>Geciken alacak, ekipman bakımı ve saha hatırlatmaları.</SheetDescription></SheetHeader>
           <p className="mt-3 rounded-xl bg-secondary/70 p-3 text-xs leading-5 text-muted-foreground">Bu uyarılar uygulamadaki kayıtlarından üretilir ve okundu bilgisi bu cihazda saklanır.</p>
+          {loading && <p role="status" className="mt-3 text-sm text-muted-foreground">Bildirimler yükleniyor…</p>}
+          {failed && <div role="alert" className="mt-3 rounded-xl border border-destructive/30 p-3 text-sm">Bazı bildirimler yüklenemedi. Bağlantını kontrol et. <Button variant="ghost" size="sm" onClick={retry}>Yeniden dene</Button></div>}
           {unread.length > 0 && <Button variant="ghost" size="sm" className="mt-3" onClick={markAllRead}><CheckCheck className="size-4"/>Tümünü okundu işaretle</Button>}
           <div className="mt-3 space-y-2">
             {unread.map((notice) => {
               const Icon = notice.kind === "money" ? AlertTriangle : notice.kind === "equipment" ? Wrench : notice.kind === "timer" ? Timer : notice.kind === "debt" ? HandCoins : CalendarClock;
-              return <button type="button" key={notice.id} onClick={() => openNotice(notice)} className={`flex w-full items-start gap-3 rounded-2xl border bg-card p-3 text-left transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${markingRead === notice.id ? "notice-read-exit" : ""}`}>
+              return <div key={notice.id} className="flex items-center rounded-2xl border bg-card touch-pan-y" onTouchStart={(event) => { const touch = event.touches[0]; swipeStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null; }} onTouchEnd={(event) => { const touch = event.changedTouches[0]; const start = swipeStart.current; swipeStart.current = null; if (touch && start && touch.clientX - start.x > 70 && Math.abs(touch.clientY - start.y) < 45) dismissNotice(notice.id); }} onTouchCancel={() => { swipeStart.current = null; }}>
+                <button type="button" onClick={() => openNotice(notice)} className="flex min-w-0 flex-1 items-start gap-3 rounded-2xl p-3 text-left transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="size-4"/></span>
                 <span className="min-w-0"><span className="block text-sm font-semibold">{notice.title}</span><span className="mt-1 block text-xs text-muted-foreground">{notice.detail}</span></span>
-              </button>;
+                </button><Button type="button" variant="ghost" size="icon" aria-label="Bildirimi sil" onClick={() => dismissNotice(notice.id)}><Trash2 className="size-4"/></Button>
+              </div>;
             })}
-            {unread.length === 0 && <div className="app-empty-enter rounded-2xl border border-dashed p-8 text-center"><CheckCheck className="mx-auto size-7 text-emerald-500"/><p className="mt-2 text-sm font-medium">Her şey güncel</p><p className="mt-1 text-xs text-muted-foreground">Önemli bir durum oluştuğunda burada gösterilir.</p></div>}
+            {unread.length === 0 && !loading && !failed && <div className="app-empty-enter rounded-2xl border border-dashed p-8 text-center"><CheckCheck className="mx-auto size-7 text-emerald-500"/><p className="mt-2 text-sm font-medium">Her şey güncel</p><p className="mt-1 text-xs text-muted-foreground">Önemli bir durum oluştuğunda burada gösterilir.</p></div>}
           </div>
       </SheetContent>
     </Sheet>

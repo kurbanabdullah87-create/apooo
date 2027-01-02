@@ -128,7 +128,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { rel: "icon", href: "/workor-site-icon.png", type: "image/png", sizes: "96x96" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/icon-192.png" },
     ],
@@ -198,7 +198,7 @@ function RootComponent() {
       <LanguageProvider>
         <RuntimeErrorBoundary><Outlet /></RuntimeErrorBoundary>
         <PwaUpdateButton />
-        <Toaster position="top-center" theme="dark" richColors />
+        <Toaster position="top-center" theme="dark" richColors swipeDirections={["right"]} />
       </LanguageProvider>
     </QueryClientProvider>
   );
