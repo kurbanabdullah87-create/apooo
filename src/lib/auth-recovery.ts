@@ -38,7 +38,7 @@ export function verifyRecoveryLink(tokenHash: string | null, code: string | null
       rememberRecovery(result.data.session.user.id);
     } else {
       const result = await supabase.auth.exchangeCodeForSession(code!);
-      if (result.error || result.data.redirectType !== "recovery" || !result.data.session?.user) return false;
+      if (result.error || !("redirectType" in result.data) || result.data.redirectType !== "recovery" || !result.data.session?.user) return false;
       rememberRecovery(result.data.session.user.id);
     }
     return true;

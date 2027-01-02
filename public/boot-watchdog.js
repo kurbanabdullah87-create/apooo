@@ -42,7 +42,7 @@
     title.textContent = failed ? "Bağlantı kurulamadı" : "Yevmiyelerim";
     const message = document.createElement("p");
     message.textContent = failed ? (navigator.onLine ? "Sayfa şu anda açılamadı. Yeniden deneyebilirsiniz." : "İnternet bağlantınızı kontrol edip yeniden deneyin.")
-      : "İşleriniz, yevmiyeleriniz ve ödemeleriniz bir arada.";
+      : location.pathname === "/auth" ? "Giriş ekranı hazırlanıyor…" : "Çalışma alanınız hazırlanıyor…";
     inner.append(mark, title, message);
     if (failed) {
       const button = document.createElement("button");
@@ -100,6 +100,6 @@
       recoveryTimer = setTimeout(recover, 800);
     }
   });
-  setTimeout(() => { if (!ready && !overlay) show(false); }, 250);
+  setTimeout(() => { if (!ready && !overlay) show(false); }, 700);
   setTimeout(() => { if (!ready && !overlay?.querySelector("button")) recover(); }, 45000);
 })();
